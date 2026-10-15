@@ -1,6 +1,6 @@
 # Product Requirements Document (PRD): blankslate
 
-**Version:** 0.1 (draft)
+**Version:** 0.2 (open questions settled 2026-10-15)
 **Author:** Mayor, from the operator's brief of 2026-10-15
 **Target Tech Stack:** Rust (stable, edition 2024) for the core, the CLI and the privileged helper; Tauri 2 with Svelte 5,
 TypeScript, Vite and Tailwind CSS for the desktop UI; Bun for the frontend tooling; `cargo test`, `clippy`, `rustfmt`,
@@ -375,13 +375,12 @@ blankslate record <job-id> [--html FILE | --json FILE]
 
 ## 13. Open Questions
 
-The proposed answer is in bold. Each will be confirmed before the bead that depends on it is written.
+The proposed answer is in bold. Each is confirmed before the bead that depends on it is written.
 
-1. **Licence.** **GPL-3.0-or-later** (a safety tool people should be able to audit and share), or MIT/Apache-2.0.
-2. **Large-device thresholds.** **Extra confirmation above 512 GB, refused above 4 TB** (section 5.2).
-3. **Default method.** **Zero with full verify**, rather than Random.
-4. **Loop-device tests on this machine.** The agents need `losetup` without a password prompt for the real-device suite
-   (a narrow sudoers rule for `losetup` and the test helper). **Proposed: the operator adds that rule;** until then the
-   suite is opt-in and run by hand.
-5. **Repository.** **A private GitHub repository `Feddle/blankslate`**, like taowu, so the workflows can push.
-6. **Font and icons.** **Inter (OFL) and Lucide icons (ISC)**, bundled.
+1. ~~Licence.~~ **Settled 2026-10-15: GPL-3.0-or-later.**
+2. ~~Large-device thresholds.~~ **Settled 2026-10-15: extra confirmation above 512 GB, refused above 4 TB** (section 5.2).
+3. ~~Default method.~~ **Settled 2026-10-15: Zero with full verify** (section 6.1).
+4. ~~Loop-device tests.~~ **Settled 2026-10-15: the operator adds a narrow NOPASSWD sudoers rule** for `losetup` and the
+   test helper only, so the real-device suite runs in `verify` (section 11).
+5. ~~Repository.~~ **Settled 2026-10-15: a private GitHub repository, `Feddle/blankslate`.**
+6. ~~Font and icons.~~ **Settled 2026-10-15: Inter (OFL) and Lucide (ISC)**, bundled (section 9.2).
