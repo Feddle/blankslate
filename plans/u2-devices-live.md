@@ -93,10 +93,10 @@ updates without a reload, with no mock banner.
 
 ## Progress
 
-- [ ] 1. Add app crate dependencies; confirm tauri-specta rc.25 API; `DeviceList`/`DeviceEntry` + `build_list` with tests
-- [ ] 2. `list_devices` command, `devices_changed` event, watcher thread, managed `WatchHandle`
+- [x] 1. Add app crate dependencies; confirm tauri-specta rc.25 API; `DeviceList`/`DeviceEntry` + `build_list` with tests
+- [x] 2. `list_devices` command, `devices_changed` event, watcher thread, managed `WatchHandle`
 - [ ] 3. Bindings export (test + debug startup), commit `bindings.ts`, delete `types.ts`, point `tauriBackend` at it
-- [ ] 4. `core:event:default` capability; refresh `gen/schemas`
+- [x] 4. `core:event:default` capability; refresh `gen/schemas`
 - [ ] 5. Update `display.ts`, `DeviceCard`, `MediaIcon`, `DeviceGrid`, `ProtectedGroup` to the real types; empty-slot element
 - [ ] 6. Protected badge disclosure with reason and fix text
 - [ ] 7. Motion helper + enter/leave/flip transitions honouring reduce motion
@@ -104,3 +104,23 @@ updates without a reload, with no mock banner.
 - [ ] 9. Playwright: update specs, add scenarios, hotplug, reduce motion, tauriBackend stub test
 - [ ] 10. Screenshots in both themes viewed; notes posted on bs-hfg
 - [ ] 11. `scripts/verify` green; rebase onto main, verify again; DONE mail (mention any core edits)
+
+## Review resolutions (plan review bs-cra)
+
+Decisions, each updated as the item lands.
+
+1. Bindings drift: a `cargo test` (`bindings_are_up_to_date`) exports to a temp file, compares with the checked-in
+   `app/src/ipc/bindings.ts` and fails with the regenerate command; regeneration is only
+   `BLANKSLATE_UPDATE_BINDINGS=1 cargo test -p blankslate-app bindings_are_up_to_date`. Path read at run time. The
+   debug-startup export is dropped.
+2. (a) The event is named explicitly `devices_changed` (`#[tauri_specta(event_name = ...)]`; the derive default is
+   kebab-case). (b) `tauriBackend` unwraps `{status:"error"}` into a throw. (c) `mount_events` in setup,
+   `#[specta::specta]`, and one `bindings_builder()` (`collect_commands!`/`collect_events!`) shared by runtime and export.
+3. Final dependencies of `blankslate-app`: `blankslate-core` (path), `serde`, `specta =2.0.0-rc.25`,
+   `specta-typescript 0.0.12`, `tauri-specta =2.0.0-rc.25` (`derive`, `typescript`), dev `serde_json`. All resolve;
+   PRD §3.2 names "specta / tauri-specta"; specta-typescript is tauri-specta's exporter and `serde` is the PRD
+   serialisation row.
+4. `list_devices` is `#[tauri::command(async)]` (runs off the main thread).
+5. `devices_changed` carries `{status:"ok", list} | {status:"error", message}`; the UI keeps the list and shows a "may be
+   out of date" notice until the next `ok`. If `Platform::watch` fails at startup the app still starts and
+   `DeviceList.updates_unavailable` carries the reason for a notice.
