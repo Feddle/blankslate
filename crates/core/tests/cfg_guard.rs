@@ -56,6 +56,19 @@ fn blank(source: &str) -> String {
                     state = State::Str;
                     out.push(' ');
                 }
+                ('\'', Some('\\')) => {
+                    // Escaped char literal such as '\'' or '\u{22}': blank through the closing quote.
+                    let end = (i + 3..chars.len())
+                        .find(|&j| chars[j] == '\'')
+                        .unwrap_or(chars.len() - 1);
+                    out.extend(std::iter::repeat_n(' ', end - i + 1));
+                    i = end;
+                }
+                ('\'', Some(_)) if chars.get(i + 2) == Some(&'\'') => {
+                    // Plain char literal such as '"'; a lifetime like 'a has no closing quote there.
+                    out.push_str("   ");
+                    i += 2;
+                }
                 _ => out.push(c),
             },
             State::Line => {
@@ -128,7 +141,7 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
         if path.is_dir() {
             if !matches!(
                 path.file_name().and_then(|n| n.to_str()),
-                Some("target" | "node_modules" | "gen")
+                Some("target" | "node_modules")
             ) {
                 rust_files(&path, out);
             }
@@ -158,7 +171,10 @@ fn scan(root: &Path) -> Vec<String> {
 }
 
 fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
+    // Read at run time: env!() would bake in the path of whichever worktree first built this binary, and the
+    // shared target dir lets cargo reuse that binary in another worktree.
+    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR for tests");
+    Path::new(&manifest_dir)
         .join("../..")
         .canonicalize()
         .expect("workspace root")
@@ -238,4 +254,24 @@ fn comments_and_strings_may_mention_the_rule() {
         "//! Never write cfg(target_os) here.\n/// target_os is banned\n/* cfg(unix)\n   nested /* cfg(windows) */ */\nfn main() {\n    println!(\"cfg(target_os) \\\" cfg(unix)\");\n}\n",
     );
     assert!(scan(&tree.0).is_empty(), "{:?}", scan(&tree.0));
+}
+
+#[test]
+fn a_char_literal_quote_does_not_hide_a_later_violation() {
+    let tree = TempTree::new("red-char");
+    tree.write(
+        "crates/cli/src/main.rs",
+        "fn main() {\n    let _ = ('\"', '\\'', '\\\\', 'a');\n}\n#[cfg(target_os = \"linux\")]\nfn x() {}\n",
+    );
+    let found = scan(&tree.0);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].contains("main.rs:4:"), "{}", found[0]);
+}
+
+#[test]
+fn a_cfg_in_a_gen_directory_of_a_crate_is_reported() {
+    let tree = TempTree::new("red-gen");
+    fs::create_dir_all(tree.0.join("crates/cli/src/gen")).unwrap();
+    tree.write("crates/cli/src/gen/mod.rs", "#[cfg(unix)]\nfn x() {}\n");
+    assert_eq!(scan(&tree.0).len(), 1);
 }

@@ -23,9 +23,10 @@ GPL-3.0-or-later.
 - rustup lives in `~/.cargo` and is installed with `--no-modify-path`: put `~/.cargo/bin` on `PATH` in your shell
   (`scripts/verify` does it for itself). The toolchain is pinned in `rust-toolchain.toml`.
 - **Shared cargo target dir:** `~/.cargo/config.toml` sets `[build] target-dir = "/home/noble-four/.cache/blankslate-target"`,
-  so no worktree has a `target/` of its own (verify fails if one appears). Path crates are fingerprinted by absolute
-  path, so each worktree still gets its own artifacts inside that dir, and concurrent cargo runs wait on its build lock.
-  Nothing prunes it: delete stale worktrees' artifacts (`cargo clean -p <crate>` or remove the dir) when disk is tight.
+  so no worktree has a `target/` of its own (verify fails if one appears). Cargo may reuse a test binary built in
+  another worktree, so tests must read `CARGO_MANIFEST_DIR` at run time (`std::env::var`), never `env!()`, which bakes in
+  the first worktree's path. Concurrent cargo runs wait on the dir's build lock.
+  Nothing prunes it: remove the dir when disk is tight.
 - Playwright's Chromium is a one-time download (`cd app && bunx playwright install chromium`); verify fails with that
   hint rather than downloading. The e2e server uses a free port per run (`BLANKSLATE_E2E_PORT` overrides).
 
