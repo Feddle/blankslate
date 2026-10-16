@@ -23,5 +23,9 @@
     "lint": "oxlint",
     "test:e2e": "playwright test"
   },
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@tauri-apps/api": "2.12.4",
+    "lucide-svelte": "1.0.1"
+  }
 }
