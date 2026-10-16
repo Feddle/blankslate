@@ -1,0 +1,838 @@
+---
+source: crates/cli/tests/list.rs
+expression: "render_json(&list, false)"
+---
+{
+  "schema": 1,
+  "removable": [],
+  "protected": [
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 4096,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop0"
+      },
+      "display_tag": "Disk 0.0 GB · ...71B8",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop0",
+        "major_minor": "7:0"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 70049792,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop1"
+      },
+      "display_tag": "Disk 0.1 GB · ...2279",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop1",
+        "major_minor": "7:1"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 645148672,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop10"
+      },
+      "display_tag": "Disk 0.6 GB · ...109E",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop10",
+        "major_minor": "7:10"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 96141312,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop11"
+      },
+      "display_tag": "Disk 0.1 GB · ...6A1A",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop11",
+        "major_minor": "7:11"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 1581056,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop12"
+      },
+      "display_tag": "Disk 0.0 GB · ...5817",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop12",
+        "major_minor": "7:12"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 1581056,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop13"
+      },
+      "display_tag": "Disk 0.0 GB · ...5817",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop13",
+        "major_minor": "7:13"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 19296256,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop14"
+      },
+      "display_tag": "Disk 0.0 GB · ...36D1",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop14",
+        "major_minor": "7:14"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 421507072,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop15"
+      },
+      "display_tag": "Disk 0.4 GB · ...4A45",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop15",
+        "major_minor": "7:15"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 52711424,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop16"
+      },
+      "display_tag": "Disk 0.1 GB · ...CB11",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop16",
+        "major_minor": "7:16"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 12406784,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop17"
+      },
+      "display_tag": "Disk 0.0 GB · ...08BD",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop17",
+        "major_minor": "7:17"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 19746816,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop18"
+      },
+      "display_tag": "Disk 0.0 GB · ...D2A1",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop18",
+        "major_minor": "7:18"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 847872,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop19"
+      },
+      "display_tag": "Disk 0.0 GB · ...3A83",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop19",
+        "major_minor": "7:19"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 70033408,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop2"
+      },
+      "display_tag": "Disk 0.1 GB · ...24F2",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop2",
+        "major_minor": "7:2"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 46882816,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop20"
+      },
+      "display_tag": "Disk 0.0 GB · ...632C",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop20",
+        "major_minor": "7:20"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 233054208,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop21"
+      },
+      "display_tag": "Disk 0.2 GB · ...AFDC",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop21",
+        "major_minor": "7:21"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 12406784,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop22"
+      },
+      "display_tag": "Disk 0.0 GB · ...08BD",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop22",
+        "major_minor": "7:22"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 233054208,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop23"
+      },
+      "display_tag": "Disk 0.2 GB · ...AFDC",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop23",
+        "major_minor": "7:23"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 14901248,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop3"
+      },
+      "display_tag": "Disk 0.0 GB · ...0318",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop3",
+        "major_minor": "7:3"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 14929920,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop4"
+      },
+      "display_tag": "Disk 0.0 GB · ...CBA3",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop4",
+        "major_minor": "7:4"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 272957440,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop5"
+      },
+      "display_tag": "Disk 0.3 GB · ...88AD",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop5",
+        "major_minor": "7:5"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 275025920,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop6"
+      },
+      "display_tag": "Disk 0.3 GB · ...2DCB",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop6",
+        "major_minor": "7:6"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 13320192,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop7"
+      },
+      "display_tag": "Disk 0.0 GB · ...9B92",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop7",
+        "major_minor": "7:7"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 17301504,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop8"
+      },
+      "display_tag": "Disk 0.0 GB · ...D1D6",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop8",
+        "major_minor": "7:8"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 644382720,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop9"
+      },
+      "display_tag": "Disk 0.6 GB · ...9443",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop9",
+        "major_minor": "7:9"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "optical"
+        },
+        "bus_path": "pci-0000:00:01.1-ata-1.0",
+        "vendor": null,
+        "model": "QEMU DVD-ROM",
+        "serial": "SERIAL001",
+        "capacity_bytes": 6482409472,
+        "logical_sector": 2048,
+        "physical_sector": 2048,
+        "by_id": "/dev/disk/by-id/ata-QEMU_DVD-ROM_SERIAL001",
+        "sysfs_path": "/sys/devices/pci0000:00/0000:00:01.1/ata1/host0/target0:0:0/0:0:0:0/block/sr0"
+      },
+      "display_tag": "QEMU DVD-ROM 6.5 GB · ...L001",
+      "media": "optical",
+      "removable_hint": true,
+      "read_only": true,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "sr0",
+        "major_minor": "11:0"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "optical"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtio"
+        },
+        "bus_path": "pci-0000:00:04.0",
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 53687091200,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": "/dev/disk/by-id/virtio-vdisk1",
+        "sysfs_path": "/sys/devices/pci0000:00/0000:00:04.0/virtio2/block/vda"
+      },
+      "display_tag": "Disk 54 GB · ...AA35",
+      "media": "disk",
+      "removable_hint": false,
+      "read_only": false,
+      "partitions": [
+        {
+          "name": "vda1",
+          "fs_type": "vfat",
+          "label": null,
+          "capacity_bytes": 1127219200,
+          "mount_points": [
+            "/boot/efi"
+          ]
+        },
+        {
+          "name": "vda2",
+          "fs_type": "ext4",
+          "label": null,
+          "capacity_bytes": 52558806528,
+          "mount_points": [
+            "/"
+          ]
+        }
+      ],
+      "platform": {
+        "kernel_name": "vda",
+        "major_minor": "253:0"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "system_disk",
+        "mounts": [
+          "/",
+          "/boot/efi"
+        ]
+      }
+    }
+  ],
+  "empty_slots": []
+}

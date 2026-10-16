@@ -1,0 +1,34 @@
+---
+source: crates/cli/tests/list.rs
+expression: "render_human(&list, true)"
+---
+SanDisk Cruzer Blade 16 GB · ...1234
+  Connection: USB 2 (480 Mbit/s)
+  Capacity:   16 GB
+  Media:      USB stick
+  Partitions:
+    sdb1  DATA  vfat  16 GB  not mounted
+  Status: Candidate
+
+Kingston DataTraveler 3.0 64 GB · ...3456
+  Connection: USB 3 (5000 Mbit/s)
+  Capacity:   64 GB
+  Media:      USB stick
+  Partitions:
+    sda1  Ubuntu 26.04 amd64  iso9660  6.0 GB  mounted at /cdrom
+    sda2  ESP  vfat  5.0 MB  not mounted
+  Status: Protected - system disk (holds /cdrom)
+
+Disk 4.0 GB · ...D3D1
+  Connection: virtual (loop)
+  Capacity:   4.0 GB
+  Media:      Virtual device
+  Status: Protected - virtual device (loop)
+
+Disk 512 GB · ...BFC5
+  Connection: NVMe
+  Capacity:   512 GB
+  Media:      Disk
+  Partitions:
+    nvme0n1p1  -  ext4  512 GB  not mounted
+  Status: Protected - not removable (NVMe)

@@ -1,0 +1,168 @@
+---
+source: crates/cli/tests/list.rs
+expression: "render_json(&list, false)"
+---
+{
+  "schema": 1,
+  "removable": [
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "usb",
+          "speed_mbps": 480
+        },
+        "bus_path": "pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0",
+        "vendor": "SanDisk",
+        "model": "Cruzer Blade",
+        "serial": "20043512291234",
+        "capacity_bytes": 16008609792,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": "/dev/disk/by-id/usb-SanDisk_Cruzer_Blade_20043512291234-0:0",
+        "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdb"
+      },
+      "display_tag": "SanDisk Cruzer Blade 16 GB · ...1234",
+      "media": "usb_stick",
+      "removable_hint": true,
+      "read_only": false,
+      "partitions": [
+        {
+          "name": "sdb1",
+          "fs_type": "vfat",
+          "label": "DATA",
+          "capacity_bytes": 16000000000,
+          "mount_points": []
+        }
+      ],
+      "platform": {
+        "kernel_name": "sdb",
+        "major_minor": "8:16"
+      },
+      "verdict": "candidate"
+    }
+  ],
+  "protected": [
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "usb",
+          "speed_mbps": 5000
+        },
+        "bus_path": "pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0",
+        "vendor": "Kingston",
+        "model": "DataTraveler 3.0",
+        "serial": "0019E06B123456",
+        "capacity_bytes": 64023257088,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": "/dev/disk/by-id/usb-Kingston_DataTraveler_3.0_0019E06B123456-0:0",
+        "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-3/1-3:1.0/host4/target4:0:0/4:0:0:0/block/sda"
+      },
+      "display_tag": "Kingston DataTraveler 3.0 64 GB · ...3456",
+      "media": "usb_stick",
+      "removable_hint": true,
+      "read_only": false,
+      "partitions": [
+        {
+          "name": "sda1",
+          "fs_type": "iso9660",
+          "label": "Ubuntu 26.04 amd64",
+          "capacity_bytes": 6000000000,
+          "mount_points": [
+            "/cdrom"
+          ]
+        },
+        {
+          "name": "sda2",
+          "fs_type": "vfat",
+          "label": "ESP",
+          "capacity_bytes": 4999680,
+          "mount_points": []
+        }
+      ],
+      "platform": {
+        "kernel_name": "sda",
+        "major_minor": "8:0"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "system_disk",
+        "mounts": [
+          "/cdrom"
+        ]
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "virtual",
+          "virtual_kind": "loop"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 4000000000,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/virtual/block/loop0"
+      },
+      "display_tag": "Disk 4.0 GB · ...D3D1",
+      "media": "virtual",
+      "removable_hint": false,
+      "read_only": false,
+      "partitions": [],
+      "platform": {
+        "kernel_name": "loop0",
+        "major_minor": "7:0"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "virtual",
+        "virtual_kind": "loop"
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "nvme"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 512000000000,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/pci0000:00/0000:00:1d.0/0000:3d:00.0/nvme/nvme0/nvme0n1"
+      },
+      "display_tag": "Disk 512 GB · ...BFC5",
+      "media": "disk",
+      "removable_hint": false,
+      "read_only": false,
+      "partitions": [
+        {
+          "name": "nvme0n1p1",
+          "fs_type": "ext4",
+          "label": null,
+          "capacity_bytes": 511998999552,
+          "mount_points": []
+        }
+      ],
+      "platform": {
+        "kernel_name": "nvme0n1",
+        "major_minor": "259:0"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "not_removable",
+        "transport": {
+          "kind": "nvme"
+        }
+      }
+    }
+  ],
+  "empty_slots": []
+}

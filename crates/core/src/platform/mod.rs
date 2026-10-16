@@ -43,7 +43,9 @@ pub struct WatchHandle {
 }
 
 impl WatchHandle {
-    pub(crate) fn new(stop: Arc<AtomicBool>, thread: JoinHandle<()>) -> Self {
+    /// For platforms, and for fakes in tests of the callers of [`Platform::watch`].
+    #[must_use]
+    pub fn new(stop: Arc<AtomicBool>, thread: JoinHandle<()>) -> Self {
         Self {
             stop,
             thread: Some(thread),

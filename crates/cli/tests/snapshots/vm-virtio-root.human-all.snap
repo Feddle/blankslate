@@ -1,0 +1,189 @@
+---
+source: crates/cli/tests/list.rs
+expression: "render_human(&list, true)"
+---
+No removable devices found.
+
+Disk 0.0 GB · ...71B8
+  Connection: virtual (loop)
+  Capacity:   4096 B
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.1 GB · ...2279
+  Connection: virtual (loop)
+  Capacity:   70 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.6 GB · ...109E
+  Connection: virtual (loop)
+  Capacity:   645 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.1 GB · ...6A1A
+  Connection: virtual (loop)
+  Capacity:   96 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.0 GB · ...5817
+  Connection: virtual (loop)
+  Capacity:   1.6 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.0 GB · ...5817
+  Connection: virtual (loop)
+  Capacity:   1.6 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.0 GB · ...36D1
+  Connection: virtual (loop)
+  Capacity:   19 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.4 GB · ...4A45
+  Connection: virtual (loop)
+  Capacity:   422 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.1 GB · ...CB11
+  Connection: virtual (loop)
+  Capacity:   53 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.0 GB · ...08BD
+  Connection: virtual (loop)
+  Capacity:   12 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.0 GB · ...D2A1
+  Connection: virtual (loop)
+  Capacity:   20 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.0 GB · ...3A83
+  Connection: virtual (loop)
+  Capacity:   847872 B
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.1 GB · ...24F2
+  Connection: virtual (loop)
+  Capacity:   70 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.0 GB · ...632C
+  Connection: virtual (loop)
+  Capacity:   47 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.2 GB · ...AFDC
+  Connection: virtual (loop)
+  Capacity:   233 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.0 GB · ...08BD
+  Connection: virtual (loop)
+  Capacity:   12 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.2 GB · ...AFDC
+  Connection: virtual (loop)
+  Capacity:   233 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.0 GB · ...0318
+  Connection: virtual (loop)
+  Capacity:   15 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.0 GB · ...CBA3
+  Connection: virtual (loop)
+  Capacity:   15 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.3 GB · ...88AD
+  Connection: virtual (loop)
+  Capacity:   273 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.3 GB · ...2DCB
+  Connection: virtual (loop)
+  Capacity:   275 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.0 GB · ...9B92
+  Connection: virtual (loop)
+  Capacity:   13 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.0 GB · ...D1D6
+  Connection: virtual (loop)
+  Capacity:   17 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+Disk 0.6 GB · ...9443
+  Connection: virtual (loop)
+  Capacity:   644 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+
+QEMU DVD-ROM 6.5 GB · ...L001
+  Connection: virtual (optical)
+  Capacity:   6.5 GB
+  Media:      Optical drive
+  Write-protected
+  Status: Protected - virtual device (optical)
+
+Disk 54 GB · ...AA35
+  Connection: virtio
+  Capacity:   54 GB
+  Media:      Disk
+  Partitions:
+    vda1  -  vfat  1.1 GB  mounted at /boot/efi
+    vda2  -  ext4  53 GB  mounted at /
+  Status: Protected - system disk (holds /, /boot/efi)

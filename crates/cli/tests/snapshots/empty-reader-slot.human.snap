@@ -1,0 +1,7 @@
+---
+source: crates/cli/tests/list.rs
+expression: "render_human(&list, false)"
+---
+No removable devices found.
+Empty slot: Generic STORAGE DEVICE (USB card reader)
+1 protected device hidden (1 system disk), --all shows them

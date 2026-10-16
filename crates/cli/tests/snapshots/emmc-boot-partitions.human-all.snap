@@ -1,0 +1,27 @@
+---
+source: crates/cli/tests/list.rs
+expression: "render_human(&list, true)"
+---
+SD card 16 GB · ...6BDE
+  Connection: SD card slot
+  Capacity:   16 GB
+  Media:      SD card
+  Partitions:
+    mmcblk1p1  SD16  vfat  15 GB  not mounted
+  Status: Candidate
+
+Disk 32 GB · ...0B62
+  Connection: eMMC
+  Capacity:   32 GB
+  Media:      Disk
+  Partitions:
+    mmcblk0p1  -  ext4  32 GB  not mounted
+  Status: Protected - not removable (eMMC)
+
+Disk 256 GB · ...EA40
+  Connection: NVMe
+  Capacity:   256 GB
+  Media:      Disk
+  Partitions:
+    nvme0n1p1  -  ext4  256 GB  mounted at /
+  Status: Protected - system disk (holds /)

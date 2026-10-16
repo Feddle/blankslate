@@ -1,0 +1,98 @@
+---
+source: crates/cli/tests/list.rs
+expression: "render_json(&list, false)"
+---
+{
+  "schema": 1,
+  "removable": [
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "sd_mmc"
+        },
+        "bus_path": "pci-0000:02:00.0",
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 63864569856,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/pci0000:00/0000:00:1c.0/0000:02:00.0/mmc_host/mmc0/mmc0:aaaa/block/mmcblk0"
+      },
+      "display_tag": "SD card 64 GB · ...156C",
+      "media": "sd_card",
+      "removable_hint": false,
+      "read_only": false,
+      "partitions": [
+        {
+          "name": "mmcblk0p1",
+          "fs_type": "exfat",
+          "label": "CAMERA",
+          "capacity_bytes": 63000000000,
+          "mount_points": []
+        }
+      ],
+      "platform": {
+        "kernel_name": "mmcblk0",
+        "major_minor": "179:0"
+      },
+      "verdict": "candidate"
+    }
+  ],
+  "protected": [
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "sata"
+        },
+        "bus_path": "pci-0000:00:17.0-ata-1.0",
+        "vendor": "ATA",
+        "model": "Samsung SSD 870",
+        "serial": "S5Y1NX0T123456A",
+        "capacity_bytes": 500000000000,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": "/dev/disk/by-id/ata-Samsung_SSD_870_S5Y1NX0T123456A",
+        "sysfs_path": "/sys/devices/pci0000:00/0000:00:17.0/ata1/host0/target0:0:0/0:0:0:0/block/sda"
+      },
+      "display_tag": "ATA Samsung SSD 870 500 GB · ...456A",
+      "media": "disk",
+      "removable_hint": false,
+      "read_only": false,
+      "partitions": [
+        {
+          "name": "sda1",
+          "fs_type": "vfat",
+          "label": null,
+          "capacity_bytes": 1000000000,
+          "mount_points": [
+            "/boot/efi"
+          ]
+        },
+        {
+          "name": "sda2",
+          "fs_type": "ext4",
+          "label": null,
+          "capacity_bytes": 499000000000,
+          "mount_points": [
+            "/"
+          ]
+        }
+      ],
+      "platform": {
+        "kernel_name": "sda",
+        "major_minor": "8:0"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "system_disk",
+        "mounts": [
+          "/",
+          "/boot/efi"
+        ]
+      }
+    }
+  ],
+  "empty_slots": []
+}

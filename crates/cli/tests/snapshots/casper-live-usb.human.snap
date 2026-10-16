@@ -1,0 +1,12 @@
+---
+source: crates/cli/tests/list.rs
+expression: "render_human(&list, false)"
+---
+SanDisk Cruzer Blade 16 GB · ...1234
+  Connection: USB 2 (480 Mbit/s)
+  Capacity:   16 GB
+  Media:      USB stick
+  Partitions:
+    sdb1  DATA  vfat  16 GB  not mounted
+  Status: Candidate
+3 protected devices hidden (1 system disk, 1 virtual, 1 not removable), --all shows them

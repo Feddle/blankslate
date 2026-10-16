@@ -1,0 +1,128 @@
+---
+source: crates/cli/tests/list.rs
+expression: "render_json(&list, false)"
+---
+{
+  "schema": 1,
+  "removable": [
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "sd_mmc"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 15931539456,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/platform/soc/mmc_host/mmc1/mmc1:aaaa/block/mmcblk1"
+      },
+      "display_tag": "SD card 16 GB · ...6BDE",
+      "media": "sd_card",
+      "removable_hint": false,
+      "read_only": false,
+      "partitions": [
+        {
+          "name": "mmcblk1p1",
+          "fs_type": "vfat",
+          "label": "SD16",
+          "capacity_bytes": 15000000000,
+          "mount_points": []
+        }
+      ],
+      "platform": {
+        "kernel_name": "mmcblk1",
+        "major_minor": "179:32"
+      },
+      "verdict": "candidate"
+    }
+  ],
+  "protected": [
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "emmc"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 32000000000,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/platform/soc/mmc_host/mmc0/mmc0:0001/block/mmcblk0"
+      },
+      "display_tag": "Disk 32 GB · ...0B62",
+      "media": "disk",
+      "removable_hint": false,
+      "read_only": false,
+      "partitions": [
+        {
+          "name": "mmcblk0p1",
+          "fs_type": "ext4",
+          "label": null,
+          "capacity_bytes": 31998999552,
+          "mount_points": []
+        }
+      ],
+      "platform": {
+        "kernel_name": "mmcblk0",
+        "major_minor": "179:0"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "not_removable",
+        "transport": {
+          "kind": "emmc"
+        }
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "nvme"
+        },
+        "bus_path": null,
+        "vendor": null,
+        "model": null,
+        "serial": null,
+        "capacity_bytes": 256000000000,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/pci0000:00/0000:00:1d.0/0000:3d:00.0/nvme/nvme0/nvme0n1"
+      },
+      "display_tag": "Disk 256 GB · ...EA40",
+      "media": "disk",
+      "removable_hint": false,
+      "read_only": false,
+      "partitions": [
+        {
+          "name": "nvme0n1p1",
+          "fs_type": "ext4",
+          "label": null,
+          "capacity_bytes": 255998999552,
+          "mount_points": [
+            "/"
+          ]
+        }
+      ],
+      "platform": {
+        "kernel_name": "nvme0n1",
+        "major_minor": "259:0"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "system_disk",
+        "mounts": [
+          "/"
+        ]
+      }
+    }
+  ],
+  "empty_slots": []
+}

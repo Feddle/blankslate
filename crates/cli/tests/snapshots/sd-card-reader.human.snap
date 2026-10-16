@@ -1,0 +1,12 @@
+---
+source: crates/cli/tests/list.rs
+expression: "render_human(&list, false)"
+---
+SD card 64 GB · ...156C
+  Connection: SD card slot
+  Capacity:   64 GB
+  Media:      SD card
+  Partitions:
+    mmcblk0p1  CAMERA  exfat  63 GB  not mounted
+  Status: Candidate
+1 protected device hidden (1 system disk), --all shows them

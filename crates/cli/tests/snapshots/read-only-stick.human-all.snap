@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/list.rs
+expression: "render_human(&list, true)"
+---
+No removable devices found.
+
+ATA Samsung SSD 870 500 GB · ...456A
+  Connection: SATA
+  Capacity:   500 GB
+  Media:      Disk
+  Partitions:
+    sda1  -  vfat  1.0 GB  mounted at /boot/efi
+    sda2  -  ext4  499 GB  mounted at /
+  Status: Protected - system disk (holds /, /boot/efi)
+
+SanDisk Ultra 32 GB · ...4F2A
+  Connection: USB 2 (480 Mbit/s)
+  Capacity:   32 GB
+  Media:      USB stick
+  Write-protected
+  Partitions:
+    sdb1  PHOTOS  vfat  32 GB  mounted at /media/ana/PHOTOS
+  Status: Protected - write-protected
