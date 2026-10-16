@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "note": "Live session booted from a USB stick: / is an overlay (anonymous device), the stick is mounted at /cdrom, the squashfs is loop0 backed by a file on the stick. An internal NVMe disk is untouched and a second stick is plugged in.",
+  "block_devices": [
+    {
+      "name": "sda",
+      "parent": null,
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-3/1-3:1.0/host4/target4:0:0/4:0:0:0/block/sda",
+      "major_minor": "8:0",
+      "size_sectors": 125045424,
+      "removable": true,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": 5000,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-id/usb-Kingston_DataTraveler_3.0_0019E06B123456-0:0 /dev/disk/by-path/pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0",
+        "ID_BUS": "usb",
+        "ID_MODEL": "DataTraveler_3.0",
+        "ID_PATH": "pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0",
+        "ID_SERIAL_SHORT": "0019E06B123456",
+        "ID_VENDOR": "Kingston"
+      }
+    },
+    {
+      "name": "sda1",
+      "parent": "sda",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-3/1-3:1.0/host4/target4:0:0/4:0:0:0/block/sda/sda1",
+      "major_minor": "8:1",
+      "size_sectors": 11718750,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "ID_FS_LABEL": "Ubuntu 26.04 amd64",
+        "ID_FS_TYPE": "iso9660",
+        "ID_FS_UUID": "2026-04-20-10-00-00-00"
+      }
+    },
+    {
+      "name": "sda2",
+      "parent": "sda",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-3/1-3:1.0/host4/target4:0:0/4:0:0:0/block/sda/sda2",
+      "major_minor": "8:2",
+      "size_sectors": 9765,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "ID_FS_LABEL": "ESP",
+        "ID_FS_TYPE": "vfat",
+        "ID_FS_UUID": "ABAB-0002"
+      }
+    },
+    {
+      "name": "loop0",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop0",
+      "major_minor": "7:0",
+      "size_sectors": 7812500,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/cdrom/casper/filesystem.squashfs",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {}
+    },
+    {
+      "name": "nvme0n1",
+      "parent": null,
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:1d.0/0000:3d:00.0/nvme/nvme0/nvme0n1",
+      "major_minor": "259:0",
+      "size_sectors": 1000000000,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {}
+    },
+    {
+      "name": "nvme0n1p1",
+      "parent": "nvme0n1",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:1d.0/0000:3d:00.0/nvme/nvme0/nvme0n1/nvme0n1p1",
+      "major_minor": "259:1",
+      "size_sectors": 999998046,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "ID_FS_TYPE": "ext4",
+        "ID_FS_UUID": "77777777-7777-7777-7777-777777777777"
+      }
+    },
+    {
+      "name": "sdb",
+      "parent": null,
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdb",
+      "major_minor": "8:16",
+      "size_sectors": 31266816,
+      "removable": true,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": 480,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-id/usb-SanDisk_Cruzer_Blade_20043512291234-0:0 /dev/disk/by-path/pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0",
+        "ID_BUS": "usb",
+        "ID_MODEL": "Cruzer_Blade",
+        "ID_PATH": "pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0",
+        "ID_SERIAL_SHORT": "20043512291234",
+        "ID_VENDOR": "SanDisk"
+      }
+    },
+    {
+      "name": "sdb1",
+      "parent": "sdb",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdb/sdb1",
+      "major_minor": "8:17",
+      "size_sectors": 31250000,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "ID_FS_LABEL": "DATA",
+        "ID_FS_TYPE": "vfat",
+        "ID_FS_UUID": "8888-CCCC"
+      }
+    }
+  ],
+  "mounts": [
+    {
+      "major_minor": "0:25",
+      "root": "/",
+      "mount_point": "/",
+      "fs_type": "overlay",
+      "source": "overlay",
+      "super_options": ""
+    },
+    {
+      "major_minor": "8:1",
+      "root": "/",
+      "mount_point": "/cdrom",
+      "fs_type": "iso9660",
+      "source": "/dev/sda1",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:0",
+      "root": "/",
+      "mount_point": "/rofs",
+      "fs_type": "squashfs",
+      "source": "/dev/loop0",
+      "super_options": ""
+    }
+  ],
+  "swaps": []
+}

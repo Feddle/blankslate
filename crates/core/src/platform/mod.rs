@@ -13,6 +13,13 @@ mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::LinuxPlatform;
 
+/// The platform this build runs on.
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn current() -> impl Platform {
+    LinuxPlatform
+}
+
 /// What a platform tells its watchers. Add, remove and change collapse to one event: the consumer takes a fresh
 /// [`Platform::snapshot`], so hotplug logic stays out of the platform layer. When the monitor thread ends it drops
 /// its `Sender`, which the receiver sees as a disconnected channel.

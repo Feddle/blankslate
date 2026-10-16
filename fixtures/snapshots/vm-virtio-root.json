@@ -1,0 +1,846 @@
+{
+  "version": 1,
+  "note": "This VM: virtio root disk (vda) with an ext4 root and an EFI system partition, a QEMU DVD drive, loop devices for snaps.",
+  "block_devices": [
+    {
+      "name": "loop0",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop0",
+      "major_minor": "7:0",
+      "size_sectors": 8,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/bare_5.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-diskseq/20 /dev/disk/by-loop-inode/253:2-1626930 /dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fbare_5.snap",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop1",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop1",
+      "major_minor": "7:1",
+      "size_sectors": 136816,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/core24_1643.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-loop-inode/253:2-1626931 /dev/disk/by-diskseq/21 /dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fcore24_1643.snap",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop10",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop10",
+      "major_minor": "7:10",
+      "size_sectors": 1260056,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/gnome-46-2404_168.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fgnome-46-2404_168.snap /dev/disk/by-diskseq/34 /dev/disk/by-loop-inode/253:2-1577210",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop11",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop11",
+      "major_minor": "7:11",
+      "size_sectors": 187776,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/gtk-common-themes_1535.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fgtk-common-themes_1535.snap /dev/disk/by-loop-inode/253:2-1626936 /dev/disk/by-diskseq/35",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop12",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop12",
+      "major_minor": "7:12",
+      "size_sectors": 3088,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/hwctl_131.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-loop-inode/253:2-1589872 /dev/disk/by-diskseq/39 /dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fhwctl_131.snap",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop13",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop13",
+      "major_minor": "7:13",
+      "size_sectors": 3088,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/hwctl_123.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-loop-inode/253:2-1626937 /dev/disk/by-diskseq/38 /dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fhwctl_123.snap",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop14",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop14",
+      "major_minor": "7:14",
+      "size_sectors": 37688,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/prompting-client_228.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fprompting-client_228.snap /dev/disk/by-diskseq/43 /dev/disk/by-loop-inode/253:2-1589630",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop15",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop15",
+      "major_minor": "7:15",
+      "size_sectors": 823256,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/mesa-2404_1839.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fmesa-2404_1839.snap /dev/disk/by-loop-inode/253:2-1626938 /dev/disk/by-diskseq/47",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop16",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop16",
+      "major_minor": "7:16",
+      "size_sectors": 102952,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/snapd_27738.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-diskseq/48 /dev/disk/by-loop-inode/253:2-1589422 /dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fsnapd_27738.snap",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop17",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop17",
+      "major_minor": "7:17",
+      "size_sectors": 24232,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/snap-store_1419.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fsnap-store_1419.snap /dev/disk/by-diskseq/45 /dev/disk/by-loop-inode/253:2-1578426",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop18",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop18",
+      "major_minor": "7:18",
+      "size_sectors": 38568,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/prompting-client_222.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-diskseq/49 /dev/disk/by-loop-inode/253:2-1626939 /dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fprompting-client_222.snap",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop19",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop19",
+      "major_minor": "7:19",
+      "size_sectors": 1656,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/snapd-desktop-integration_391.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-diskseq/53 /dev/disk/by-loop-inode/253:2-1626941 /dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fsnapd-desktop-integration_391.snap",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop2",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop2",
+      "major_minor": "7:2",
+      "size_sectors": 136784,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/core24_2124.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-loop-inode/253:2-1576912 /dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fcore24_2124.snap /dev/disk/by-diskseq/22",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop20",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop20",
+      "major_minor": "7:20",
+      "size_sectors": 91568,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/snapd_28254.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-diskseq/54 /dev/disk/by-loop-inode/253:2-1589397 /dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fsnapd_28254.snap",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop21",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop21",
+      "major_minor": "7:21",
+      "size_sectors": 455184,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/thunderbird_1279.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fthunderbird_1279.snap /dev/disk/by-loop-inode/253:2-1576264 /dev/disk/by-diskseq/55",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop22",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop22",
+      "major_minor": "7:22",
+      "size_sectors": 24232,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/snap-store_1427.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-diskseq/59 /dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fsnap-store_1427.snap /dev/disk/by-loop-inode/253:2-1589767",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop23",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop23",
+      "major_minor": "7:23",
+      "size_sectors": 455184,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/thunderbird_1282.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-loop-inode/253:2-1589383 /dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fthunderbird_1282.snap /dev/disk/by-diskseq/58",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop24",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop24",
+      "major_minor": "7:24",
+      "size_sectors": 0,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-diskseq/62"
+      }
+    },
+    {
+      "name": "loop3",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop3",
+      "major_minor": "7:3",
+      "size_sectors": 29104,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/desktop-security-center_188.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-diskseq/23 /dev/disk/by-loop-inode/253:2-1575100 /dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fdesktop-security-center_188.snap",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop4",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop4",
+      "major_minor": "7:4",
+      "size_sectors": 29160,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/desktop-security-center_206.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-diskseq/24 /dev/disk/by-loop-inode/253:2-1589915 /dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fdesktop-security-center_206.snap",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop5",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop5",
+      "major_minor": "7:5",
+      "size_sectors": 533120,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/firefox_8763.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-loop-inode/253:2-1626933 /dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2ffirefox_8763.snap /dev/disk/by-diskseq/25",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop6",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop6",
+      "major_minor": "7:6",
+      "size_sectors": 537160,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/firefox_9036.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-diskseq/26 /dev/disk/by-loop-inode/253:2-1576270 /dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2ffirefox_9036.snap",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop7",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop7",
+      "major_minor": "7:7",
+      "size_sectors": 26016,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/firmware-updater_262.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2ffirmware-updater_262.snap /dev/disk/by-loop-inode/253:2-1575030 /dev/disk/by-diskseq/27",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop8",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop8",
+      "major_minor": "7:8",
+      "size_sectors": 33792,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/firmware-updater_226.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-diskseq/31 /dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2ffirmware-updater_226.snap /dev/disk/by-loop-inode/253:2-1626934",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "loop9",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop9",
+      "major_minor": "7:9",
+      "size_sectors": 1258560,
+      "removable": false,
+      "read_only": true,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": "/var/lib/snapd/snaps/gnome-46-2404_164.snap",
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-diskseq/30 /dev/disk/by-loop-ref/\\x2fvar\\x2flib\\x2fsnapd\\x2fsnaps\\x2fgnome-46-2404_164.snap /dev/disk/by-loop-inode/253:2-1626935",
+        "ID_FS_TYPE": "squashfs"
+      }
+    },
+    {
+      "name": "sr0",
+      "parent": null,
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:01.1/ata1/host0/target0:0:0/0:0:0:0/block/sr0",
+      "major_minor": "11:0",
+      "size_sectors": 12660956,
+      "removable": true,
+      "read_only": true,
+      "logical_sector": 2048,
+      "physical_sector": 2048,
+      "device_type": "5",
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-diskseq/11 /dev/disk/by-path/pci-0000:00:01.1-ata-1.0 /dev/disk/by-path/pci-0000:00:01.1-ata-1 /dev/cdrom /dev/disk/by-uuid/UUID001 /dev/disk/by-id/ata-QEMU_DVD-ROM_SERIAL001",
+        "ID_BUS": "ata",
+        "ID_CDROM": "1",
+        "ID_FS_LABEL": "LABEL001",
+        "ID_FS_TYPE": "iso9660",
+        "ID_FS_UUID": "UUID001",
+        "ID_MODEL": "QEMU_DVD-ROM",
+        "ID_PATH": "pci-0000:00:01.1-ata-1.0",
+        "ID_SERIAL_SHORT": "SERIAL001"
+      }
+    },
+    {
+      "name": "vda",
+      "parent": null,
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:04.0/virtio2/block/vda",
+      "major_minor": "253:0",
+      "size_sectors": 104857600,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-path/virtio-pci-0000:00:04.0 /dev/disk/by-diskseq/9 /dev/disk/by-id/virtio-vdisk1 /dev/disk/by-path/pci-0000:00:04.0",
+        "ID_PATH": "pci-0000:00:04.0"
+      }
+    },
+    {
+      "name": "vda1",
+      "parent": "vda",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:04.0/virtio2/block/vda/vda1",
+      "major_minor": "253:1",
+      "size_sectors": 2201600,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-diskseq/9-part1 /dev/disk/by-path/virtio-pci-0000:00:04.0-part1 /dev/disk/by-designator/esp /dev/disk/by-path/pci-0000:00:04.0-part/by-uuid/UUID002 /dev/disk/by-uuid/UUID002 /dev/disk/by-path/pci-0000:00:04.0-part1 /dev/disk/by-id/virtio-vdisk1-part1 /dev/disk/by-path/pci-0000:00:04.0-part/by-partnum/1",
+        "ID_FS_TYPE": "vfat",
+        "ID_FS_UUID": "UUID002",
+        "ID_PATH": "pci-0000:00:04.0"
+      }
+    },
+    {
+      "name": "vda2",
+      "parent": "vda",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:04.0/virtio2/block/vda/vda2",
+      "major_minor": "253:2",
+      "size_sectors": 102653919,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-path/pci-0000:00:04.0-part/by-uuid/UUID003 /dev/disk/by-path/pci-0000:00:04.0-part/by-partnum/2 /dev/disk/by-uuid/UUID003 /dev/disk/by-path/virtio-pci-0000:00:04.0-part2 /dev/disk/by-id/virtio-vdisk1-part2 /dev/disk/by-path/pci-0000:00:04.0-part2 /dev/disk/by-diskseq/9-part2",
+        "ID_FS_TYPE": "ext4",
+        "ID_FS_UUID": "UUID003",
+        "ID_PATH": "pci-0000:00:04.0"
+      }
+    }
+  ],
+  "mounts": [
+    {
+      "major_minor": "253:2",
+      "root": "/",
+      "mount_point": "/",
+      "fs_type": "ext4",
+      "source": "/dev/vda2",
+      "super_options": ""
+    },
+    {
+      "major_minor": "253:1",
+      "root": "/",
+      "mount_point": "/boot/efi",
+      "fs_type": "vfat",
+      "source": "/dev/vda1",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:0",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed001",
+      "fs_type": "squashfs",
+      "source": "/dev/loop0",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:1",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed002",
+      "fs_type": "squashfs",
+      "source": "/dev/loop1",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:3",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed003",
+      "fs_type": "squashfs",
+      "source": "/dev/loop3",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:2",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed004",
+      "fs_type": "squashfs",
+      "source": "/dev/loop2",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:4",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed005",
+      "fs_type": "squashfs",
+      "source": "/dev/loop4",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:5",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed006",
+      "fs_type": "squashfs",
+      "source": "/dev/loop5",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:6",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed007",
+      "fs_type": "squashfs",
+      "source": "/dev/loop6",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:7",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed008",
+      "fs_type": "squashfs",
+      "source": "/dev/loop7",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:9",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed009",
+      "fs_type": "squashfs",
+      "source": "/dev/loop9",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:8",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed010",
+      "fs_type": "squashfs",
+      "source": "/dev/loop8",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:10",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed011",
+      "fs_type": "squashfs",
+      "source": "/dev/loop10",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:11",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed012",
+      "fs_type": "squashfs",
+      "source": "/dev/loop11",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:12",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed013",
+      "fs_type": "squashfs",
+      "source": "/dev/loop12",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:13",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed014",
+      "fs_type": "squashfs",
+      "source": "/dev/loop13",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:17",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed015",
+      "fs_type": "squashfs",
+      "source": "/dev/loop17",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:14",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed016",
+      "fs_type": "squashfs",
+      "source": "/dev/loop14",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:16",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed017",
+      "fs_type": "squashfs",
+      "source": "/dev/loop16",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:15",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed018",
+      "fs_type": "squashfs",
+      "source": "/dev/loop15",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:18",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed019",
+      "fs_type": "squashfs",
+      "source": "/dev/loop18",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:19",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed020",
+      "fs_type": "squashfs",
+      "source": "/dev/loop19",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:21",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed021",
+      "fs_type": "squashfs",
+      "source": "/dev/loop21",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:20",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed022",
+      "fs_type": "squashfs",
+      "source": "/dev/loop20",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:23",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed023",
+      "fs_type": "squashfs",
+      "source": "/dev/loop23",
+      "super_options": ""
+    },
+    {
+      "major_minor": "7:22",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed024",
+      "fs_type": "squashfs",
+      "source": "/dev/loop22",
+      "super_options": ""
+    },
+    {
+      "major_minor": "11:0",
+      "root": "/",
+      "mount_point": "/mnt/scrubbed025",
+      "fs_type": "iso9660",
+      "source": "/dev/sr0",
+      "super_options": ""
+    }
+  ],
+  "swaps": [
+    "/scrubbed/swap026"
+  ]
+}

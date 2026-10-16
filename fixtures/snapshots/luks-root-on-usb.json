@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "note": "Known gap: root (dm-0) is LUKS on partition sdb2 of a USB stick; /boot and the ESP are on an internal SATA disk. The stick has no direct essential mount, so C1 (no holder walk) classifies it as Candidate. M1 must flip it.",
+  "block_devices": [
+    {
+      "name": "sda",
+      "parent": null,
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:17.0/ata1/host0/target0:0:0/0:0:0:0/block/sda",
+      "major_minor": "8:0",
+      "size_sectors": 976562500,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-id/ata-Samsung_SSD_870_S5Y1NX0T123456A /dev/disk/by-path/pci-0000:00:17.0-ata-1.0",
+        "ID_BUS": "ata",
+        "ID_MODEL": "Samsung_SSD_870",
+        "ID_PATH": "pci-0000:00:17.0-ata-1.0",
+        "ID_SERIAL_SHORT": "S5Y1NX0T123456A",
+        "ID_VENDOR": "ATA"
+      }
+    },
+    {
+      "name": "sda1",
+      "parent": "sda",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:17.0/ata1/host0/target0:0:0/0:0:0:0/block/sda/sda1",
+      "major_minor": "8:1",
+      "size_sectors": 1953125,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "ID_FS_TYPE": "vfat",
+        "ID_FS_UUID": "ABCD-0001"
+      }
+    },
+    {
+      "name": "sda2",
+      "parent": "sda",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:17.0/ata1/host0/target0:0:0/0:0:0:0/block/sda/sda2",
+      "major_minor": "8:2",
+      "size_sectors": 974609375,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "ID_FS_TYPE": "ext4",
+        "ID_FS_UUID": "11111111-2222-3333-4444-555555555555"
+      }
+    },
+    {
+      "name": "sdb",
+      "parent": null,
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdb",
+      "major_minor": "8:16",
+      "size_sectors": 250069680,
+      "removable": true,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": 5000,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-id/usb-SanDisk_Extreme_Pro_AA010123456789-0:0 /dev/disk/by-path/pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0",
+        "ID_BUS": "usb",
+        "ID_MODEL": "Extreme_Pro",
+        "ID_PATH": "pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0",
+        "ID_SERIAL_SHORT": "AA010123456789",
+        "ID_VENDOR": "SanDisk"
+      }
+    },
+    {
+      "name": "sdb2",
+      "parent": "sdb",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdb/sdb2",
+      "major_minor": "8:18",
+      "size_sectors": 250000000,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [
+        "dm-0"
+      ],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "ID_FS_TYPE": "crypto_LUKS",
+        "ID_FS_UUID": "abababab-abab-abab-abab-abababababab"
+      }
+    },
+    {
+      "name": "dm-0",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/dm-0",
+      "major_minor": "252:0",
+      "size_sectors": 248046875,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [
+        "sdb2"
+      ],
+      "udev_initialized": true,
+      "udev": {
+        "ID_FS_TYPE": "ext4",
+        "ID_FS_UUID": "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"
+      }
+    }
+  ],
+  "mounts": [
+    {
+      "major_minor": "252:0",
+      "root": "/",
+      "mount_point": "/",
+      "fs_type": "ext4",
+      "source": "/dev/mapper/cryptroot",
+      "super_options": ""
+    },
+    {
+      "major_minor": "8:2",
+      "root": "/",
+      "mount_point": "/boot",
+      "fs_type": "ext4",
+      "source": "/dev/sda2",
+      "super_options": ""
+    },
+    {
+      "major_minor": "8:1",
+      "root": "/",
+      "mount_point": "/boot/efi",
+      "fs_type": "vfat",
+      "source": "/dev/sda1",
+      "super_options": ""
+    }
+  ],
+  "swaps": []
+}

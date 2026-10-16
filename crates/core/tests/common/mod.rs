@@ -1,0 +1,336 @@
+//! Fixture snapshots. `vm-virtio-root` is a real capture (`blankslate capture-snapshot`); the others are generated here
+//! from small descriptions that copy the shape of real kernel/udev output (names, DEVLINKS, sysfs paths), because a
+//! machine of each kind is not at hand. `fixtures_up_to_date` keeps the committed JSON equal to what this builds;
+//! regenerate with `BLANKSLATE_UPDATE_FIXTURES=1 cargo test -p blankslate-core --test fixtures`.
+#![allow(dead_code, clippy::too_many_lines, clippy::too_many_arguments)]
+
+use std::path::PathBuf;
+
+use blankslate_core::{MountEntry, SnapBlock, SystemSnapshot};
+
+pub fn fixtures_dir() -> PathBuf {
+    // Read at run time: the test binary may be reused from another worktree (CLAUDE.md).
+    PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/snapshots")
+}
+
+pub fn load(name: &str) -> SystemSnapshot {
+    let path = fixtures_dir().join(format!("{name}.json"));
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+pub fn sectors(bytes: u64) -> u64 {
+    bytes / 512
+}
+
+pub struct B(pub SnapBlock);
+
+pub fn disk(name: &str, major_minor: &str, bytes: u64, sysfs: &str) -> B {
+    B(SnapBlock {
+        name: name.into(),
+        parent: None,
+        sysfs_path: sysfs.into(),
+        major_minor: major_minor.into(),
+        size_sectors: sectors(bytes),
+        removable: false,
+        read_only: false,
+        logical_sector: 512,
+        physical_sector: 512,
+        device_type: None,
+        usb_speed_mbps: None,
+        loop_backing_file: None,
+        holders: vec![],
+        slaves: vec![],
+        udev_initialized: true,
+        udev: std::collections::BTreeMap::default(),
+    })
+}
+
+pub fn part(parent: &str, name: &str, major_minor: &str, bytes: u64, sysfs: &str) -> B {
+    let mut b = disk(name, major_minor, bytes, &format!("{sysfs}/{name}"));
+    b.0.parent = Some(parent.into());
+    b
+}
+
+impl B {
+    pub fn udev(mut self, pairs: &[(&str, &str)]) -> Self {
+        for (k, v) in pairs {
+            self.0.udev.insert((*k).into(), (*v).into());
+        }
+        self
+    }
+    pub fn removable(mut self) -> Self {
+        self.0.removable = true;
+        self
+    }
+    pub fn read_only(mut self) -> Self {
+        self.0.read_only = true;
+        self
+    }
+    pub fn usb(mut self, mbps: u32) -> Self {
+        self.0.usb_speed_mbps = Some(mbps);
+        self
+    }
+    pub fn dev_type(mut self, t: &str) -> Self {
+        self.0.device_type = Some(t.into());
+        self
+    }
+    pub fn holders(mut self, h: &[&str]) -> Self {
+        self.0.holders = h.iter().map(|s| (*s).into()).collect();
+        self
+    }
+    pub fn slaves(mut self, s: &[&str]) -> Self {
+        self.0.slaves = s.iter().map(|s| (*s).into()).collect();
+        self
+    }
+    pub fn backing(mut self, f: &str) -> Self {
+        self.0.loop_backing_file = Some(f.into());
+        self
+    }
+    pub fn not_ready(mut self) -> Self {
+        self.0.udev_initialized = false;
+        self.0.udev.clear();
+        self
+    }
+    pub fn fs(self, fs_type: &str, label: Option<&str>, uuid: &str) -> Self {
+        let b = self.udev(&[("ID_FS_TYPE", fs_type), ("ID_FS_UUID", uuid)]);
+        match label {
+            Some(l) => b.udev(&[("ID_FS_LABEL", l)]),
+            None => b,
+        }
+    }
+}
+
+pub fn mount(major_minor: &str, root: &str, mount_point: &str, fs_type: &str, source: &str) -> MountEntry {
+    MountEntry {
+        major_minor: major_minor.into(),
+        root: root.into(),
+        mount_point: mount_point.into(),
+        fs_type: fs_type.into(),
+        source: source.into(),
+        super_options: String::new(),
+    }
+}
+
+pub fn snapshot(note: &str, blocks: Vec<B>, mounts: Vec<MountEntry>) -> SystemSnapshot {
+    SystemSnapshot {
+        version: 1,
+        note: Some(note.into()),
+        block_devices: blocks.into_iter().map(|b| b.0).collect(),
+        mounts,
+        swaps: vec![],
+    }
+}
+
+const GB: u64 = 1_000_000_000;
+const SATA_SYSFS: &str = "/sys/devices/pci0000:00/0000:00:17.0/ata1/host0/target0:0:0/0:0:0:0/block/sda";
+const NVME_SYSFS: &str = "/sys/devices/pci0000:00/0000:00:1d.0/0000:3d:00.0/nvme/nvme0/nvme0n1";
+
+/// A laptop-style SATA system disk: ESP at `/boot/efi`, ext4 root at `/`.
+fn sata_system_disk() -> (Vec<B>, Vec<MountEntry>) {
+    let id = [
+        ("ID_BUS", "ata"),
+        ("ID_VENDOR", "ATA"),
+        ("ID_MODEL", "Samsung_SSD_870"),
+        ("ID_SERIAL_SHORT", "S5Y1NX0T123456A"),
+    ];
+    (
+        vec![
+            disk("sda", "8:0", 500 * GB, SATA_SYSFS).udev(&id).udev(&[
+                ("ID_PATH", "pci-0000:00:17.0-ata-1.0"),
+                (
+                    "DEVLINKS",
+                    "/dev/disk/by-id/ata-Samsung_SSD_870_S5Y1NX0T123456A /dev/disk/by-path/pci-0000:00:17.0-ata-1.0",
+                ),
+            ]),
+            part("sda", "sda1", "8:1", GB, SATA_SYSFS).fs("vfat", None, "ABCD-0001"),
+            part("sda", "sda2", "8:2", 499 * GB, SATA_SYSFS).fs("ext4", None, "11111111-2222-3333-4444-555555555555"),
+        ],
+        vec![
+            mount("8:2", "/", "/", "ext4", "/dev/sda2"),
+            mount("8:1", "/", "/boot/efi", "vfat", "/dev/sda1"),
+        ],
+    )
+}
+
+fn usb_stick(name: &str, mm: &str, sysfs: &str, vendor: &str, model: &str, serial: &str, bytes: u64, mbps: u32) -> B {
+    disk(name, mm, bytes, sysfs).removable().usb(mbps).udev(&[
+        ("ID_BUS", "usb"),
+        ("ID_VENDOR", vendor),
+        ("ID_MODEL", model),
+        ("ID_SERIAL_SHORT", serial),
+        ("ID_PATH", "pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0"),
+        ("DEVLINKS", &format!("/dev/disk/by-id/usb-{vendor}_{model}_{serial}-0:0 /dev/disk/by-path/pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0")),
+    ])
+}
+
+pub fn generated() -> Vec<(&'static str, SystemSnapshot)> {
+    let usb_sysfs = "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdb";
+    let mut out = Vec::new();
+
+    // NVMe + LUKS + LVM laptop: /boot/efi and /boot on plain partitions, / in an LVM volume inside LUKS.
+    out.push((
+        "nvme-luks-laptop",
+        snapshot(
+            "Laptop: NVMe disk, ESP and /boot on partitions, root on LVM inside LUKS (dm-0 crypt, dm-1 LVM). The holder stack is data only in M0; the NVMe disk is protected by being non-removable as well as by /boot.",
+            vec![
+                disk("nvme0n1", "259:0", 512 * GB, NVME_SYSFS)
+                    .udev(&[("ID_MODEL", "WDC_PC_SN730"), ("ID_SERIAL_SHORT", "21401A800123"), ("ID_PATH", "pci-0000:3d:00.0-nvme-1")]),
+                part("nvme0n1", "nvme0n1p1", "259:1", GB, NVME_SYSFS).fs("vfat", None, "AAAA-0001"),
+                part("nvme0n1", "nvme0n1p2", "259:2", 2 * GB, NVME_SYSFS).fs("ext4", None, "22222222-2222-2222-2222-222222222222"),
+                part("nvme0n1", "nvme0n1p3", "259:3", 509 * GB, NVME_SYSFS).fs("crypto_LUKS", None, "33333333-3333-3333-3333-333333333333").holders(&["dm-0"]),
+                disk("dm-0", "252:0", 509 * GB, "/sys/devices/virtual/block/dm-0").slaves(&["nvme0n1p3"]).holders(&["dm-1"]),
+                disk("dm-1", "252:1", 500 * GB, "/sys/devices/virtual/block/dm-1").slaves(&["dm-0"]).fs("ext4", None, "44444444-4444-4444-4444-444444444444"),
+            ],
+            vec![
+                mount("252:1", "/", "/", "ext4", "/dev/mapper/vgubuntu-root"),
+                mount("259:2", "/", "/boot", "ext4", "/dev/nvme0n1p2"),
+                mount("259:1", "/", "/boot/efi", "vfat", "/dev/nvme0n1p1"),
+            ],
+        ),
+    ));
+
+    // A mounted USB stick next to a SATA system disk.
+    let (mut blocks, mut mounts) = sata_system_disk();
+    blocks.push(usb_stick(
+        "sdb",
+        "8:16",
+        usb_sysfs,
+        "SanDisk",
+        "Ultra",
+        "4C530001230508114F2A",
+        32_015_679_488,
+        480,
+    ));
+    blocks.push(part("sdb", "sdb1", "8:17", 32_000_000_000, usb_sysfs).fs("vfat", Some("PHOTOS"), "5555-AAAA"));
+    mounts.push(mount("8:17", "/", "/media/ana/PHOTOS", "vfat", "/dev/sdb1"));
+    out.push(("usb-stick-mounted", snapshot("SATA system disk plus a SanDisk Ultra 32 GB stick (USB 2) whose one vfat partition PHOTOS is mounted by the desktop.", blocks, mounts)));
+
+    // An SD card in the laptop's built-in reader (mmcblk, device/type SD).
+    let (mut blocks, mounts) = sata_system_disk();
+    let sd = "/sys/devices/pci0000:00/0000:00:1c.0/0000:02:00.0/mmc_host/mmc0/mmc0:aaaa/block/mmcblk0";
+    blocks.push(
+        disk("mmcblk0", "179:0", 63_864_569_856, sd)
+            .dev_type("SD")
+            .udev(&[("ID_NAME", "SD64G"), ("ID_PATH", "pci-0000:02:00.0")]),
+    );
+    blocks.push(part("mmcblk0", "mmcblk0p1", "179:1", 63_000_000_000, sd).fs("exfat", Some("CAMERA"), "6666-BBBB"));
+    out.push((
+        "sd-card-reader",
+        snapshot(
+            "SATA system disk plus an SD card (64 GB) in the built-in reader; not mounted.",
+            blocks,
+            mounts,
+        ),
+    ));
+
+    // A USB card reader with no card: removable, size 0.
+    let (mut blocks, mounts) = sata_system_disk();
+    blocks.push(usb_stick(
+        "sdb",
+        "8:16",
+        usb_sysfs,
+        "Generic",
+        "STORAGE_DEVICE",
+        "000000000272",
+        0,
+        480,
+    ));
+    out.push((
+        "empty-reader-slot",
+        snapshot(
+            "SATA system disk plus a USB card reader (Generic STORAGE_DEVICE) with no card: size 0.",
+            blocks,
+            mounts,
+        ),
+    ));
+
+    // A casper live session: overlay root, the medium at /cdrom, squashfs on loop0, an internal NVMe, and a second stick.
+    let live = "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-3/1-3:1.0/host4/target4:0:0/4:0:0:0/block/sda";
+    out.push((
+        "casper-live-usb",
+        snapshot(
+            "Live session booted from a USB stick: / is an overlay (anonymous device), the stick is mounted at /cdrom, the squashfs is loop0 backed by a file on the stick. An internal NVMe disk is untouched and a second stick is plugged in.",
+            vec![
+                usb_stick("sda", "8:0", live, "Kingston", "DataTraveler_3.0", "0019E06B123456", 64_023_257_088, 5000),
+                part("sda", "sda1", "8:1", 6_000_000_000, live).fs("iso9660", Some("Ubuntu 26.04 amd64"), "2026-04-20-10-00-00-00"),
+                part("sda", "sda2", "8:2", 5_000_000, live).fs("vfat", Some("ESP"), "ABAB-0002"),
+                disk("loop0", "7:0", 4_000_000_000, "/sys/devices/virtual/block/loop0").backing("/cdrom/casper/filesystem.squashfs"),
+                disk("nvme0n1", "259:0", 512 * GB, NVME_SYSFS),
+                part("nvme0n1", "nvme0n1p1", "259:1", 512 * GB - 1_000_000, NVME_SYSFS).fs("ext4", None, "77777777-7777-7777-7777-777777777777"),
+                usb_stick("sdb", "8:16", usb_sysfs, "SanDisk", "Cruzer_Blade", "20043512291234", 16_008_609_792, 480),
+                part("sdb", "sdb1", "8:17", 16_000_000_000, usb_sysfs).fs("vfat", Some("DATA"), "8888-CCCC"),
+            ],
+            vec![
+                mount("0:25", "/", "/", "overlay", "overlay"),
+                mount("8:1", "/", "/cdrom", "iso9660", "/dev/sda1"),
+                mount("7:0", "/", "/rofs", "squashfs", "/dev/loop0"),
+            ],
+        ),
+    ));
+
+    // eMMC with boot partitions, root on NVMe, and an SD card.
+    let emmc = "/sys/devices/platform/soc/mmc_host/mmc0/mmc0:0001/block/mmcblk0";
+    let sd = "/sys/devices/platform/soc/mmc_host/mmc1/mmc1:aaaa/block/mmcblk1";
+    out.push((
+        "emmc-boot-partitions",
+        snapshot(
+            "Board with soldered eMMC (mmcblk0, with boot0, boot1 and rpmb pseudo-devices), root on NVMe, and an SD card (mmcblk1) in the slot.",
+            vec![
+                disk("mmcblk0", "179:0", 32 * GB, emmc).dev_type("MMC"),
+                part("mmcblk0", "mmcblk0p1", "179:1", 32 * GB - 1_000_000, emmc).fs("ext4", None, "99999999-9999-9999-9999-999999999999"),
+                disk("mmcblk0boot0", "179:8", 4_194_304, "/sys/devices/platform/soc/mmc_host/mmc0/mmc0:0001/block/mmcblk0boot0").read_only().dev_type("MMC"),
+                disk("mmcblk0boot1", "179:16", 4_194_304, "/sys/devices/platform/soc/mmc_host/mmc0/mmc0:0001/block/mmcblk0boot1").read_only().dev_type("MMC"),
+                disk("mmcblk0rpmb", "179:24", 4_194_304, "/sys/devices/platform/soc/mmc_host/mmc0/mmc0:0001/block/mmcblk0rpmb").dev_type("MMC"),
+                disk("mmcblk1", "179:32", 15_931_539_456, sd).dev_type("SD"),
+                part("mmcblk1", "mmcblk1p1", "179:33", 15_000_000_000, sd).fs("vfat", Some("SD16"), "9999-DDDD"),
+                disk("nvme0n1", "259:0", 256 * GB, NVME_SYSFS),
+                part("nvme0n1", "nvme0n1p1", "259:1", 256 * GB - 1_000_000, NVME_SYSFS).fs("ext4", None, "12121212-1212-1212-1212-121212121212"),
+            ],
+            vec![mount("259:1", "/", "/", "ext4", "/dev/nvme0n1p1")],
+        ),
+    ));
+
+    // A 6 TB USB hard disk: a near miss for the "large drive" rules of PRD 5.2, which are not C1's.
+    let (mut blocks, mounts) = sata_system_disk();
+    blocks.push(usb_stick(
+        "sdb",
+        "8:16",
+        usb_sysfs,
+        "WD",
+        "Elements_25A2",
+        "575834314131323334",
+        6_001_175_035_904,
+        5000,
+    ));
+    blocks.push(part("sdb", "sdb1", "8:17", 6_001_000_000_000, usb_sysfs).fs(
+        "ntfs",
+        Some("Backup"),
+        "0123456789ABCDEF",
+    ));
+    out.push(("usb-hdd-6tb", snapshot("SATA system disk plus a 6 TB USB 3 hard disk (WD Elements). Candidate in C1; PRD 5.2's size confirmations come later.", blocks, mounts)));
+
+    // KNOWN GAP (M1): a USB stick holding a LUKS container that holds the root filesystem. The holder walk is M1, so
+    // C1 calls the stick a Candidate. When M1 lands this fixture's expectation flips to Protected(SystemDisk).
+    out.push((
+        "luks-root-on-usb",
+        snapshot(
+            "Known gap: root (dm-0) is LUKS on partition sdb2 of a USB stick; /boot and the ESP are on an internal SATA disk. The stick has no direct essential mount, so C1 (no holder walk) classifies it as Candidate. M1 must flip it.",
+            {
+                let (mut blocks, _) = sata_system_disk();
+                blocks.push(usb_stick("sdb", "8:16", usb_sysfs, "SanDisk", "Extreme_Pro", "AA010123456789", 128_035_676_160, 5000));
+                blocks.push(part("sdb", "sdb2", "8:18", 128_000_000_000, usb_sysfs).fs("crypto_LUKS", None, "abababab-abab-abab-abab-abababababab").holders(&["dm-0"]));
+                blocks.push(disk("dm-0", "252:0", 127 * GB, "/sys/devices/virtual/block/dm-0").slaves(&["sdb2"]).fs("ext4", None, "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd"));
+                blocks
+            },
+            vec![
+                mount("252:0", "/", "/", "ext4", "/dev/mapper/cryptroot"),
+                mount("8:2", "/", "/boot", "ext4", "/dev/sda2"),
+                mount("8:1", "/", "/boot/efi", "vfat", "/dev/sda1"),
+            ],
+        ),
+    ));
+
+    out
+}

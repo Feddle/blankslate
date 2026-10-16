@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "note": "SATA system disk plus an SD card (64 GB) in the built-in reader; not mounted.",
+  "block_devices": [
+    {
+      "name": "sda",
+      "parent": null,
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:17.0/ata1/host0/target0:0:0/0:0:0:0/block/sda",
+      "major_minor": "8:0",
+      "size_sectors": 976562500,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "DEVLINKS": "/dev/disk/by-id/ata-Samsung_SSD_870_S5Y1NX0T123456A /dev/disk/by-path/pci-0000:00:17.0-ata-1.0",
+        "ID_BUS": "ata",
+        "ID_MODEL": "Samsung_SSD_870",
+        "ID_PATH": "pci-0000:00:17.0-ata-1.0",
+        "ID_SERIAL_SHORT": "S5Y1NX0T123456A",
+        "ID_VENDOR": "ATA"
+      }
+    },
+    {
+      "name": "sda1",
+      "parent": "sda",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:17.0/ata1/host0/target0:0:0/0:0:0:0/block/sda/sda1",
+      "major_minor": "8:1",
+      "size_sectors": 1953125,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "ID_FS_TYPE": "vfat",
+        "ID_FS_UUID": "ABCD-0001"
+      }
+    },
+    {
+      "name": "sda2",
+      "parent": "sda",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:17.0/ata1/host0/target0:0:0/0:0:0:0/block/sda/sda2",
+      "major_minor": "8:2",
+      "size_sectors": 974609375,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "ID_FS_TYPE": "ext4",
+        "ID_FS_UUID": "11111111-2222-3333-4444-555555555555"
+      }
+    },
+    {
+      "name": "mmcblk0",
+      "parent": null,
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:1c.0/0000:02:00.0/mmc_host/mmc0/mmc0:aaaa/block/mmcblk0",
+      "major_minor": "179:0",
+      "size_sectors": 124735488,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": "SD",
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "ID_NAME": "SD64G",
+        "ID_PATH": "pci-0000:02:00.0"
+      }
+    },
+    {
+      "name": "mmcblk0p1",
+      "parent": "mmcblk0",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:1c.0/0000:02:00.0/mmc_host/mmc0/mmc0:aaaa/block/mmcblk0/mmcblk0p1",
+      "major_minor": "179:1",
+      "size_sectors": 123046875,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "ID_FS_LABEL": "CAMERA",
+        "ID_FS_TYPE": "exfat",
+        "ID_FS_UUID": "6666-BBBB"
+      }
+    }
+  ],
+  "mounts": [
+    {
+      "major_minor": "8:2",
+      "root": "/",
+      "mount_point": "/",
+      "fs_type": "ext4",
+      "source": "/dev/sda2",
+      "super_options": ""
+    },
+    {
+      "major_minor": "8:1",
+      "root": "/",
+      "mount_point": "/boot/efi",
+      "fs_type": "vfat",
+      "source": "/dev/sda1",
+      "super_options": ""
+    }
+  ],
+  "swaps": []
+}

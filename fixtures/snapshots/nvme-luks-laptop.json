@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "note": "Laptop: NVMe disk, ESP and /boot on partitions, root on LVM inside LUKS (dm-0 crypt, dm-1 LVM). The holder stack is data only in M0; the NVMe disk is protected by being non-removable as well as by /boot.",
+  "block_devices": [
+    {
+      "name": "nvme0n1",
+      "parent": null,
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:1d.0/0000:3d:00.0/nvme/nvme0/nvme0n1",
+      "major_minor": "259:0",
+      "size_sectors": 1000000000,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "ID_MODEL": "WDC_PC_SN730",
+        "ID_PATH": "pci-0000:3d:00.0-nvme-1",
+        "ID_SERIAL_SHORT": "21401A800123"
+      }
+    },
+    {
+      "name": "nvme0n1p1",
+      "parent": "nvme0n1",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:1d.0/0000:3d:00.0/nvme/nvme0/nvme0n1/nvme0n1p1",
+      "major_minor": "259:1",
+      "size_sectors": 1953125,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "ID_FS_TYPE": "vfat",
+        "ID_FS_UUID": "AAAA-0001"
+      }
+    },
+    {
+      "name": "nvme0n1p2",
+      "parent": "nvme0n1",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:1d.0/0000:3d:00.0/nvme/nvme0/nvme0n1/nvme0n1p2",
+      "major_minor": "259:2",
+      "size_sectors": 3906250,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "ID_FS_TYPE": "ext4",
+        "ID_FS_UUID": "22222222-2222-2222-2222-222222222222"
+      }
+    },
+    {
+      "name": "nvme0n1p3",
+      "parent": "nvme0n1",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:1d.0/0000:3d:00.0/nvme/nvme0/nvme0n1/nvme0n1p3",
+      "major_minor": "259:3",
+      "size_sectors": 994140625,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [
+        "dm-0"
+      ],
+      "slaves": [],
+      "udev_initialized": true,
+      "udev": {
+        "ID_FS_TYPE": "crypto_LUKS",
+        "ID_FS_UUID": "33333333-3333-3333-3333-333333333333"
+      }
+    },
+    {
+      "name": "dm-0",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/dm-0",
+      "major_minor": "252:0",
+      "size_sectors": 994140625,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [
+        "dm-1"
+      ],
+      "slaves": [
+        "nvme0n1p3"
+      ],
+      "udev_initialized": true,
+      "udev": {}
+    },
+    {
+      "name": "dm-1",
+      "parent": null,
+      "sysfs_path": "/sys/devices/virtual/block/dm-1",
+      "major_minor": "252:1",
+      "size_sectors": 976562500,
+      "removable": false,
+      "read_only": false,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "device_type": null,
+      "usb_speed_mbps": null,
+      "loop_backing_file": null,
+      "holders": [],
+      "slaves": [
+        "dm-0"
+      ],
+      "udev_initialized": true,
+      "udev": {
+        "ID_FS_TYPE": "ext4",
+        "ID_FS_UUID": "44444444-4444-4444-4444-444444444444"
+      }
+    }
+  ],
+  "mounts": [
+    {
+      "major_minor": "252:1",
+      "root": "/",
+      "mount_point": "/",
+      "fs_type": "ext4",
+      "source": "/dev/mapper/vgubuntu-root",
+      "super_options": ""
+    },
+    {
+      "major_minor": "259:2",
+      "root": "/",
+      "mount_point": "/boot",
+      "fs_type": "ext4",
+      "source": "/dev/nvme0n1p2",
+      "super_options": ""
+    },
+    {
+      "major_minor": "259:1",
+      "root": "/",
+      "mount_point": "/boot/efi",
+      "fs_type": "vfat",
+      "source": "/dev/nvme0n1p1",
+      "super_options": ""
+    }
+  ],
+  "swaps": []
+}

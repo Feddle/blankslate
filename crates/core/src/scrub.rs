@@ -15,12 +15,9 @@ const SECRET_KEYS: &[(&str, &str)] = &[
     ("ID_FS_LABEL", "LABEL"),
 ];
 
-/// `by-*` directories whose names carry values the snapshot does not hold (partition UUIDs, labels; udev escapes labels, so substitution cannot be trusted): dropped.
-const DROPPED_LINK_DIRS: &[&str] = &[
-    "/dev/disk/by-partuuid/",
-    "/dev/disk/by-partlabel/",
-    "/dev/disk/by-label/",
-];
+/// `by-*` directories whose names carry values the snapshot does not hold (partition UUIDs) or that udev escapes
+/// (labels), so substitution cannot be trusted: such links are dropped.
+const DROPPED_LINK_DIRS: &[&str] = &["/by-partuuid/", "/by-partlabel/", "/by-label/"];
 
 #[derive(Default)]
 struct Placeholders {
@@ -82,7 +79,8 @@ fn scrub_block(p: &Placeholders, b: &SnapBlock, keep_path: &dyn Fn(&str) -> bool
         .map(|(k, v)| {
             let v = if k == "DEVLINKS" {
                 v.split_whitespace()
-                    .filter(|l| !DROPPED_LINK_DIRS.iter().any(|d| l.starts_with(d)))
+                    // `contains`: newer udev also nests them, as `/dev/disk/by-path/<id>-part/by-partuuid/<uuid>`.
+                    .filter(|l| !DROPPED_LINK_DIRS.iter().any(|d| l.contains(d)))
                     .map(|l| p.sub(l))
                     .collect::<Vec<_>>()
                     .join(" ")
@@ -227,7 +225,8 @@ mod tests {
                         ("ID_FS_LABEL", "Anas Photos"),
                         (
                             "DEVLINKS",
-                            "/dev/disk/by-uuid/1234-ABCD /dev/disk/by-partuuid/aaaa-bbbb-cccc /dev/disk/by-label/Anas\\x20Photos",
+                            "/dev/disk/by-uuid/1234-ABCD /dev/disk/by-partuuid/aaaa-bbbb-cccc /dev/disk/by-label/Anas\\x20Photos \
+                             /dev/disk/by-path/pci-0000:00:04.0-part/by-partuuid/cccc-dddd-eeee-ffff",
                         ),
                     ],
                 ),
@@ -273,6 +272,7 @@ mod tests {
             "Anas",
             "ana",
             "aaaa-bbbb-cccc",
+            "cccc-dddd-eeee-ffff",
             "dropped-secret-value",
             "secret-mount",
             "swapfile",

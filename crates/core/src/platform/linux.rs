@@ -23,9 +23,7 @@ impl Platform for LinuxPlatform {
     fn snapshot(&self) -> Result<SystemSnapshot> {
         let mountinfo = fs::read_to_string("/proc/self/mountinfo").map_err(|e| Error::Io(format!("mountinfo: {e}")))?;
         let mounts = parse_mountinfo(&mountinfo);
-        if !mounts.iter().any(|m| m.mount_point == "/") {
-            return Err(Error::Incomplete("mountinfo has no entry for /".into()));
-        }
+        require_root(&mounts)?;
         // A missing /proc/swaps only means no swap information; it never makes a device look safer.
         let swaps = fs::read_to_string("/proc/swaps")
             .map(|s| parse_swaps(&s))
@@ -81,6 +79,16 @@ impl Platform for LinuxPlatform {
             }
             Err(_) => Err(Error::Monitor("monitor thread ended before starting".into())),
         }
+    }
+}
+
+/// Without a mount table that names `/`, nothing could be marked as the system disk, so everything would look safer
+/// than it is: refuse to produce a snapshot at all.
+fn require_root(mounts: &[MountEntry]) -> Result<()> {
+    if mounts.iter().any(|m| m.mount_point == "/") {
+        Ok(())
+    } else {
+        Err(Error::Incomplete("mountinfo is empty or has no entry for /".into()))
     }
 }
 
@@ -251,6 +259,14 @@ garbage line
             parse_swaps(text),
             vec!["/swap file".to_string(), "/dev/zram0".to_string()]
         );
+    }
+
+    #[test]
+    fn a_mount_table_without_root_is_incomplete() {
+        let m = |mp: &str| parse_mountinfo(&format!("1 0 8:1 / {mp} rw - ext4 /dev/sda1 rw"));
+        assert!(require_root(&m("/")).is_ok());
+        assert!(matches!(require_root(&m("/boot")), Err(Error::Incomplete(_))));
+        assert!(matches!(require_root(&parse_mountinfo("")), Err(Error::Incomplete(_))));
     }
 
     #[test]

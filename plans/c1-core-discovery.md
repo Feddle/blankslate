@@ -174,7 +174,7 @@ JSON files only if hand-editing proves error-prone. Default: JSON files, since "
 - [x] 6. `platform/linux.rs`: sysfs/udev/mountinfo/swaps reading, parsers + unit tests, Incomplete error
 - [x] 7. `discover.rs` (devices with media, `empty_slots`) and `classify.rs` (mount resolution, live loop, precedence)
 - [x] 8. `LinuxPlatform::watch` + debouncer tests + start/drop test
-- [ ] 9. `scrub.rs` + CLI hidden `capture-snapshot` (`--out`, `--raw`) + scrub tests
-- [ ] 10. Fixtures (vm capture, nvme-luks-laptop, usb-stick-mounted, sd-card-reader, empty-slot, casper live, emmc, usb-6tb, luks-root-on-usb) + generator + fixture tests
-- [ ] 11. Property test (ground truth, 2000 iterations, fixed seed, near miss)
-- [ ] 12. Live test, M1 holder-walk bead filed, `scripts/verify` green, review-answer comment
+- [x] 9. `scrub.rs` + CLI hidden `capture-snapshot` (`--out`, `--raw`) + scrub tests
+- [x] 10. Fixtures (vm capture, nvme-luks-laptop, usb-stick-mounted, sd-card-reader, empty-slot, casper live, emmc, usb-6tb, luks-root-on-usb) + generator + fixture tests
+- [x] 11. Property test (ground truth, 2000 iterations, fixed seed, near miss)
+- [x] 12. Live test, M1 holder-walk bead filed, `scripts/verify` green, review-answer comment
