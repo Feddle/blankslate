@@ -144,6 +144,29 @@ pub struct MountEntry {
 }
 
 impl SystemSnapshot {
+    /// Records the disk of `start` against `mount_point`, then follows loop backing files to their media (depth <= 4).
+    fn follow_chain<'a>(
+        &'a self,
+        start: Option<&'a SnapBlock>,
+        mount_point: &str,
+        out: &mut BTreeMap<String, Vec<String>>,
+    ) {
+        let mut current = start;
+        for _ in 0..4 {
+            let Some(b) = current else { break };
+            let disk = self.disk_of(b);
+            let points = out.entry(disk.name.clone()).or_default();
+            if !points.iter().any(|p| p == mount_point) {
+                points.push(mount_point.to_string());
+            }
+            current = disk
+                .loop_backing_file
+                .as_deref()
+                .and_then(|f| self.mount_containing(f))
+                .and_then(|bm| self.resolve_mount(bm));
+        }
+    }
+
     #[must_use]
     pub fn block(&self, name: &str) -> Option<&SnapBlock> {
         self.block_devices.iter().find(|b| b.name == name)
@@ -190,19 +213,17 @@ impl SystemSnapshot {
             if !essential {
                 continue;
             }
-            let mut current = self.resolve_mount(m);
-            for _ in 0..4 {
-                let Some(b) = current else { break };
-                let disk = self.disk_of(b);
-                let points = out.entry(disk.name.clone()).or_default();
-                if !points.contains(&m.mount_point) {
-                    points.push(m.mount_point.clone());
+            let start = self.resolve_mount(m);
+            self.follow_chain(start, &m.mount_point, &mut out);
+            // A root that names no block device (an overlay over a live squashfs) gives no way to know which loop
+            // device carries it, or where the medium is mounted. Fail safe: every loop-backed medium is system.
+            if start.is_none() {
+                for l in &self.block_devices {
+                    let medium = l.loop_backing_file.as_deref().and_then(|f| self.mount_containing(f));
+                    if let Some(bm) = medium {
+                        self.follow_chain(self.resolve_mount(bm), &bm.mount_point, &mut out);
+                    }
                 }
-                current = disk
-                    .loop_backing_file
-                    .as_deref()
-                    .and_then(|f| self.mount_containing(f))
-                    .and_then(|bm| self.resolve_mount(bm));
             }
         }
         out

@@ -153,17 +153,15 @@ pub fn display_tag(fp: &Fingerprint, media: Media) -> String {
 fn size_label(bytes: u64) -> String {
     #[allow(clippy::cast_precision_loss)]
     let gb = bytes as f64 / 1e9;
-    if gb >= 1000.0 {
-        let tb = gb / 1000.0;
-        if (tb - tb.round()).abs() < 0.05 {
-            format!("{} TB", tb.round())
-        } else {
-            format!("{tb:.1} TB")
-        }
-    } else if gb >= 10.0 {
+    // Pick the unit from the rounded value, so 999.6 GB reads "1 TB" and 9.96 GB reads "10 GB", never "1000 GB".
+    if gb < 9.95 {
+        format!("{gb:.1} GB")
+    } else if gb.round() < 1000.0 {
         format!("{} GB", gb.round())
     } else {
-        format!("{gb:.1} GB")
+        // Two decimals so a disk just over the PRD 5.2 limit of 4 TB does not read as exactly "4 TB".
+        let tb = format!("{:.2}", gb / 1000.0);
+        format!("{} TB", tb.trim_end_matches('0').trim_end_matches('.'))
     }
 }
 
@@ -207,6 +205,17 @@ mod tests {
             by_id: None,
             sysfs_path: "/sys/devices/x".into(),
         }
+    }
+
+    #[test]
+    fn size_label_does_not_round_across_its_boundaries() {
+        assert_eq!(size_label(999_400_000_000), "999 GB");
+        assert_eq!(size_label(999_600_000_000), "1 TB");
+        assert_eq!(size_label(9_940_000_000), "9.9 GB");
+        assert_eq!(size_label(9_960_000_000), "10 GB");
+        assert_eq!(size_label(4_000_000_000_000), "4 TB");
+        assert_eq!(size_label(4_040_000_000_000), "4.04 TB");
+        assert_eq!(size_label(1_500_000_000_000), "1.5 TB");
     }
 
     #[test]

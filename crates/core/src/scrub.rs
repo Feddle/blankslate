@@ -19,6 +19,17 @@ const SECRET_KEYS: &[(&str, &str)] = &[
 /// (labels), so substitution cannot be trusted: such links are dropped.
 const DROPPED_LINK_DIRS: &[&str] = &["/by-partuuid/", "/by-partlabel/", "/by-label/"];
 
+/// Links and paths that carry device-mapper, LVM or md names (often derived from the hostname) or their UUIDs.
+const IDENTIFYING_LINK_PARTS: &[&str] = &["/dm-name-", "/dm-uuid-", "/lvm-pv-uuid-", "/md-name-", "/md-uuid-"];
+
+/// A `/dev/...` path that is not a plain kernel name or a `/dev/disk/` link: `/dev/mapper/<vg>-<lv>`, `/dev/<vg>/<lv>`.
+fn is_identifying_dev_path(path: &str) -> bool {
+    IDENTIFYING_LINK_PARTS.iter().any(|d| path.contains(d))
+        || path
+            .strip_prefix("/dev/")
+            .is_some_and(|rest| rest.contains('/') && !rest.starts_with("disk/"))
+}
+
 #[derive(Default)]
 struct Placeholders {
     secrets: Vec<(String, String)>,
@@ -80,7 +91,7 @@ fn scrub_block(p: &Placeholders, b: &SnapBlock, keep_path: &dyn Fn(&str) -> bool
             let v = if k == "DEVLINKS" {
                 v.split_whitespace()
                     // `contains`: newer udev also nests them, as `/dev/disk/by-path/<id>-part/by-partuuid/<uuid>`.
-                    .filter(|l| !DROPPED_LINK_DIRS.iter().any(|d| l.contains(d)))
+                    .filter(|l| !DROPPED_LINK_DIRS.iter().any(|d| l.contains(d)) && !is_identifying_dev_path(l))
                     .map(|l| p.sub(l))
                     .collect::<Vec<_>>()
                     .join(" ")
@@ -128,7 +139,9 @@ pub fn scrub(snapshot: &SystemSnapshot) -> SystemSnapshot {
         } else {
             p.path("/mnt/scrubbed", &m.mount_point)
         };
-        let source = if m.source.starts_with("/dev/") {
+        let source = if is_identifying_dev_path(&m.source) {
+            p.path("/dev/scrubbed/source", &m.source)
+        } else if m.source.starts_with("/dev/") {
             p.sub(&m.source)
         } else if m.source.starts_with('/') {
             p.path("/scrubbed/source", &m.source)
@@ -153,7 +166,9 @@ pub fn scrub(snapshot: &SystemSnapshot) -> SystemSnapshot {
         .swaps
         .iter()
         .map(|s| {
-            if s.starts_with("/dev/") {
+            if is_identifying_dev_path(s) {
+                p.path("/dev/scrubbed/swap", s)
+            } else if s.starts_with("/dev/") {
                 p.sub(s)
             } else {
                 p.path("/scrubbed/swap", s)
@@ -277,6 +292,28 @@ mod tests {
             "secret-mount",
             "swapfile",
         ] {
+            assert!(!out.contains(secret), "{secret} leaked in {out}");
+        }
+    }
+
+    #[test]
+    fn device_mapper_names_and_uuids_do_not_leak() {
+        let mut s = sensitive();
+        s.block_devices.push(block(
+            "dm-0",
+            None,
+            "254:0",
+            &[(
+                "DEVLINKS",
+                "/dev/mapper/ana--laptop-root /dev/ana-laptop/root /dev/disk/by-id/dm-name-ana--laptop-root \
+                 /dev/disk/by-id/dm-uuid-LVM-abcdef /dev/disk/by-id/dm-uuid-CRYPT-LUKS2-0123456789abcdef-luks-x \
+                 /dev/disk/by-uuid/1234-ABCD",
+            )],
+        ));
+        s.mounts[1].source = "/dev/mapper/ana--laptop-root".into();
+        s.swaps.push("/dev/ana-laptop/swap".into());
+        let out = serde_json_free(&scrub(&s));
+        for secret in ["ana--laptop", "ana-laptop", "abcdef", "0123456789"] {
             assert!(!out.contains(secret), "{secret} leaked in {out}");
         }
     }

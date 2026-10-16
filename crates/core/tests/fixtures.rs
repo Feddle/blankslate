@@ -154,6 +154,33 @@ fn casper_live_session_protects_the_boot_stick() {
 }
 
 #[test]
+fn live_medium_at_an_unlisted_mount_point_is_still_protected() {
+    let mut s = load("casper-live-usb");
+    for m in &mut s.mounts {
+        if m.mount_point == "/cdrom" {
+            m.mount_point = "/run/archiso/bootmnt".into();
+        }
+    }
+    for b in &mut s.block_devices {
+        if let Some(f) = b.loop_backing_file.as_mut() {
+            *f = "/run/archiso/bootmnt/arch/x86_64/airootfs.sfs".into();
+        }
+    }
+    let v = verdicts(&s);
+    assert!(
+        v.iter().any(|(n, v)| n == "sda"
+            && matches!(
+                v,
+                Verdict::Protected {
+                    reason: Reason::SystemDisk { .. }
+                }
+            )),
+        "{v:?}"
+    );
+    assert!(v.contains(&("sdb".to_string(), Verdict::Candidate)), "{v:?}");
+}
+
+#[test]
 fn emmc_boot_pseudo_devices_are_not_listed_and_emmc_is_not_removable() {
     let s = load("emmc-boot-partitions");
     assert_eq!(
