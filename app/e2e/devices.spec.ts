@@ -74,7 +74,7 @@ test.describe("content", () => {
     await noHorizontalOverflow(page);
   });
 
-  test("the empty state shows when every device is protected", async ({ page }) => {
+  test("the empty state is absent when removable devices are listed", async ({ page }) => {
     await page.goto("/?scenario=mixed");
     await expect(page.getByText("Plug in a USB stick or SD card")).toHaveCount(0);
   });
