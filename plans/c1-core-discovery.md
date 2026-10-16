@@ -166,14 +166,14 @@ JSON files only if hand-editing proves error-prone. Default: JSON files, since "
 
 ## Progress
 
-- [ ] 1. Plan revised for the 12 review points (this file)
-- [ ] 2. Dependencies: core serde, specta =2.0.0-rc.25, udev (serde_json dev); cli clap, serde_json
-- [ ] 3. `error.rs`, `model.rs` (Device, Partition, Fingerprint, display tag, Transport, Media, Verdict, Reason), specta Type
-- [ ] 4. `snapshot.rs`: SystemSnapshot (version, note), SnapBlock (holders/slaves, device_type, loop_backing_file, udev flag), MountEntry
-- [ ] 5. `platform/mod.rs`: Platform trait, PlatformEvent, WatchHandle, Debouncer
-- [ ] 6. `platform/linux.rs`: sysfs/udev/mountinfo/swaps reading, parsers + unit tests, Incomplete error
-- [ ] 7. `discover.rs` (devices with media, `empty_slots`) and `classify.rs` (mount resolution, live loop, precedence)
-- [ ] 8. `LinuxPlatform::watch` + debouncer tests + start/drop test
+- [x] 1. Plan revised for the 12 review points (this file)
+- [x] 2. Dependencies: core serde, specta =2.0.0-rc.25, udev (serde_json dev); cli clap, serde_json
+- [x] 3. `error.rs`, `model.rs` (Device, Partition, Fingerprint, display tag, Transport, Media, Verdict, Reason), specta Type
+- [x] 4. `snapshot.rs`: SystemSnapshot (version, note), SnapBlock (holders/slaves, device_type, loop_backing_file, udev flag), MountEntry
+- [x] 5. `platform/mod.rs`: Platform trait, PlatformEvent, WatchHandle, Debouncer
+- [x] 6. `platform/linux.rs`: sysfs/udev/mountinfo/swaps reading, parsers + unit tests, Incomplete error
+- [x] 7. `discover.rs` (devices with media, `empty_slots`) and `classify.rs` (mount resolution, live loop, precedence)
+- [x] 8. `LinuxPlatform::watch` + debouncer tests + start/drop test
 - [ ] 9. `scrub.rs` + CLI hidden `capture-snapshot` (`--out`, `--raw`) + scrub tests
 - [ ] 10. Fixtures (vm capture, nvme-luks-laptop, usb-stick-mounted, sd-card-reader, empty-slot, casper live, emmc, usb-6tb, luks-root-on-usb) + generator + fixture tests
 - [ ] 11. Property test (ground truth, 2000 iterations, fixed seed, near miss)

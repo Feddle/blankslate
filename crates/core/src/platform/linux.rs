@@ -1,0 +1,281 @@
+//! Linux: sysfs, udev properties, `/proc/self/mountinfo` and `/proc/swaps`. Reads only; nothing here opens `/dev/*`
+//! (a udev device is addressed by its sysfs path, and block device nodes are only ever compared as strings).
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Sender};
+use std::time::{Duration, Instant};
+
+use super::{Debouncer, Platform, PlatformEvent, WatchHandle};
+use crate::error::{Error, Result};
+use crate::snapshot::{MountEntry, SNAPSHOT_VERSION, SnapBlock, SystemSnapshot, UDEV_ALLOWLIST};
+
+const POLL_INTERVAL: Duration = Duration::from_millis(50);
+const QUIET_MS: u64 = 150;
+
+#[derive(Debug, Default, Clone, Copy)]
+pub struct LinuxPlatform;
+
+impl Platform for LinuxPlatform {
+    fn snapshot(&self) -> Result<SystemSnapshot> {
+        let mountinfo = fs::read_to_string("/proc/self/mountinfo").map_err(|e| Error::Io(format!("mountinfo: {e}")))?;
+        let mounts = parse_mountinfo(&mountinfo);
+        if !mounts.iter().any(|m| m.mount_point == "/") {
+            return Err(Error::Incomplete("mountinfo has no entry for /".into()));
+        }
+        // A missing /proc/swaps only means no swap information; it never makes a device look safer.
+        let swaps = fs::read_to_string("/proc/swaps")
+            .map(|s| parse_swaps(&s))
+            .unwrap_or_default();
+        Ok(SystemSnapshot {
+            version: SNAPSHOT_VERSION,
+            note: None,
+            block_devices: read_block_devices(Path::new("/sys/class/block"))?,
+            mounts,
+            swaps,
+        })
+    }
+
+    fn watch(&self, tx: Sender<PlatformEvent>) -> Result<WatchHandle> {
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_thread = Arc::clone(&stop);
+        let (ready_tx, ready_rx) = mpsc::channel::<Result<()>>();
+        let thread = std::thread::Builder::new()
+            .name("blankslate-udev-watch".into())
+            .spawn(move || {
+                // The monitor socket is created here: it is not `Send`.
+                let socket = udev::MonitorBuilder::new()
+                    .and_then(|b| b.match_subsystem("block"))
+                    .and_then(udev::MonitorBuilder::listen);
+                let socket = match socket {
+                    Ok(s) => s,
+                    Err(e) => {
+                        let _ = ready_tx.send(Err(Error::Monitor(e.to_string())));
+                        return;
+                    }
+                };
+                let _ = ready_tx.send(Ok(()));
+                let start = Instant::now();
+                let mut debounce = Debouncer::new(QUIET_MS);
+                while !stop_thread.load(Ordering::Relaxed) {
+                    let now = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
+                    // The iterator is non-blocking: it drains what is pending and ends.
+                    if socket.iter().count() > 0 {
+                        debounce.event(now);
+                    }
+                    if debounce.poll(now) && tx.send(PlatformEvent::Changed).is_err() {
+                        break;
+                    }
+                    std::thread::sleep(POLL_INTERVAL);
+                }
+            })
+            .map_err(|e| Error::Monitor(e.to_string()))?;
+        match ready_rx.recv() {
+            Ok(Ok(())) => Ok(WatchHandle::new(stop, thread)),
+            Ok(Err(e)) => {
+                let _ = thread.join();
+                Err(e)
+            }
+            Err(_) => Err(Error::Monitor("monitor thread ended before starting".into())),
+        }
+    }
+}
+
+fn read_trim(path: &Path) -> Option<String> {
+    fs::read_to_string(path).ok().map(|s| s.trim().to_string())
+}
+
+fn read_num<T: std::str::FromStr>(path: &Path) -> Option<T> {
+    read_trim(path)?.parse().ok()
+}
+
+fn list_names(dir: &Path) -> Vec<String> {
+    let mut v: Vec<String> = fs::read_dir(dir)
+        .map(|d| d.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect())
+        .unwrap_or_default();
+    v.sort();
+    v
+}
+
+fn read_block_devices(class_block: &Path) -> Result<Vec<SnapBlock>> {
+    let entries = fs::read_dir(class_block).map_err(|e| Error::Io(format!("{}: {e}", class_block.display())))?;
+    let mut names: Vec<String> = entries.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect();
+    names.sort();
+    // Whole disks first so a partition's parent is always listed before it.
+    let mut devices: Vec<SnapBlock> = names.iter().filter_map(|n| read_block(class_block, n)).collect();
+    devices.sort_by_key(|b| (b.parent.is_some(), b.name.clone()));
+    Ok(devices)
+}
+
+fn read_block(class_block: &Path, name: &str) -> Option<SnapBlock> {
+    // A device can vanish between listing and reading (unplug): skip it, the next snapshot is consistent.
+    let sys: PathBuf = fs::canonicalize(class_block.join(name)).ok()?;
+    let is_partition = sys.join("partition").exists();
+    let parent = is_partition
+        .then(|| sys.parent()?.file_name()?.to_str().map(str::to_string))
+        .flatten();
+    let disk_dir = if is_partition {
+        sys.parent()?.to_path_buf()
+    } else {
+        sys.clone()
+    };
+    let major_minor = read_trim(&sys.join("dev"))?;
+    let size_sectors = read_num::<u64>(&sys.join("size"))?;
+    let device = udev::Device::from_syspath(&sys).ok();
+    let mut props = BTreeMap::new();
+    let mut initialized = false;
+    if let Some(d) = &device {
+        initialized = d.is_initialized();
+        for p in d.properties() {
+            let key = p.name().to_string_lossy().into_owned();
+            if UDEV_ALLOWLIST.contains(&key.as_str()) {
+                props.insert(key, p.value().to_string_lossy().into_owned());
+            }
+        }
+    }
+    Some(SnapBlock {
+        name: name.to_string(),
+        parent,
+        sysfs_path: sys.to_string_lossy().into_owned(),
+        major_minor,
+        size_sectors,
+        removable: read_num::<u8>(&disk_dir.join("removable")) == Some(1),
+        read_only: read_num::<u8>(&sys.join("ro")) == Some(1),
+        logical_sector: read_num(&disk_dir.join("queue/logical_block_size")).unwrap_or(512),
+        physical_sector: read_num(&disk_dir.join("queue/physical_block_size")).unwrap_or(512),
+        device_type: (!is_partition).then(|| read_trim(&sys.join("device/type"))).flatten(),
+        usb_speed_mbps: if is_partition { None } else { usb_speed(&sys) },
+        loop_backing_file: (!is_partition)
+            .then(|| read_trim(&sys.join("loop/backing_file")))
+            .flatten(),
+        holders: list_names(&sys.join("holders")),
+        slaves: list_names(&sys.join("slaves")),
+        udev_initialized: initialized,
+        udev: props,
+    })
+}
+
+/// The `speed` attribute (Mbit/s) of the nearest USB device above a block device.
+fn usb_speed(sys: &Path) -> Option<u32> {
+    sys.ancestors()
+        .skip(1)
+        .take_while(|p| p.starts_with("/sys/devices"))
+        .find(|p| p.join("idVendor").exists())
+        .and_then(|p| read_trim(&p.join("speed")))
+        // "480", "5000", or "1.5" for low speed: the whole Mbit/s part is enough.
+        .and_then(|s| s.split('.').next()?.parse::<u32>().ok())
+}
+
+/// Unescapes the octal escapes the kernel uses in mountinfo and swaps (`\040` is a space).
+fn unescape(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'\\' && i + 3 < b.len() && b[i + 1..i + 4].iter().all(|c| (b'0'..=b'7').contains(c)) {
+            let v = u32::from(b[i + 1] - b'0') * 64 + u32::from(b[i + 2] - b'0') * 8 + u32::from(b[i + 3] - b'0');
+            out.push(u8::try_from(v & 0xff).unwrap_or(b'?'));
+            i += 4;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Parses `/proc/self/mountinfo`; lines that do not parse are skipped.
+pub(crate) fn parse_mountinfo(text: &str) -> Vec<MountEntry> {
+    text.lines()
+        .filter_map(|line| {
+            let f: Vec<&str> = line.split(' ').collect();
+            let sep = f.iter().position(|x| *x == "-")?;
+            if f.len() < 6 || sep < 6 || f.len() < sep + 4 {
+                return None;
+            }
+            Some(MountEntry {
+                major_minor: f[2].to_string(),
+                root: unescape(f[3]),
+                mount_point: unescape(f[4]),
+                fs_type: f[sep + 1].to_string(),
+                source: unescape(f[sep + 2]),
+                super_options: f[sep + 3..].join(" "),
+            })
+        })
+        .collect()
+}
+
+/// Parses `/proc/swaps`: the first column of every line after the header.
+pub(crate) fn parse_swaps(text: &str) -> Vec<String> {
+    text.lines()
+        .skip(1)
+        .filter_map(|l| {
+            let p = l.split_whitespace().next()?;
+            Some(unescape(p))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mountinfo_with_optional_fields_and_escapes() {
+        let text = "\
+36 35 98:0 /mnt1 /mnt2 rw,noatime master:1 - ext3 /dev/root rw,errors=continue
+40 1 8:17 / /media/ana/MY\\040STICK rw,nosuid shared:2 shared:3 - vfat /dev/sdb1 rw,fmask=0022
+22 1 0:45 /@ / rw - btrfs /dev/nvme0n1p2 rw,subvol=/@
+garbage line
+";
+        let m = parse_mountinfo(text);
+        assert_eq!(m.len(), 3);
+        assert_eq!(m[0].root, "/mnt1");
+        assert_eq!(m[0].mount_point, "/mnt2");
+        assert_eq!(m[0].fs_type, "ext3");
+        assert_eq!(m[0].super_options, "rw,errors=continue");
+        assert_eq!(m[1].mount_point, "/media/ana/MY STICK");
+        assert_eq!(m[1].major_minor, "8:17");
+        assert_eq!(m[1].source, "/dev/sdb1");
+        assert_eq!(m[2].major_minor, "0:45");
+        assert_eq!(m[2].source, "/dev/nvme0n1p2");
+    }
+
+    #[test]
+    fn swaps_skip_header() {
+        let text = "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n/swap\\040file file 1024 0 -2\n/dev/zram0 partition 8 0 100\n";
+        assert_eq!(
+            parse_swaps(text),
+            vec!["/swap file".to_string(), "/dev/zram0".to_string()]
+        );
+    }
+
+    #[test]
+    fn empty_input_parses_to_nothing() {
+        assert_eq!(parse_mountinfo(""), vec![]);
+        assert_eq!(parse_swaps(""), Vec::<String>::new());
+    }
+
+    #[test]
+    fn watch_starts_and_drop_joins_the_thread() {
+        let (tx, rx) = mpsc::channel();
+        let started = Instant::now();
+        match LinuxPlatform.watch(tx) {
+            Ok(handle) => {
+                drop(handle);
+                // Dropping joined the thread, which dropped its sender: the channel is disconnected.
+                assert_eq!(rx.try_recv(), Err(mpsc::TryRecvError::Disconnected));
+                assert!(
+                    started.elapsed() < Duration::from_secs(2),
+                    "stop took {:?}",
+                    started.elapsed()
+                );
+            }
+            Err(Error::Monitor(why)) => eprintln!("skipping: netlink monitor unavailable: {why}"),
+            Err(e) => panic!("unexpected error: {e}"),
+        }
+    }
+}

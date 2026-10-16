@@ -1,3 +1,21 @@
-//! Core of blankslate: device model, discovery and classification (filled in from M0 C1).
+//! Core of blankslate: device model, discovery and classification.
+//!
+//! Discovery is pure over a [`SystemSnapshot`] (invariant 4): [`platform::Platform::snapshot`] reads the OS,
+//! [`discover`], [`empty_slots`] and [`classify`] do not.
 
+pub mod classify;
+pub mod discover;
+pub mod error;
+pub mod model;
 pub mod platform;
+pub mod scrub;
+pub mod snapshot;
+
+pub use classify::classify;
+pub use discover::{discover, empty_slots};
+pub use error::{Error, Result};
+pub use model::{
+    Device, EmptySlot, Fingerprint, Media, Partition, PlatformDetail, Reason, Transport, Verdict, VirtualKind,
+    display_tag,
+};
+pub use snapshot::{MountEntry, SnapBlock, SystemSnapshot};
