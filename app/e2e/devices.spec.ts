@@ -19,15 +19,24 @@ for (const theme of themes) {
     test.describe(`${theme} ${viewport.name}`, () => {
       test.use({ colorScheme: theme, viewport, reducedMotion: "reduce" });
 
-      for (const scenario of ["empty", "mixed"]) {
+      const screens: { scenario: string; articles: number; protectedCount: number; text?: string }[] = [
+        { scenario: "empty", articles: 0, protectedCount: 0, text: "Plug in a USB stick or SD card" },
+        { scenario: "one-stick", articles: 1, protectedCount: 0 },
+        { scenario: "mixed", articles: 3, protectedCount: 2 },
+        { scenario: "read-only", articles: 0, protectedCount: 1, text: "Plug in a USB stick or SD card" },
+        { scenario: "reader-slot", articles: 0, protectedCount: 0, text: "Plug in a USB stick or SD card" },
+        { scenario: "updates-unavailable", articles: 1, protectedCount: 0, text: "Devices will not update on their own" },
+      ];
+      for (const { scenario, articles, protectedCount, text } of screens) {
         test(`${scenario} screen`, async ({ page }) => {
           await page.goto(`/?scenario=${scenario}`);
-          if (scenario === "empty") {
-            await expect(page.getByText("Plug in a USB stick or SD card")).toBeVisible();
-          } else {
-            await expect(page.getByRole("article")).toHaveCount(3);
-            await page.getByRole("button", { name: /^Protected/ }).click();
-            await expect(page.getByRole("article")).toHaveCount(5);
+          if (text) await expect(page.getByText(text)).toBeVisible();
+          await expect(page.getByRole("article")).toHaveCount(articles);
+          if (protectedCount > 0) {
+            await page.getByRole("button", { name: `Protected (${protectedCount})` }).click();
+            await expect(page.getByRole("article")).toHaveCount(articles + protectedCount);
+            // Open every disclosure so the reason and fix text are in the screenshot.
+            for (const badge of await page.getByRole("button", { name: /^Protected: / }).all()) await badge.click();
           }
           await noHorizontalOverflow(page);
           await page.screenshot({ path: shot(`devices-${scenario}-${theme}-${viewport.name}`), fullPage: true });
@@ -42,8 +51,8 @@ test.describe("content", () => {
 
   test("cards, badges and labels are exposed by role and name", async ({ page }) => {
     await page.goto("/?scenario=mixed");
-    await expect(page.getByRole("article", { name: "SanDisk Ultra 32GB, 32 GB, Removable" })).toBeVisible();
-    await expect(page.getByRole("article", { name: "Built-in reader SD 64GB, 64 GB, Removable" })).toBeVisible();
+    await expect(page.getByRole("article", { name: "SanDisk Ultra 32 GB · ...4F2A, 32 GB, Removable" })).toBeVisible();
+    await expect(page.getByRole("article", { name: "Built-in reader SD 64 GB · ...91C0, 64 GB, Removable" })).toBeVisible();
     await expect(page.getByRole("list", { name: "Partitions" }).first()).toBeVisible();
     await expect(page.getByTestId("mock-banner")).toHaveText("Mock data (scenario: mixed)");
   });
@@ -52,7 +61,7 @@ test.describe("content", () => {
     await page.goto("/?scenario=mixed");
     const toggle = page.getByRole("button", { name: "Protected (2)" });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByText("System disk")).toBeHidden();
+    await expect(page.getByText("Protected: System disk")).toBeHidden();
     await page.keyboard.press("Tab");
     await expect(toggle).toBeFocused();
     await page.keyboard.press("Enter");
@@ -87,7 +96,7 @@ test.describe("content", () => {
 
   test("the backend contract delivers devices_changed to the screen", async ({ page }) => {
     await page.goto("/?scenario=hotplug");
-    await expect(page.getByRole("article", { name: /SanDisk Ultra 32GB/ })).toBeVisible();
+    await expect(page.getByRole("article", { name: /SanDisk Ultra 32 GB/ })).toBeVisible();
     await expect(page.getByText("Plug in a USB stick or SD card")).toHaveCount(0);
   });
 });

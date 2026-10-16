@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getBackend } from "./ipc";
-  import type { DeviceList } from "./ipc/types";
+  import type { DeviceList, DevicesChanged } from "./ipc/bindings";
   import { groupDevices } from "./lib/display";
   import DeviceGrid from "./lib/DeviceGrid.svelte";
   import EmptyState from "./lib/EmptyState.svelte";
@@ -10,7 +10,11 @@
 
   const backend = getBackend();
 
-  type State = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; list: DeviceList };
+  // `stale` is set when a refresh failed after the list was shown: the list stays, with a notice, until an ok update.
+  type State =
+    | { status: "loading" }
+    | { status: "error"; message: string }
+    | { status: "ready"; list: DeviceList; stale: string | null };
   let state = $state<State>({ status: "loading" });
 
   // Subscribe first, then list: events carry the full list, so one that lands while the list call is in flight is
@@ -21,16 +25,22 @@
     let sawEvent = false;
     (async () => {
       try {
-        stop = await backend.onDevicesChanged((next) => {
-          sawEvent = true;
-          if (!cancelled) state = { status: "ready", list: next };
+        stop = await backend.onDevicesChanged((update: DevicesChanged) => {
+          if (cancelled) return;
+          if (update.status === "ok") {
+            sawEvent = true;
+            state = { status: "ready", list: update.list, stale: null };
+          } else if (state.status === "ready") {
+            state = { ...state, stale: update.message };
+          }
+          // A failed refresh before the first list is ignored: the list call below reports its own failure.
         });
         if (cancelled) {
           stop();
           return;
         }
         const list = await backend.listDevices();
-        if (!cancelled && !sawEvent) state = { status: "ready", list };
+        if (!cancelled && !sawEvent) state = { status: "ready", list, stale: null };
       } catch (e) {
         if (!cancelled && !sawEvent) state = { status: "error", message: e instanceof Error ? e.message : String(e) };
       }
@@ -61,12 +71,18 @@
       <Notice kind="loading" title="Looking for devices" />
     {:else if state.status === "error"}
       <Notice kind="error" title="Couldn't read devices" detail={state.message} />
-    {:else if groups}
+    {:else if groups && state.status === "ready"}
+      {#if state.stale}
+        <Notice kind="stale" title="The device list may be out of date" detail={state.stale} />
+      {/if}
+      {#if state.list.updates_unavailable}
+        <Notice kind="stale" title="Devices will not update on their own" detail={state.list.updates_unavailable} />
+      {/if}
       {#if groups.removable.length === 0}
         <EmptyState />
-      {:else}
-        <DeviceGrid entries={groups.removable} />
       {/if}
+      <!-- Always mounted, so the first stick plugged in gets its enter transition like every later one. -->
+      <DeviceGrid entries={groups.removable} slots={state.list.empty_slots} />
       {#if groups.protectedEntries.length > 0}
         <ProtectedGroup entries={groups.protectedEntries} />
       {/if}

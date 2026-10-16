@@ -1,4 +1,35 @@
-/** JS-driven transitions and springs (U2) must consult this: they do not read the CSS --dur-* tokens. */
+import { cubicOut } from "svelte/easing";
+import type { TransitionConfig } from "svelte/transition";
+
+/** JS-driven transitions and springs must consult this: they do not read the CSS --dur-* tokens. */
 export function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** `ms`, or 0 under reduce motion. Read when a transition starts, so a changed setting applies at once. */
+export function motionMs(ms: number): number {
+  return prefersReducedMotion() ? 0 : ms;
+}
+
+/** A card slides up and fades in on plug (PRD 9.2). */
+export function cardIn(_node: Element): TransitionConfig {
+  return {
+    duration: motionMs(260),
+    easing: cubicOut,
+    css: (t) => `opacity: ${t}; transform: translateY(${(1 - t) * 12}px) scale(${0.97 + 0.03 * t});`,
+  };
+}
+
+/** A card fades out on unplug. It keeps its grid cell until it is gone; the others then glide into place. */
+export function cardOut(_node: Element): TransitionConfig {
+  return {
+    duration: motionMs(180),
+    easing: cubicOut,
+    css: (t) => `opacity: ${t};`,
+  };
+}
+
+/** Parameters for `animate:flip`, as a function so reduce motion is read when the reflow happens. */
+export function reflowParams(): { duration: number } {
+  return { duration: motionMs(220) };
 }

@@ -95,13 +95,13 @@ updates without a reload, with no mock banner.
 
 - [x] 1. Add app crate dependencies; confirm tauri-specta rc.25 API; `DeviceList`/`DeviceEntry` + `build_list` with tests
 - [x] 2. `list_devices` command, `devices_changed` event, watcher thread, managed `WatchHandle`
-- [ ] 3. Bindings export (test + debug startup), commit `bindings.ts`, delete `types.ts`, point `tauriBackend` at it
+- [x] 3. Bindings export (test + debug startup), commit `bindings.ts`, delete `types.ts`, point `tauriBackend` at it
 - [x] 4. `core:event:default` capability; refresh `gen/schemas`
-- [ ] 5. Update `display.ts`, `DeviceCard`, `MediaIcon`, `DeviceGrid`, `ProtectedGroup` to the real types; empty-slot element
-- [ ] 6. Protected badge disclosure with reason and fix text
-- [ ] 7. Motion helper + enter/leave/flip transitions honouring reduce motion
-- [ ] 8. Mock scenarios in wire shape, `steps`, mock test hook
-- [ ] 9. Playwright: update specs, add scenarios, hotplug, reduce motion, tauriBackend stub test
+- [x] 5. Update `display.ts`, `DeviceCard`, `MediaIcon`, `DeviceGrid`, `ProtectedGroup` to the real types; empty-slot element
+- [x] 6. Protected badge disclosure with reason and fix text
+- [x] 7. Motion helper + enter/leave/flip transitions honouring reduce motion
+- [x] 8. Mock scenarios in wire shape, `steps`, mock test hook
+- [x] 9. Playwright: update specs, add scenarios, hotplug, reduce motion, tauriBackend stub test
 - [ ] 10. Screenshots in both themes viewed; notes posted on bs-hfg
 - [ ] 11. `scripts/verify` green; rebase onto main, verify again; DONE mail (mention any core edits)
 

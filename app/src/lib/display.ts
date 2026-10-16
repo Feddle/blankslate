@@ -1,4 +1,4 @@
-import type { Device, DeviceEntry, DeviceList, Media, Reason, Transport, Verdict } from "../ipc/types";
+import type { Device, DeviceEntry, DeviceList, EmptySlot, Media, Partition, Reason, Transport, Verdict } from "../ipc/bindings";
 
 export type Tone = "ok" | "grey";
 export type BadgeIcon = "check" | "lock";
@@ -13,31 +13,64 @@ export interface Badge {
 
 /** Renders the core's verdict. The UI never derives safety from device fields (invariant 3). */
 export function verdictBadge(verdict: Verdict): Badge {
-  if (verdict.kind === "candidate") {
+  if (verdict.verdict === "candidate") {
     return { tone: "ok", icon: "check", label: "Removable", detail: "" };
   }
   return { tone: "grey", icon: "lock", label: "Protected", detail: reasonText(verdict.reason) };
 }
 
 export function reasonText(reason: Reason): string {
-  switch (reason.kind) {
-    case "systemDisk":
+  switch (reason.reason) {
+    case "system_disk":
       return "System disk";
-    case "notRemovable":
+    case "not_removable":
       return `Not removable (${transportLabel(reason.transport)})`;
     case "virtual":
-      return `Virtual device (${reason.virtualKind})`;
-    case "readOnly":
+      return `Virtual device (${virtualKindLabel(reason.virtual_kind)})`;
+    case "read_only":
       return "Write-protected";
+    case "no_medium":
+      return "No media";
   }
+}
+
+/**
+ * What the user can do about a protected device, keyed only on the core's reason. Static text: it makes no safety
+ * decision and reads no device field. PRD 9.1's amber "resolvable block" with an *Unmount* fix has no verdict in M0;
+ * it arrives with the M1 gate.
+ */
+export function fixText(reason: Reason): string {
+  switch (reason.reason) {
+    case "system_disk":
+      return "Nothing to fix: this is the disk your system runs from, and blankslate never erases it.";
+    case "not_removable":
+      return "Nothing to fix: only USB sticks and SD cards can be erased, never internal disks.";
+    case "virtual":
+      return "Nothing to fix: virtual devices (loop, RAM, optical, device-mapper, md) are never erased.";
+    case "read_only":
+      return "The device reports itself write-protected. If it has a lock switch, slide it to unlocked and plug the device in again; otherwise it cannot be erased.";
+    case "no_medium":
+      return "No media is present. Insert a card or stick.";
+  }
+}
+
+function virtualKindLabel(kind: string): string {
+  return kind === "device_mapper" ? "device-mapper" : kind;
+}
+
+/** USB link speed as the bus advertises it: 480 -> "480 Mbit/s", 5000 -> "5 Gbit/s". */
+function speedLabel(mbps: number): string {
+  return mbps >= 1000 ? `${mbps / 1000} Gbit/s` : `${mbps} Mbit/s`;
 }
 
 export function transportLabel(transport: Transport): string {
   switch (transport.kind) {
     case "usb":
-      return transport.speed ? `USB · ${transport.speed}` : "USB";
-    case "sdMmc":
+      return transport.speed_mbps === null ? "USB" : `USB · ${speedLabel(transport.speed_mbps)}`;
+    case "sd_mmc":
       return "SD/MMC";
+    case "emmc":
+      return "eMMC";
     case "sata":
       return "SATA";
     case "nvme":
@@ -47,7 +80,7 @@ export function transportLabel(transport: Transport): string {
     case "scsi":
       return "SCSI";
     case "virtual":
-      return `Virtual (${transport.virtualKind})`;
+      return `Virtual (${virtualKindLabel(transport.virtual_kind)})`;
     case "other":
       return "Other";
   }
@@ -55,23 +88,22 @@ export function transportLabel(transport: Transport): string {
 
 export function mediaLabel(media: Media): string {
   switch (media) {
-    case "stick":
+    case "usb_stick":
       return "USB stick";
-    case "sd":
+    case "sd_card":
       return "SD card";
-    case "microSd":
-      return "microSD card";
-    case "reader":
-      return "Card reader";
     case "disk":
       return "Disk";
-    case "unknown":
-      return "Storage device";
+    case "optical":
+      return "Optical drive";
+    case "virtual":
+      return "Virtual device";
   }
 }
 
 /** Decimal units, as drive makers and the PRD's display tags use them. Rounding may promote to the next unit. */
-export function formatCapacity(bytes: number): string {
+export function formatCapacity(bytes: number | null): string {
+  if (bytes === null) return "Unknown size";
   const units = ["B", "kB", "MB", "GB", "TB"];
   const round = (v: number) => (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10);
   let value = bytes;
@@ -83,13 +115,32 @@ export function formatCapacity(bytes: number): string {
   return `${unit === 0 ? Math.round(value) : round(value)} ${units[unit]}`;
 }
 
+/** A partition as the user recognises it: its label, else its filesystem. Unlabelled, typeless ones are omitted. */
+export function partitionName(partition: Partition): string | null {
+  return partition.label || partition.fs_type || null;
+}
+
 export function partitionLabels(device: Device): string[] {
-  return device.partitions.map((p) => p.label).filter((l): l is string => l !== null && l !== "");
+  return device.partitions.map(partitionName).filter((l): l is string => l !== null);
+}
+
+/** Where partitions are mounted. Informational only: nothing decides a badge from it. */
+export function mountPoints(device: Device): string[] {
+  return device.partitions.flatMap((p) => p.mount_points);
+}
+
+/** Card key. `sysfs_path` is unique per disk even for identical sticks that report no serial. */
+export function deviceKey(entry: DeviceEntry): string {
+  return entry.device.fingerprint.sysfs_path;
+}
+
+export function slotKey(slot: EmptySlot): string {
+  return `slot:${slot.platform.kernel_name}`;
 }
 
 export function groupDevices(list: DeviceList): { removable: DeviceEntry[]; protectedEntries: DeviceEntry[] } {
   return {
-    removable: list.devices.filter((e) => e.verdict.kind === "candidate"),
-    protectedEntries: list.devices.filter((e) => e.verdict.kind === "protected"),
+    removable: list.entries.filter((e) => e.verdict.verdict === "candidate"),
+    protectedEntries: list.entries.filter((e) => e.verdict.verdict === "protected"),
   };
 }

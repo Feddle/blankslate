@@ -1,22 +1,32 @@
 import type { Backend } from "./backend";
-import type { DeviceList } from "./types";
+import type { DeviceList, DevicesChanged } from "./bindings";
 
-/** A scenario file: a static list, or an error, plus an optional list delivered once after subscribing. */
+/** A scenario: the first list (or an error), plus updates delivered after subscribing. */
 export interface Scenario {
-  devices: DeviceList["devices"];
+  list?: DeviceList;
   error?: string;
-  after?: DeviceList;
+  steps?: { afterMs: number; update: DevicesChanged }[];
 }
 
-const files = import.meta.glob<Scenario>("./scenarios/*.json", { eager: true, import: "default" });
+const files = import.meta.glob<{ default: Scenario }>("./scenarios/*.ts", { eager: true });
 
 const scenarios = new Map<string, Scenario>();
-for (const [path, scenario] of Object.entries(files)) {
-  const name = path.replace(/^.*\//, "").replace(/\.json$/, "");
-  scenarios.set(name, scenario);
+for (const [path, module] of Object.entries(files)) {
+  scenarios.set(path.replace(/^.*\//, "").replace(/\.ts$/, ""), module.default);
 }
 
 export const defaultScenario = "mixed";
+
+/** Playwright pushes `devices_changed` payloads through this; it exists only on the mock backend. */
+export interface MockControl {
+  push(update: DevicesChanged): void;
+}
+
+declare global {
+  interface Window {
+    __blankslateMock?: MockControl;
+  }
+}
 
 export function mockBackend(requested: string | null): Backend {
   const name = requested ?? defaultScenario;
@@ -38,11 +48,15 @@ export function mockBackend(requested: string | null): Backend {
     label: name,
     listDevices: async () => {
       if (scenario.error !== undefined) throw new Error(scenario.error);
-      return { devices: scenario.devices };
+      return scenario.list ?? { entries: [], empty_slots: [], updates_unavailable: null };
     },
     onDevicesChanged: async (cb) => {
-      const timer = scenario.after ? setTimeout(() => cb(scenario.after as DeviceList), 50) : undefined;
-      return () => clearTimeout(timer);
+      const timers = (scenario.steps ?? []).map((s) => setTimeout(() => cb(s.update), s.afterMs));
+      window.__blankslateMock = { push: cb };
+      return () => {
+        timers.forEach(clearTimeout);
+        delete window.__blankslateMock;
+      };
     },
   };
 }

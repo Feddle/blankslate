@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { formatCapacity, groupDevices, reasonText, transportLabel, verdictBadge } from "../src/lib/display";
-import type { DeviceEntry, Reason } from "../src/ipc/types";
+import { deviceKey, fixText, formatCapacity, groupDevices, partitionLabels, reasonText, slotKey, transportLabel, verdictBadge } from "../src/lib/display";
+import type { Reason } from "../src/ipc/bindings";
+import { device, entry, list, sandisk } from "../src/ipc/scenarioKit";
 
 test("formatCapacity uses decimal units and promotes at rounding boundaries", () => {
   expect(formatCapacity(0)).toBe("0 B");
@@ -14,28 +15,44 @@ test("formatCapacity uses decimal units and promotes at rounding boundaries", ()
   expect(formatCapacity(128_035_676_160)).toBe("128 GB");
   expect(formatCapacity(999_960_000_000)).toBe("1 TB");
   expect(formatCapacity(2_000_000_000_000_000)).toBe("2000 TB");
+  expect(formatCapacity(null)).toBe("Unknown size");
 });
 
+const allReasons: [Reason, string][] = [
+  [{ reason: "system_disk", mounts: ["/"] }, "System disk"],
+  [{ reason: "not_removable", transport: { kind: "sata" } }, "Not removable (SATA)"],
+  [{ reason: "not_removable", transport: { kind: "nvme" } }, "Not removable (NVMe)"],
+  [{ reason: "virtual", virtual_kind: "loop" }, "Virtual device (loop)"],
+  [{ reason: "virtual", virtual_kind: "device_mapper" }, "Virtual device (device-mapper)"],
+  [{ reason: "read_only" }, "Write-protected"],
+  [{ reason: "no_medium" }, "No media"],
+];
+
 test("reasonText covers every core reason", () => {
-  const reasons: [Reason, string][] = [
-    [{ kind: "systemDisk", mounts: ["/"] }, "System disk"],
-    [{ kind: "notRemovable", transport: { kind: "sata" } }, "Not removable (SATA)"],
-    [{ kind: "notRemovable", transport: { kind: "nvme" } }, "Not removable (NVMe)"],
-    [{ kind: "virtual", virtualKind: "loop" }, "Virtual device (loop)"],
-    [{ kind: "readOnly" }, "Write-protected"],
-  ];
-  for (const [reason, text] of reasons) expect(reasonText(reason)).toBe(text);
+  for (const [reason, text] of allReasons) expect(reasonText(reason)).toBe(text);
+});
+
+test("fixText covers every core reason with text that depends on the reason only", () => {
+  for (const [reason] of allReasons) expect(fixText(reason).length).toBeGreaterThan(10);
+  // Same variant, different data: the same fix (nothing is derived from device fields).
+  expect(fixText({ reason: "system_disk", mounts: ["/"] })).toBe(fixText({ reason: "system_disk", mounts: ["/home"] }));
+  // Read-only is not specific to SD cards, so the fix says "device".
+  expect(fixText({ reason: "read_only" })).toContain("device");
+  expect(fixText({ reason: "read_only" })).not.toMatch(/\bcard\b/);
 });
 
 test("transportLabel names the connection", () => {
-  expect(transportLabel({ kind: "usb", speed: "5 Gbit/s" })).toBe("USB · 5 Gbit/s");
-  expect(transportLabel({ kind: "usb", speed: null })).toBe("USB");
-  expect(transportLabel({ kind: "sdMmc" })).toBe("SD/MMC");
+  expect(transportLabel({ kind: "usb", speed_mbps: 5000 })).toBe("USB · 5 Gbit/s");
+  expect(transportLabel({ kind: "usb", speed_mbps: 480 })).toBe("USB · 480 Mbit/s");
+  expect(transportLabel({ kind: "usb", speed_mbps: 10000 })).toBe("USB · 10 Gbit/s");
+  expect(transportLabel({ kind: "usb", speed_mbps: null })).toBe("USB");
+  expect(transportLabel({ kind: "sd_mmc" })).toBe("SD/MMC");
+  expect(transportLabel({ kind: "emmc" })).toBe("eMMC");
 });
 
 test("verdictBadge renders the verdict and nothing else", () => {
-  expect(verdictBadge({ kind: "candidate" })).toEqual({ tone: "ok", icon: "check", label: "Removable", detail: "" });
-  expect(verdictBadge({ kind: "protected", reason: { kind: "readOnly" } })).toEqual({
+  expect(verdictBadge({ verdict: "candidate" })).toEqual({ tone: "ok", icon: "check", label: "Removable", detail: "" });
+  expect(verdictBadge({ verdict: "protected", reason: { reason: "read_only" } })).toEqual({
     tone: "grey",
     icon: "lock",
     label: "Protected",
@@ -43,26 +60,28 @@ test("verdictBadge renders the verdict and nothing else", () => {
   });
 });
 
+test("partition labels fall back to the filesystem and skip anonymous partitions", () => {
+  const d = device({ ...sandisk, partitions: [{ label: "PHOTOS" }, { fs_type: "ext4" }, {}, { label: "" }] });
+  expect(partitionLabels(d)).toEqual(["PHOTOS", "ext4"]);
+});
+
 test("groupDevices splits by the verdict, ignoring device fields", () => {
-  const device = (fingerprint: string, removableHint: boolean): DeviceEntry["device"] => ({
-    fingerprint,
-    displayTag: fingerprint,
-    capacity: 1,
-    logicalSector: 512,
-    physicalSector: 512,
-    transport: { kind: "other" },
-    media: "unknown",
-    removableHint,
-    readOnly: false,
-    partitions: [],
-  });
-  const list = {
-    devices: [
-      { device: device("a", false), verdict: { kind: "candidate" } as const },
-      { device: device("b", true), verdict: { kind: "protected", reason: { kind: "readOnly" } } as const },
-    ],
-  };
-  const { removable, protectedEntries } = groupDevices(list);
-  expect(removable.map((e) => e.device.fingerprint)).toEqual(["a"]);
-  expect(protectedEntries.map((e) => e.device.fingerprint)).toEqual(["b"]);
+  const a = entry({ ...sandisk, id: "a" });
+  const b = entry({ ...sandisk, id: "b" }, { verdict: "protected", reason: { reason: "read_only" } });
+  const { removable, protectedEntries } = groupDevices(list([a, b]));
+  expect(removable.map(deviceKey)).toEqual([deviceKey(a)]);
+  expect(protectedEntries.map(deviceKey)).toEqual([deviceKey(b)]);
+});
+
+test("two identical sticks with no serial get different card keys", () => {
+  const one = entry({ ...sandisk, id: "sdb" });
+  const two = entry({ ...sandisk, id: "sdc" });
+  expect(one.device.fingerprint.serial).toBeNull();
+  expect(one.device.display_tag).toBe(two.device.display_tag);
+  expect(deviceKey(one)).not.toBe(deviceKey(two));
+});
+
+test("slot keys cannot collide with device keys", () => {
+  const slot = { label: "Reader", transport: { kind: "sd_mmc" as const }, platform: { kernel_name: "sdb", major_minor: "8:0" } };
+  expect(slotKey(slot)).not.toBe(deviceKey(entry({ ...sandisk, id: "sdb" })));
 });

@@ -1,6 +1,6 @@
 <script lang="ts">
   import ChevronDown from "lucide-svelte/icons/chevron-down";
-  import type { DeviceEntry } from "../ipc/types";
+  import type { DeviceEntry } from "../ipc/bindings";
   import DeviceGrid from "./DeviceGrid.svelte";
 
   let { entries }: { entries: DeviceEntry[] } = $props();
@@ -18,7 +18,7 @@
     <ChevronDown size={16} aria-hidden="true" class={open ? "chevron open" : "chevron"} />
     Protected ({entries.length})
   </button>
-  <div class="mt-3"><DeviceGrid {entries} id="protected-devices" hidden={!open} /></div>
+  <div class="mt-3"><DeviceGrid {entries} id="protected-devices" hidden={!open} animated={open} /></div>
 </section>
 
 <style>

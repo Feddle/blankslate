@@ -1,13 +1,14 @@
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import type { Backend } from "./backend";
-import type { DeviceList } from "./types";
+import { commands, events } from "./bindings";
 
-// `list_devices` and `devices_changed` arrive with U2 (with the core:event permission). Until then this
-// implementation is covered by the type check only.
 export const tauriBackend: Backend = {
   kind: "real",
   label: "",
-  listDevices: () => invoke<DeviceList>("list_devices"),
-  onDevicesChanged: async (cb) => listen<DeviceList>("devices_changed", (event) => cb(event.payload)),
+  listDevices: async () => {
+    const result = await commands.listDevices();
+    // The generated command resolves with a status object; the screen's error path wants a rejection.
+    if (result.status === "error") throw new Error(result.error);
+    return result.data;
+  },
+  onDevicesChanged: async (cb) => events.devicesChanged.listen((event) => cb(event.payload)),
 };

@@ -1,45 +1,69 @@
 <script lang="ts">
   import Check from "lucide-svelte/icons/check";
+  import ChevronDown from "lucide-svelte/icons/chevron-down";
   import Lock from "lucide-svelte/icons/lock";
-  import type { DeviceEntry } from "../ipc/types";
-  import { formatCapacity, mediaLabel, partitionLabels, transportLabel, verdictBadge } from "./display";
+  import type { DeviceEntry } from "../ipc/bindings";
+  import { fixText, formatCapacity, mediaLabel, mountPoints, partitionLabels, transportLabel, verdictBadge } from "./display";
   import MediaIcon from "./MediaIcon.svelte";
 
   let { entry }: { entry: DeviceEntry } = $props();
 
   const device = $derived(entry.device);
-  const badge = $derived(verdictBadge(entry.verdict));
+  const verdict = $derived(entry.verdict);
+  const badge = $derived(verdictBadge(verdict));
   const labels = $derived(partitionLabels(device));
+  const mounts = $derived(mountPoints(device));
+  const capacity = $derived(formatCapacity(device.fingerprint.capacity_bytes));
   const badgeClass = $derived(badge.tone === "ok" ? "bg-ok-bg text-ok-fg" : "bg-grey-bg text-grey-fg");
+  const detailsId = $derived(`why-${device.fingerprint.sysfs_path.replace(/[^a-zA-Z0-9]/g, "-")}`);
+  let explained = $state(false);
 </script>
 
 <article
   class="card flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4 shadow-card"
-  aria-label={`${device.displayTag}, ${formatCapacity(device.capacity)}, ${badge.label}`}
+  aria-label={`${device.display_tag}, ${capacity}, ${badge.label}`}
 >
   <div class="flex min-w-0 items-center gap-3">
     <span class="text-muted" title={mediaLabel(device.media)}><MediaIcon media={device.media} /></span>
     <div class="min-w-0">
-      <h3 class="truncate text-base font-semibold" title={device.displayTag}>{device.displayTag}</h3>
+      <h3 class="truncate text-base font-semibold" title={device.display_tag}>{device.display_tag}</h3>
       <p class="truncate text-sm text-muted">
-        {formatCapacity(device.capacity)} · {transportLabel(device.transport)}
+        {capacity} · {transportLabel(device.fingerprint.transport)}
       </p>
     </div>
   </div>
-  {#if device.media === "microSd"}
-    <span class="w-fit rounded-sm bg-grey-bg px-2 py-0.5 text-xs text-grey-fg">microSD</span>
-  {/if}
   {#if labels.length > 0}
     <ul class="flex min-w-0 flex-col gap-1 text-sm" aria-label="Partitions">
-      {#each labels as label (label)}
+      {#each labels as label, i (i)}
         <li class="truncate" title={label}>{label}</li>
       {/each}
     </ul>
   {/if}
-  <p class={`inline-flex w-fit max-w-full items-center gap-1.5 rounded-sm px-2 py-1 text-sm font-medium ${badgeClass}`}>
-    {#if badge.icon === "check"}<Check size={16} aria-hidden="true" />{:else}<Lock size={16} aria-hidden="true" />{/if}
-    <span class="truncate">{badge.label}{badge.detail ? `: ${badge.detail}` : ""}</span>
-  </p>
+  {#if mounts.length > 0}
+    <p class="truncate text-sm text-muted" title={mounts.join(", ")}>Mounted at {mounts.join(", ")}</p>
+  {/if}
+  {#if verdict.verdict === "protected"}
+    <button
+      type="button"
+      class={`inline-flex w-fit max-w-full items-center gap-1.5 rounded-sm px-2 py-1 text-sm font-medium ${badgeClass}`}
+      aria-expanded={explained}
+      aria-controls={detailsId}
+      onclick={() => (explained = !explained)}
+    >
+      <Lock size={16} aria-hidden="true" />
+      <span class="truncate">{badge.label}: {badge.detail}</span>
+      <ChevronDown size={16} aria-hidden="true" class={explained ? "chevron open" : "chevron"} />
+    </button>
+    <div id={detailsId} hidden={!explained} class="rounded-sm bg-grey-bg px-3 py-2 text-sm text-grey-fg">
+      <p class="font-medium">{badge.detail}</p>
+      <p>{fixText(verdict.reason)}</p>
+    </div>
+  {:else}
+    <p class={`inline-flex w-fit max-w-full items-center gap-1.5 rounded-sm px-2 py-1 text-sm font-medium ${badgeClass}`}>
+      <Check size={16} aria-hidden="true" />
+      <span class="truncate">{badge.label}</span>
+    </p>
+  {/if}
 </article>
 
 <style>

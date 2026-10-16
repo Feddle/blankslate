@@ -1,4 +1,4 @@
-import type { DeviceList } from "./types";
+import type { DeviceList, DevicesChanged } from "./bindings";
 
 export type Unlisten = () => void;
 
@@ -7,7 +7,8 @@ export interface Backend {
   readonly kind: "real" | "mock";
   /** Shown in the mock banner; empty for the real backend. */
   readonly label: string;
+  /** Rejects with an `Error` when the core cannot read the system. */
   listDevices(): Promise<DeviceList>;
-  /** Calls `cb` with the full list whenever devices change. */
-  onDevicesChanged(cb: (list: DeviceList) => void): Promise<Unlisten>;
+  /** Calls `cb` with each `devices_changed` payload: the full fresh list, or the failure of a refresh. */
+  onDevicesChanged(cb: (update: DevicesChanged) => void): Promise<Unlisten>;
 }
