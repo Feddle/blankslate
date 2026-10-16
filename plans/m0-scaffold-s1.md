@@ -75,4 +75,4 @@ module; `ls target` in the worktree must not exist.
 - [x] `scripts/verify` with all eight steps and the target-dir check
 - [x] `.gitignore` for build output and test artefacts
 - [x] `CLAUDE.md`, `docs/invariants.md`, `README.md`
-- [ ] `scripts/verify` green on a fresh checkout of the committed HEAD; acceptance criteria checked one by one
+- [x] `scripts/verify` green on a fresh checkout of the committed HEAD; acceptance criteria checked one by one
