@@ -20,12 +20,12 @@
 
 <div {id} {hidden} class="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4">
   {#each entries as entry (deviceKey(entry))}
-    <div class="min-w-0" in:cardIn out:cardOut animate:flip={animated ? reflowParams() : noMotion()}>
+    <div class="min-w-0" in:cardIn={{ enabled: animated }} out:cardOut={{ enabled: animated }} animate:flip={animated ? reflowParams() : noMotion()}>
       <DeviceCard {entry} />
     </div>
   {/each}
   {#each slots as slot (slotKey(slot))}
-    <div class="min-w-0" in:cardIn out:cardOut animate:flip={animated ? reflowParams() : noMotion()}>
+    <div class="min-w-0" in:cardIn={{ enabled: animated }} out:cardOut={{ enabled: animated }} animate:flip={animated ? reflowParams() : noMotion()}>
       <EmptySlotCard {slot} />
     </div>
   {/each}

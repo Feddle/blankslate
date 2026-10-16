@@ -36,7 +36,7 @@ GPL-3.0-or-later.
 2. OS-specific code lives only in `core::platform`; `cfg(target_os)` elsewhere fails a test.
 3. The UI never decides safety; it renders the core's verdicts.
 4. Discovery is pure over a `SystemSnapshot`.
-5. No network access (strict CSP, no Tauri permissions).
+5. No network access (strict CSP; Tauri permissions only event listen/unlisten).
 
 ## Conventions
 

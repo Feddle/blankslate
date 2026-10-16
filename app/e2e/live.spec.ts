@@ -159,6 +159,23 @@ test.describe("motion", () => {
     });
   });
 
+  test.describe("collapsed Protected group", () => {
+    test.use({ reducedMotion: "no-preference" });
+
+    test("cards entering and leaving a collapsed group run no transition", async ({ page }) => {
+      await recordAnimations(page);
+      await page.goto("/?scenario=empty");
+      const protectedSd = entry(lockedSd, { verdict: "protected", reason: { reason: "read_only" } });
+      await push(page, ok(list([protectedSd])));
+      await expect(page.getByRole("button", { name: "Protected (1)" })).toBeVisible();
+      await push(page, ok(list([entry(lockedSd, { verdict: "protected", reason: { reason: "read_only" } }), entry({ ...lockedSd, id: "mmcblk2" }, { verdict: "protected", reason: { reason: "read_only" } })])));
+      await expect(page.getByRole("button", { name: "Protected (2)" })).toBeVisible();
+      await push(page, ok(list([])));
+      await expect(page.getByRole("button", { name: /^Protected/ })).toHaveCount(0);
+      expect((await durations(page)).filter((d) => d > 0)).toEqual([]);
+    });
+  });
+
   test.describe("reduce motion", () => {
     test.use({ reducedMotion: "reduce" });
 

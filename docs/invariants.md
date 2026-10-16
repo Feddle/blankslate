@@ -16,6 +16,7 @@ These hold from M0 on. A change that breaks one needs the PRD changed first.
    *Why:* every classification rule can be tested on captured fixtures, including machines we do not own, without
    touching a real device.
 5. **No network access anywhere** (PRD §2.2). The Tauri CSP allows no remote origin and `capabilities/default.json`
-   grants no permissions, so the window can render and nothing more.
+   grants only `core:event:allow-listen` and `core:event:allow-unlisten` (so the window can receive the core's events),
+   so the window can render, listen, and nothing more.
    *Why:* the tool handles data people are destroying on purpose; it must be provably unable to send any of it anywhere.
    Network is used only at build time (crates, npm, the Chromium download).

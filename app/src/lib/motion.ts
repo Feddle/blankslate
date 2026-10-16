@@ -12,18 +12,18 @@ export function motionMs(ms: number): number {
 }
 
 /** A card slides up and fades in on plug (PRD 9.2). */
-export function cardIn(_node: Element): TransitionConfig {
+export function cardIn(_node: Element, { enabled = true }: { enabled?: boolean } = {}): TransitionConfig {
   return {
-    duration: motionMs(260),
+    duration: enabled ? motionMs(260) : 0,
     easing: cubicOut,
     css: (t) => `opacity: ${t}; transform: translateY(${(1 - t) * 12}px) scale(${0.97 + 0.03 * t});`,
   };
 }
 
 /** A card fades out on unplug. It keeps its grid cell until it is gone; the others then glide into place. */
-export function cardOut(_node: Element): TransitionConfig {
+export function cardOut(_node: Element, { enabled = true }: { enabled?: boolean } = {}): TransitionConfig {
   return {
-    duration: motionMs(180),
+    duration: enabled ? motionMs(180) : 0,
     easing: cubicOut,
     css: (t) => `opacity: ${t};`,
   };
