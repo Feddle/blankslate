@@ -1,0 +1,21 @@
+# Invariants
+
+These hold from M0 on. A change that breaks one needs the PRD changed first.
+
+1. **Only `blankslate-helper` ever opens a block device for writing** (from M1). Nothing else opens `/dev/*` at all.
+   *Why:* a wiper's worst failure is writing to the wrong disk. One small, audited process holds that power, so the UI,
+   the CLI and the core can be wrong without destroying data.
+2. **All OS-specific code lives in `core::platform`** (and the helper's `RawDevice`, M1). `cfg(target_os)` and its relatives
+   anywhere else fail `crates/core/tests/cfg_guard.rs`.
+   *Why:* a second platform must mean one new module, not a hunt through the code; the guard keeps the boundary honest.
+3. **The UI never decides safety.** It renders the core's verdicts and sends commands.
+   *Why:* a safety rule living in two places drifts apart. The core's `classify` is the only gate, and it is testable
+   without a window.
+4. **Discovery is a pure function of a snapshot.** `Platform::snapshot()` reads the OS; `discover` and `classify` take
+   the resulting `SystemSnapshot` and are pure.
+   *Why:* every classification rule can be tested on captured fixtures, including machines we do not own, without
+   touching a real device.
+5. **No network access anywhere** (PRD §2.2). The Tauri CSP allows no remote origin and `capabilities/default.json`
+   grants no permissions, so the window can render and nothing more.
+   *Why:* the tool handles data people are destroying on purpose; it must be provably unable to send any of it anywhere.
+   Network is used only at build time (crates, npm, the Chromium download).

@@ -52,12 +52,27 @@ open, the decisions, and the Progress checklist. Work happens in `worktrees/bs-3
 cfg guard test red/green demonstrated by adding then removing a `#[cfg(target_os = "linux")]` line outside the platform
 module; `ls target` in the worktree must not exist.
 
+## Plan-review decisions (bs-3um)
+
+1. Frontend steps run before cargo in verify, so `app/dist` exists when `tauri::generate_context!` compiles; a committed
+   `icons/icon.png` exists. `cargo check -p blankslate-app` stays as an explicit (cheap) step.
+2. verify prepends `~/.cargo/bin` itself; CLAUDE.md documents it for shells.
+3. The guard is a scanner function in `cfg_guard.rs` (skips itself by path, blanks comments and strings, ignores
+   whitespace, loose matcher incl. `target_family`, `cfg_attr`, `all(unix`), rooted at `CARGO_MANIFEST_DIR`, unit-tested red and green.
+4. verify only asserts the target dir is outside the worktree and no `target/` exists; warns if it is not the shared path.
+   Per-worktree artifacts, build-lock serialisation and no pruning are in CLAUDE.md.
+5. Chromium installed and launched headless in this VM (no missing libs). verify fails with a README pointer instead of
+   downloading; the e2e port is free per run (`BLANKSLATE_E2E_PORT`).
+6. Clean-checkout proof is a fresh `git worktree add` of the committed HEAD; `.gitignore` extended.
+7. Only the bead's own dependencies; strict CSP and empty capabilities; recorded in docs/invariants.md.
+
 ## Progress
 
-- [ ] rustup installed, `~/.cargo/config.toml` shared target dir, `rust-toolchain.toml` pinned
-- [ ] Cargo workspace, shared lints, `rustfmt.toml`, the four crates (core, helper, cli, app/src-tauri) building
-- [ ] `app/` frontend skeleton: Svelte 5, TS strict, Vite, Tailwind, oxlint, svelte-check, Playwright smoke test
-- [ ] cfg(target_os) guard test (with platform module stub) and its red/green proof
-- [ ] `scripts/verify` with all eight steps and the no-`target/` check
-- [ ] `CLAUDE.md`, `docs/invariants.md`, `README.md`
-- [ ] `scripts/verify` green on a clean checkout; acceptance criteria checked one by one
+- [x] rustup installed, `~/.cargo/config.toml` shared target dir, `rust-toolchain.toml` pinned
+- [x] Cargo workspace, shared lints, `rustfmt.toml`, the four crates (core, helper, cli, app/src-tauri) building
+- [x] `app/` frontend skeleton: Svelte 5, TS strict, Vite, Tailwind, oxlint, svelte-check, Playwright smoke test
+- [x] cfg(target_os) guard test (with platform module stub) and its red/green proof
+- [x] `scripts/verify` with all eight steps and the target-dir check
+- [x] `.gitignore` for build output and test artefacts
+- [x] `CLAUDE.md`, `docs/invariants.md`, `README.md`
+- [ ] `scripts/verify` green on a fresh checkout of the committed HEAD; acceptance criteria checked one by one

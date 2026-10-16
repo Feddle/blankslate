@@ -14,3 +14,10 @@
 
 # feddle-flow worktrees live inside the rig; never commit another agent's checkout
 worktrees/
+
+# Build output and test artefacts
+target/
+node_modules/
+app/dist/
+app/playwright-report/
+app/test-results/

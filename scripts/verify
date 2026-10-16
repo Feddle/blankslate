@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# The one command: runs every check, stops at the first failure. "Done" means this is green.
+# Frontend steps run before cargo ones because app/src-tauri embeds app/dist at compile time.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+
+# rustup is installed with --no-modify-path, so make cargo visible here and in the bun scripts.
+export PATH="$HOME/.cargo/bin:$PATH"
+
+step() { printf '\n==> %s\n' "$*"; }
+fail() { printf 'verify: %s\n' "$*" >&2; exit 1; }
+
+command -v cargo >/dev/null || fail "cargo not found; install rustup first (README, Setup)"
+command -v bun >/dev/null || fail "bun not found (README, Setup)"
+
+step "frontend dependencies"
+(cd app && bun install --frozen-lockfile)
+
+step "bun run check"
+(cd app && bun run check)
+
+step "bun run lint"
+(cd app && bun run lint)
+
+step "bun run build"
+(cd app && bun run build)
+
+step "cargo fmt --check"
+cargo fmt --all --check
+
+step "cargo clippy"
+cargo clippy --workspace --all-targets -- -D warnings
+
+step "cargo test"
+cargo test --workspace
+
+step "cargo check -p blankslate-app"
+cargo check -p blankslate-app
+
+step "target directory"
+target_dir="$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
+case "$target_dir/" in
+  "$root"/*) fail "cargo target dir $target_dir is inside the worktree; set [build] target-dir in ~/.cargo/config.toml (CLAUDE.md)" ;;
+esac
+[ ! -e "$root/target" ] || fail "$root/target exists; builds must use the shared target dir"
+[ "$target_dir" = "$HOME/.cache/blankslate-target" ] || echo "verify: warning: target dir is $target_dir, not the shared $HOME/.cache/blankslate-target" >&2
+
+step "bun run test:e2e"
+chromium="$(cd app && bunx playwright --version >/dev/null && node -e 'import("@playwright/test").then(m => console.log(m.chromium.executablePath()))')"
+[ -x "$chromium" ] || fail "Playwright Chromium is missing; run 'cd app && bunx playwright install chromium' (README, Setup)"
+(cd app && bun run test:e2e)
+
+printf '\nverify: all green\n'
