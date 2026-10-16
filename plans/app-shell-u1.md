@@ -109,27 +109,25 @@ motion; token contrast; destructive-unused; keyboard toggle of Protected group; 
    `--dur-*` switch covers CSS only; JS-driven Svelte transitions/springs (U2 slide-in) do not read it, so a `motion.ts`
    helper (reads `prefers-reduced-motion`) is exported now and U2 must use it. Recorded as a U2 item.
 8. **No theme toggle.** Dropped. Tests reach both themes with `colorScheme` and `data-theme`. Settings arrives later.
-9. **No timed steps in the mock.** Scenarios are static; U2 adds steps. The `Backend.onDevicesChanged` contract is
-   tested on the mock with an in-page `emit` exposed by the mock module only to a unit-style spec via dynamic import
-   (`/src/ipc/mockBackend.ts` is not reachable from the preview build, so the spec exercises the contract through a
-   `?scenario=` that has one `changes` entry delivered once after subscribe). Kept minimal: one scenario field `after`
-   (a full `DeviceList` delivered once on subscribe); test asserts the card list updates.
+9. **No timed steps in the mock.** A scenario is `{devices, error?, after?}`; `after` is one full `DeviceList` delivered
+   50 ms after `onDevicesChanged` subscribes (the `hotplug` scenario). Test: the card appears and the empty state goes.
+   Real hotplug sequences are U2's.
 10. **Playwright specifics.** Viewports 960x640 and 720x480; assert `scrollWidth <= clientWidth`; the `mixed` scenario
     has a very long display tag and partition label, asserted truncated (`text-overflow: ellipsis`, no overflow);
     screenshots are written to `app/screenshots/` (gitignored), outside `outputDir`; `getByRole` checks for card
     labels, badges and the Protected disclosure, plus a keyboard (Tab/Enter) test of the group.
 11. **Disclosure** is a `<button aria-expanded aria-controls>`, tested. Media icons: stick = `usb`, SD = `memory-stick`,
-    microSD = `card-sim` plus a "microSD" text chip, reader = `hard-drive`... a reader slot with no card is not listed;
-    a reader with media shows the media icon. `tauri.conf.json` gets only `"center": true`;
+    microSD = `card-sim` plus a "microSD" text chip, reader and any other disk = `hard-drive`. A reader slot with no card is not a device
+    in the list. `tauri.conf.json` gets only `"center": true`;
     `cargo check -p blankslate-app` validates it. "Click a blocked badge shows reason and fix" is deferred to U2.
 
 ## Progress
 
-- [ ] Deps (exact), vendored Inter woff2 + OFL, `@font-face`
-- [ ] `tokens.css` (light, dark, system; spacing, radius, shadow, motion; reduced motion; opaque colours; destructive unused, not in `@theme`) + `motion.ts`
-- [ ] IPC stand-in types (C1 shapes), `Backend` interface, mock backend + scenarios (empty, one-stick, mixed, error), real backend, selector, mock banner
-- [ ] `lib/display.ts` and components: DeviceCard, DeviceGrid, ProtectedGroup, EmptyState, loading and error states, mock banner
-- [ ] `App.svelte` Devices screen over the backend; `tauri.conf.json` center
-- [ ] Playwright: devices (empty/populated x light/dark, two viewports, truncation, reduce motion on/off), roles and keyboard, error state, mock indicator vs Tauri stub, contrast, destructive-unused
-- [ ] Screenshots viewed and noted in a bead comment
-- [ ] `scripts/verify` green
+- [x] Deps (exact), vendored Inter woff2 + OFL, `@font-face`
+- [x] `tokens.css` (light, dark, system; spacing, radius, shadow, motion; reduced motion; opaque colours; destructive unused, not in `@theme`) + `motion.ts`
+- [x] IPC stand-in types (C1 shapes), `Backend` interface, mock backend + scenarios (empty, one-stick, mixed, error), real backend, selector, mock banner
+- [x] `lib/display.ts` and components: DeviceCard, DeviceGrid, ProtectedGroup, EmptyState, loading and error states, mock banner
+- [x] `App.svelte` Devices screen over the backend; `tauri.conf.json` center
+- [x] Playwright: devices (empty/populated x light/dark, two viewports, truncation, reduce motion on/off), roles and keyboard, error state, mock indicator vs Tauri stub, contrast, destructive-unused
+- [x] Screenshots viewed and noted in a bead comment
+- [x] `scripts/verify` green

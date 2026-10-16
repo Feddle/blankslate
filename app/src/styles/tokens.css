@@ -1,0 +1,112 @@
+/*
+ * Design tokens (PRD §9.2): one set of CSS custom properties for light and dark.
+ * Colours are opaque hex so contrast is well defined (e2e/tokens.spec.ts checks every declared pair).
+ * The dark values appear twice (system preference, explicit data-theme); the same spec asserts the two agree.
+ * --destructive is reserved for erase actions and errors from M1 on: nothing in src/ may use it yet, and it is
+ * deliberately not exposed to Tailwind in app.css.
+ */
+
+:root {
+  color-scheme: light;
+
+  --bg: #f6f6f3;
+  --surface: #ffffff;
+  --text: #1b1b19;
+  --muted: #595954;
+  --border: #dcdcd6;
+  --border-strong: #85857f;
+  --accent: #2f5fd0;
+  --on-accent: #ffffff;
+  --focus: #2f5fd0;
+
+  --ok-bg: #dff3e4;
+  --ok-fg: #14562a;
+  --warn-bg: #fbecc8;
+  --warn-fg: #6b4700;
+  --grey-bg: #e8e8e4;
+  --grey-fg: #3f3f3b;
+
+  --destructive: #b3261e;
+  --on-destructive: #ffffff;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+
+  --shadow-card: 0 1px 2px rgb(27 27 25 / 8%), 0 4px 12px rgb(27 27 25 / 6%);
+
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --bg: #121211;
+    --surface: #1c1c1a;
+    --text: #ececea;
+    --muted: #a3a39d;
+    --border: #34342f;
+    --border-strong: #7a7a74;
+    --accent: #7da2f5;
+    --on-accent: #0d1b3d;
+    --focus: #7da2f5;
+
+    --ok-bg: #17331f;
+    --ok-fg: #8fd9a3;
+    --warn-bg: #3a2c0e;
+    --warn-fg: #f0c36a;
+    --grey-bg: #2a2a27;
+    --grey-fg: #c9c9c3;
+
+    --destructive: #ff8a80;
+    --on-destructive: #3b0906;
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 40%), 0 4px 12px rgb(0 0 0 / 30%);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #121211;
+  --surface: #1c1c1a;
+  --text: #ececea;
+  --muted: #a3a39d;
+  --border: #34342f;
+  --border-strong: #7a7a74;
+  --accent: #7da2f5;
+  --on-accent: #0d1b3d;
+  --focus: #7da2f5;
+
+  --ok-bg: #17331f;
+  --ok-fg: #8fd9a3;
+  --warn-bg: #3a2c0e;
+  --warn-fg: #f0c36a;
+  --grey-bg: #2a2a27;
+  --grey-fg: #c9c9c3;
+
+  --destructive: #ff8a80;
+  --on-destructive: #3b0906;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 40%), 0 4px 12px rgb(0 0 0 / 30%);
+}
+
+/* One switch for CSS motion. JS-driven transitions must use src/lib/motion.ts instead. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+  }
+}

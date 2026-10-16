@@ -10,7 +10,7 @@
     "beforeBuildCommand": "bun run build"
   },
   "app": {
-    "windows": [{ "title": "blankslate", "width": 960, "height": 640, "minWidth": 720, "minHeight": 480 }],
+    "windows": [{ "title": "blankslate", "width": 960, "height": 640, "minWidth": 720, "minHeight": 480, "center": true }],
     "security": {
       "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src ipc: http://ipc.localhost"
     }

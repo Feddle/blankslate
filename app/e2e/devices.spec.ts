@@ -1,0 +1,129 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const themes = ["light", "dark"] as const;
+const viewports = [
+  { name: "960x640", width: 960, height: 640 },
+  { name: "720x480", width: 720, height: 480 },
+];
+
+// Outside Playwright's outputDir (which is cleaned every run) so the files can be viewed afterwards.
+const shot = (name: string) => `screenshots/${name}.png`;
+
+async function noHorizontalOverflow(page: Page) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+}
+
+for (const theme of themes) {
+  for (const viewport of viewports) {
+    test.describe(`${theme} ${viewport.name}`, () => {
+      test.use({ colorScheme: theme, viewport, reducedMotion: "reduce" });
+
+      for (const scenario of ["empty", "mixed"]) {
+        test(`${scenario} screen`, async ({ page }) => {
+          await page.goto(`/?scenario=${scenario}`);
+          if (scenario === "empty") {
+            await expect(page.getByText("Plug in a USB stick or SD card")).toBeVisible();
+          } else {
+            await expect(page.getByRole("article")).toHaveCount(3);
+            await page.getByRole("button", { name: /^Protected/ }).click();
+            await expect(page.getByRole("article")).toHaveCount(5);
+          }
+          await noHorizontalOverflow(page);
+          await page.screenshot({ path: shot(`devices-${scenario}-${theme}-${viewport.name}`), fullPage: true });
+        });
+      }
+    });
+  }
+}
+
+test.describe("content", () => {
+  test.use({ viewport: viewports[1] });
+
+  test("cards, badges and labels are exposed by role and name", async ({ page }) => {
+    await page.goto("/?scenario=mixed");
+    await expect(page.getByRole("article", { name: "SanDisk Ultra 32GB, 32 GB, Removable" })).toBeVisible();
+    await expect(page.getByRole("article", { name: "Built-in reader SD 64GB, 64 GB, Removable" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Partitions" }).first()).toBeVisible();
+    await expect(page.getByTestId("mock-banner")).toHaveText("Mock data (scenario: mixed)");
+  });
+
+  test("the Protected group is collapsed, keyboard operable, and shows the core's reasons", async ({ page }) => {
+    await page.goto("/?scenario=mixed");
+    const toggle = page.getByRole("button", { name: "Protected (2)" });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByText("System disk")).toBeHidden();
+    await page.keyboard.press("Tab");
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByText("Protected: System disk")).toBeVisible();
+    await expect(page.getByText("Protected: Write-protected")).toBeVisible();
+    await page.keyboard.press("Space");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("long tags and partition labels are truncated, not overflowing", async ({ page }) => {
+    await page.goto("/?scenario=mixed");
+    const tag = page.getByRole("heading", { name: /Exceedingly Long Marketing Name/ });
+    const metrics = await tag.evaluate((el) => ({
+      clipped: el.scrollWidth > el.clientWidth,
+      ellipsis: getComputedStyle(el).textOverflow,
+    }));
+    expect(metrics).toEqual({ clipped: true, ellipsis: "ellipsis" });
+    await noHorizontalOverflow(page);
+  });
+
+  test("the empty state shows when every device is protected", async ({ page }) => {
+    await page.goto("/?scenario=mixed");
+    await expect(page.getByText("Plug in a USB stick or SD card")).toHaveCount(0);
+  });
+
+  test("the backend contract delivers devices_changed to the screen", async ({ page }) => {
+    await page.goto("/?scenario=hotplug");
+    await expect(page.getByRole("article", { name: /SanDisk Ultra 32GB/ })).toBeVisible();
+    await expect(page.getByText("Plug in a USB stick or SD card")).toHaveCount(0);
+  });
+});
+
+test.describe("failure and provenance", () => {
+  test("an error is shown as an error, never as the empty state", async ({ page }) => {
+    await page.goto("/?scenario=error");
+    await expect(page.getByRole("alert")).toContainText("Couldn't read devices");
+    await expect(page.getByRole("alert")).toContainText("udev is not available");
+    await expect(page.getByText("Plug in a USB stick or SD card")).toHaveCount(0);
+  });
+
+  test("the mock banner is absent and ?scenario= ignored when Tauri internals are present", async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as unknown as Record<string, unknown>)["__TAURI_INTERNALS__"] = {
+        invoke: () => Promise.reject(new Error("no core in this stub")),
+      };
+    });
+    await page.goto("/?scenario=mixed");
+    await expect(page.getByRole("alert")).toContainText("no core in this stub");
+    await expect(page.getByTestId("mock-banner")).toHaveCount(0);
+    await expect(page.getByRole("article")).toHaveCount(0);
+  });
+});
+
+test.describe("motion", () => {
+  async function cardDurations(page: Page): Promise<string> {
+    await page.goto("/?scenario=one-stick");
+    return page.getByRole("article").first().evaluate((el) => getComputedStyle(el).transitionDuration);
+  }
+
+  test("reduce motion removes CSS transitions", async ({ browser }) => {
+    const context = await browser.newContext({ reducedMotion: "reduce" });
+    const durations = (await cardDurations(await context.newPage())).split(", ");
+    expect(durations.every((d) => d === "0s")).toBe(true);
+    await context.close();
+  });
+
+  test("without reduce motion cards transition", async ({ browser }) => {
+    const context = await browser.newContext({ reducedMotion: "no-preference" });
+    const durations = (await cardDurations(await context.newPage())).split(", ");
+    expect(durations.some((d) => d !== "0s")).toBe(true);
+    await context.close();
+  });
+});

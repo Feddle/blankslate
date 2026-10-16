@@ -1,0 +1,33 @@
+{
+  "devices": [
+    {
+      "device": {
+        "fingerprint": "fp-stick",
+        "displayTag": "SanDisk Ultra 32GB",
+        "capacity": 32000000000,
+        "logicalSector": 512,
+        "physicalSector": 512,
+        "transport": {
+          "kind": "usb",
+          "speed": "5 Gbit/s"
+        },
+        "media": "stick",
+        "removableHint": true,
+        "readOnly": false,
+        "partitions": [
+          {
+            "label": "PHOTOS",
+            "mounts": []
+          },
+          {
+            "label": null,
+            "mounts": []
+          }
+        ]
+      },
+      "verdict": {
+        "kind": "candidate"
+      }
+    }
+  ]
+}

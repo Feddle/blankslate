@@ -1,0 +1,143 @@
+{
+  "devices": [
+    {
+      "device": {
+        "fingerprint": "fp-stick",
+        "displayTag": "SanDisk Ultra 32GB",
+        "capacity": 32000000000,
+        "logicalSector": 512,
+        "physicalSector": 512,
+        "transport": {
+          "kind": "usb",
+          "speed": "5 Gbit/s"
+        },
+        "media": "stick",
+        "removableHint": true,
+        "readOnly": false,
+        "partitions": [
+          {
+            "label": "PHOTOS",
+            "mounts": []
+          },
+          {
+            "label": null,
+            "mounts": []
+          }
+        ]
+      },
+      "verdict": {
+        "kind": "candidate"
+      }
+    },
+    {
+      "device": {
+        "fingerprint": "fp-sd",
+        "displayTag": "Built-in reader SD 64GB",
+        "capacity": 64000000000,
+        "logicalSector": 512,
+        "physicalSector": 512,
+        "transport": {
+          "kind": "sdMmc"
+        },
+        "media": "sd",
+        "removableHint": true,
+        "readOnly": false,
+        "partitions": [
+          {
+            "label": "CAMERA",
+            "mounts": []
+          }
+        ]
+      },
+      "verdict": {
+        "kind": "candidate"
+      }
+    },
+    {
+      "device": {
+        "fingerprint": "fp-long",
+        "displayTag": "Generic Mass Storage Device With An Exceedingly Long Marketing Name 128GB",
+        "capacity": 128000000000,
+        "logicalSector": 512,
+        "physicalSector": 512,
+        "transport": {
+          "kind": "usb",
+          "speed": "480 Mbit/s"
+        },
+        "media": "stick",
+        "removableHint": true,
+        "readOnly": false,
+        "partitions": [
+          {
+            "label": "A partition label that goes on and on and does not fit in any card at all",
+            "mounts": []
+          }
+        ]
+      },
+      "verdict": {
+        "kind": "candidate"
+      }
+    },
+    {
+      "device": {
+        "fingerprint": "fp-sys",
+        "displayTag": "Virtio disk 40GB",
+        "capacity": 40000000000,
+        "logicalSector": 512,
+        "physicalSector": 512,
+        "transport": {
+          "kind": "virtio"
+        },
+        "media": "disk",
+        "removableHint": false,
+        "readOnly": false,
+        "partitions": [
+          {
+            "label": null,
+            "mounts": [
+              "/",
+              "/boot/efi"
+            ]
+          }
+        ]
+      },
+      "verdict": {
+        "kind": "protected",
+        "reason": {
+          "kind": "systemDisk",
+          "mounts": [
+            "/",
+            "/boot/efi"
+          ]
+        }
+      }
+    },
+    {
+      "device": {
+        "fingerprint": "fp-ro",
+        "displayTag": "Locked SD 16GB",
+        "capacity": 16000000000,
+        "logicalSector": 512,
+        "physicalSector": 512,
+        "transport": {
+          "kind": "sdMmc"
+        },
+        "media": "sd",
+        "removableHint": true,
+        "readOnly": true,
+        "partitions": [
+          {
+            "label": "LOCKED",
+            "mounts": []
+          }
+        ]
+      },
+      "verdict": {
+        "kind": "protected",
+        "reason": {
+          "kind": "readOnly"
+        }
+      }
+    }
+  ]
+}
