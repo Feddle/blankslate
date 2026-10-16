@@ -35,7 +35,7 @@ This plan only adds what that design leaves open. No product code changes are pl
 ## Progress
 
 - [x] Run `blankslate list`, `--all`, `--json`, `--watch` (timeout) on this machine; record output on bs-5jy
-- [ ] Run Playwright (`bun run test:e2e`); view the Devices screenshots in both themes; record on bs-5jy
+- [x] Run Playwright (`bun run test:e2e`); view the Devices screenshots in both themes; record on bs-5jy
 - [ ] Review stories 1-5 with evidence; record verdicts on bs-5jy
 - [ ] File new findings with the m1 label (no duplicates of bs-702, bs-eeb, bs-5nl, bs-6nq; blocked badge if uncovered)
 - [ ] Add the build-and-run section to README.md and check the commands
