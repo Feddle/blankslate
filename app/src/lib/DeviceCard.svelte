@@ -48,4 +48,8 @@
       box-shadow var(--dur-base) var(--ease),
       transform var(--dur-base) var(--ease);
   }
+  .card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgb(0 0 0 / 12%), 0 8px 20px rgb(0 0 0 / 10%);
+  }
 </style>

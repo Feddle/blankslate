@@ -79,6 +79,12 @@ test.describe("content", () => {
     await expect(page.getByText("Plug in a USB stick or SD card")).toHaveCount(0);
   });
 
+  test("an unknown scenario is an error, not other fake data", async ({ page }) => {
+    await page.goto("/?scenario=emtpy");
+    await expect(page.getByRole("alert")).toContainText('Unknown mock scenario "emtpy"');
+    await expect(page.getByRole("article")).toHaveCount(0);
+  });
+
   test("the backend contract delivers devices_changed to the screen", async ({ page }) => {
     await page.goto("/?scenario=hotplug");
     await expect(page.getByRole("article", { name: /SanDisk Ultra 32GB/ })).toBeVisible();
@@ -98,6 +104,7 @@ test.describe("failure and provenance", () => {
     await page.addInitScript(() => {
       (window as unknown as Record<string, unknown>)["__TAURI_INTERNALS__"] = {
         invoke: () => Promise.reject(new Error("no core in this stub")),
+        transformCallback: () => 1,
       };
     });
     await page.goto("/?scenario=mixed");
@@ -120,10 +127,14 @@ test.describe("motion", () => {
     await context.close();
   });
 
-  test("without reduce motion cards transition", async ({ browser }) => {
+  test("without reduce motion cards transition, and hover really triggers it", async ({ browser }) => {
     const context = await browser.newContext({ reducedMotion: "no-preference" });
-    const durations = (await cardDurations(await context.newPage())).split(", ");
+    const page = await context.newPage();
+    const durations = (await cardDurations(page)).split(", ");
     expect(durations.some((d) => d !== "0s")).toBe(true);
+    const card = page.getByRole("article").first();
+    await card.hover();
+    await expect.poll(() => card.evaluate((el) => getComputedStyle(el).transform)).toBe("matrix(1, 0, 0, 1, 0, -1)");
     await context.close();
   });
 });

@@ -19,8 +19,20 @@ for (const [path, scenario] of Object.entries(files)) {
 export const defaultScenario = "mixed";
 
 export function mockBackend(requested: string | null): Backend {
-  const name = requested !== null && scenarios.has(requested) ? requested : defaultScenario;
-  const scenario = scenarios.get(name) as Scenario;
+  const name = requested ?? defaultScenario;
+  const scenario = scenarios.get(name);
+  if (scenario === undefined) {
+    // A typo must not quietly show other fake data as if it were the one asked for.
+    const known = [...scenarios.keys()].join(", ");
+    return {
+      kind: "mock",
+      label: name,
+      listDevices: async () => {
+        throw new Error(`Unknown mock scenario "${name}" (known: ${known})`);
+      },
+      onDevicesChanged: async () => () => {},
+    };
+  }
   return {
     kind: "mock",
     label: name,

@@ -70,17 +70,17 @@ export function mediaLabel(media: Media): string {
   }
 }
 
-/** Decimal units, as drive makers and the PRD's display tags use them. */
+/** Decimal units, as drive makers and the PRD's display tags use them. Rounding may promote to the next unit. */
 export function formatCapacity(bytes: number): string {
   const units = ["B", "kB", "MB", "GB", "TB"];
+  const round = (v: number) => (v >= 100 ? Math.round(v) : Math.round(v * 10) / 10);
   let value = bytes;
   let unit = 0;
-  while (value >= 1000 && unit < units.length - 1) {
+  while (unit < units.length - 1 && (value >= 1000 || (unit > 0 && round(value) >= 1000))) {
     value /= 1000;
     unit += 1;
   }
-  const text = unit === 0 || value >= 100 ? value.toFixed(0) : value.toFixed(1).replace(/\.0$/, "");
-  return `${text} ${units[unit]}`;
+  return `${unit === 0 ? Math.round(value) : round(value)} ${units[unit]}`;
 }
 
 export function partitionLabels(device: Device): string[] {
