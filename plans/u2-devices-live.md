@@ -103,7 +103,7 @@ updates without a reload, with no mock banner.
 - [x] 8. Mock scenarios in wire shape, `steps`, mock test hook
 - [x] 9. Playwright: update specs, add scenarios, hotplug, reduce motion, tauriBackend stub test
 - [x] 10. Screenshots in both themes viewed; notes posted on bs-hfg
-- [ ] 11. `scripts/verify` green; rebase onto main, verify again; DONE mail (mention any core edits)
+- [x] 11. `scripts/verify` green; rebase onto main, verify again; DONE mail (mention any core edits)
 
 ## Review resolutions (plan review bs-cra)
 
