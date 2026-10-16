@@ -150,7 +150,9 @@ pub fn display_tag(fp: &Fingerprint, media: Media) -> String {
     format!("{name} {} · ...{}", size_label(fp.capacity_bytes), suffix(fp))
 }
 
-fn size_label(bytes: u64) -> String {
+/// Decimal size as the display tag prints it (`32 GB`, `1 TB`, `4.04 TB`); the unit is picked after rounding.
+#[must_use]
+pub fn size_label(bytes: u64) -> String {
     #[allow(clippy::cast_precision_loss)]
     let gb = bytes as f64 / 1e9;
     // Pick the unit from the rounded value, so 999.6 GB reads "1 TB" and 9.96 GB reads "10 GB", never "1000 GB".

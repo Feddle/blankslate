@@ -4,9 +4,9 @@ expression: "render_human(&list, false)"
 ---
 WD Elements 25A2 6 TB · ...3334
   Connection: USB 3 (5000 Mbit/s)
-  Capacity:   6.0 TB
+  Capacity:   6 TB
   Media:      USB stick
   Partitions:
-    sdb1  Backup  ntfs  6.0 TB  not mounted
+    sdb1  Backup  ntfs  6 TB  not mounted
   Status: Candidate
 1 protected device hidden (1 system disk), --all shows them

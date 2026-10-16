@@ -4,10 +4,10 @@ expression: "render_human(&list, true)"
 ---
 WD Elements 25A2 6 TB · ...3334
   Connection: USB 3 (5000 Mbit/s)
-  Capacity:   6.0 TB
+  Capacity:   6 TB
   Media:      USB stick
   Partitions:
-    sdb1  Backup  ntfs  6.0 TB  not mounted
+    sdb1  Backup  ntfs  6 TB  not mounted
   Status: Candidate
 
 ATA Samsung SSD 870 500 GB · ...456A

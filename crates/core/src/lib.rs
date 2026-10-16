@@ -16,6 +16,6 @@ pub use discover::{discover, empty_slots};
 pub use error::{Error, Result};
 pub use model::{
     Device, EmptySlot, Fingerprint, Media, Partition, PlatformDetail, Reason, Transport, Verdict, VirtualKind,
-    display_tag,
+    display_tag, size_label,
 };
 pub use snapshot::{MountEntry, SnapBlock, SystemSnapshot};

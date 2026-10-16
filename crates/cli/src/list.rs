@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 
 use blankslate_core::{
     Device, EmptySlot, Media, Partition, Reason, SystemSnapshot, Transport, Verdict, VirtualKind, classify, discover,
-    empty_slots,
+    empty_slots, size_label,
 };
 use serde::Serialize;
 
@@ -223,24 +223,20 @@ fn reason_text(r: &Reason) -> String {
     }
 }
 
-/// Decimal units, as drive makers and the display tag use. One decimal below 10 of a unit.
+/// Decimal units. From 1 GB up this is the core's `size_label`, so Capacity agrees with the display tag at every rounding
+/// boundary; below that, MB with the same promote-after-rounding rule.
 #[must_use]
 pub fn bytes_label(bytes: u64) -> String {
     #[allow(clippy::cast_precision_loss)]
-    let b = bytes as f64;
-    let (value, unit) = if b >= 1e12 {
-        (b / 1e12, "TB")
-    } else if b >= 1e9 {
-        (b / 1e9, "GB")
-    } else if b >= 1e6 {
-        (b / 1e6, "MB")
+    let mb = bytes as f64 / 1e6;
+    if mb < 1.0 {
+        format!("{bytes} B")
+    } else if mb.round() >= 1000.0 {
+        size_label(bytes)
+    } else if mb < 9.95 {
+        format!("{mb:.1} MB")
     } else {
-        return format!("{bytes} B");
-    };
-    if value < 9.95 {
-        format!("{value:.1} {unit}")
-    } else {
-        format!("{value:.0} {unit}")
+        format!("{mb:.0} MB")
     }
 }
 
@@ -255,7 +251,19 @@ mod tests {
         assert_eq!(bytes_label(4_194_304), "4.2 MB");
         assert_eq!(bytes_label(32_015_679_488), "32 GB");
         assert_eq!(bytes_label(4_000_000_000), "4.0 GB");
-        assert_eq!(bytes_label(6_001_175_035_904), "6.0 TB");
+        assert_eq!(bytes_label(6_001_175_035_904), "6 TB");
+    }
+
+    #[test]
+    fn bytes_label_does_not_round_across_its_boundaries() {
+        assert_eq!(bytes_label(999_400), "999400 B");
+        assert_eq!(bytes_label(9_940_000), "9.9 MB");
+        assert_eq!(bytes_label(9_960_000), "10 MB");
+        assert_eq!(bytes_label(999_400_000), "999 MB");
+        assert_eq!(bytes_label(999_600_000), "1.0 GB");
+        assert_eq!(bytes_label(999_600_000_000), "1 TB");
+        assert_eq!(bytes_label(4_040_000_000_000), "4.04 TB");
+        assert_eq!(bytes_label(4_000_000_000_000), "4 TB");
     }
 
     #[test]
