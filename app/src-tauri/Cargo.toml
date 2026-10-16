@@ -12,6 +12,10 @@ workspace = true
 [build-dependencies]
 tauri-build = "2"
 
+[features]
+# Serve the embedded app/dist instead of the dev server (devUrl); needed for any build run without `bun run dev`.
+custom-protocol = ["tauri/custom-protocol"]
+
 [dependencies]
 tauri = "2"
 blankslate-core = { path = "../../crates/core" }

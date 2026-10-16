@@ -28,7 +28,6 @@ Bun and Node are required. Allow ~20 GB of free disk.
 The list, from the repository root (read-only, unprivileged; it never opens `/dev/*`):
 
 ```
-cd app && bun run build && cd ..
 cargo run -p blankslate -- list --all     # also: --json, --watch
 ```
 
@@ -36,9 +35,12 @@ The app window (needs a desktop session; `cargo` embeds `app/dist`, so build the
 
 ```
 cd app && bun run build && cd ..
-cargo build -p blankslate-app
+cargo build -p blankslate-app --features custom-protocol
 ~/.cache/blankslate-target/debug/blankslate-app
 ```
+
+A plain `cargo build -p blankslate-app` (no `custom-protocol`) loads `http://localhost:1420` instead of the embedded
+frontend, so the window is blank unless `cd app && bun run dev` is running.
 
 The binary lands in the shared cargo target dir (see Setup). Without a desktop, `xvfb-run` gives it a virtual display
 (Mesa prints EGL/ZINK warnings there; they are harmless).
