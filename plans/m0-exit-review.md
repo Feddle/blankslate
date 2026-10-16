@@ -37,8 +37,8 @@ This plan only adds what that design leaves open. No product code changes are pl
 - [x] Run `blankslate list`, `--all`, `--json`, `--watch` (timeout) on this machine; record output on bs-5jy
 - [x] Run Playwright (`bun run test:e2e`); view the Devices screenshots in both themes; record on bs-5jy
 - [ ] Review stories 1-5 with evidence; record verdicts on bs-5jy
-- [ ] File new findings with the m1 label (no duplicates of bs-702, bs-eeb, bs-5nl, bs-6nq; blocked badge if uncovered)
-- [ ] Add the build-and-run section to README.md and check the commands
+- [x] File new findings with the m1 label (no duplicates of bs-702, bs-eeb, bs-5nl, bs-6nq; blocked badge if uncovered)
+- [x] Add the build-and-run section to README.md and check the commands
 - [ ] Operator window check recorded on bs-5jy (mail the mayor and poll if absent)
 - [ ] `scripts/verify` green
 - [ ] Remove this plan file when finished (as U2 did)

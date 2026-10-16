@@ -23,6 +23,27 @@ cd app && bun install && bunx playwright install chromium
 
 Bun and Node are required. Allow ~20 GB of free disk.
 
+## Run (Linux)
+
+The list, from the repository root (read-only, unprivileged; it never opens `/dev/*`):
+
+```
+cd app && bun run build && cd ..
+cargo run -p blankslate -- list --all     # also: --json, --watch
+```
+
+The app window (needs a desktop session; `cargo` embeds `app/dist`, so build the frontend first):
+
+```
+cd app && bun run build && cd ..
+cargo build -p blankslate-app
+~/.cache/blankslate-target/debug/blankslate-app
+```
+
+The binary lands in the shared cargo target dir (see Setup). Without a desktop, `xvfb-run` gives it a virtual display
+(Mesa prints EGL/ZINK warnings there; they are harmless).
+Plugging a USB stick or SD card in or out updates the window live.
+
 ## Check
 
 `scripts/verify` runs formatting, lints, type checks, builds and tests, and stops at the first failure.
