@@ -9,3 +9,8 @@
 # Gas City
 .beads/*
 !.beads/identity.toml
+.gc/
+.claude/
+
+# feddle-flow worktrees live inside the rig; never commit another agent's checkout
+worktrees/
