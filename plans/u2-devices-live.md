@@ -102,7 +102,7 @@ updates without a reload, with no mock banner.
 - [x] 7. Motion helper + enter/leave/flip transitions honouring reduce motion
 - [x] 8. Mock scenarios in wire shape, `steps`, mock test hook
 - [x] 9. Playwright: update specs, add scenarios, hotplug, reduce motion, tauriBackend stub test
-- [ ] 10. Screenshots in both themes viewed; notes posted on bs-hfg
+- [x] 10. Screenshots in both themes viewed; notes posted on bs-hfg
 - [ ] 11. `scripts/verify` green; rebase onto main, verify again; DONE mail (mention any core edits)
 
 ## Review resolutions (plan review bs-cra)
@@ -124,3 +124,35 @@ Decisions, each updated as the item lands.
 5. `devices_changed` carries `{status:"ok", list} | {status:"error", message}`; the UI keeps the list and shows a "may be
    out of date" notice until the next `ok`. If `Platform::watch` fails at startup the app still starts and
    `DeviceList.updates_unavailable` carries the reason for a notice.
+6. Card key: `fingerprint.sysfs_path` (`deviceKey`); empty slots key on `slot:<platform.kernel_name>` (`slotKey`). Tested
+   with two identical no-serial sticks (display.spec.ts, live.spec.ts).
+7. Scenarios are `.ts` modules built with `scenarioKit.ts` and `satisfies Scenario`, so `bun run check` type-checks
+   them against the generated `DeviceList` (chosen over a Rust comparison). Final files: `empty`, `one-stick`, `mixed`
+   (three removable of different kinds plus two protected; this is the "three mixed" scenario, no alias),
+   `hotplug` (timed in and out), `read-only`, `reader-slot`, `updates-unavailable`, `error`. Playwright drives hotplug
+   deterministically through `window.__blankslateMock.push`, which exists only on the mock backend.
+8. Capability is exactly `core:event:allow-listen` and `core:event:allow-unlisten`; description fixed; regenerated
+   `gen/schemas/capabilities.json` committed.
+9. Fix text (keyed on the reason variant only, static): SystemDisk and NotRemovable and Virtual: "Nothing to fix"
+   explanations; ReadOnly: "slide the lock switch to unlocked and plug the device in again; otherwise it cannot be
+   erased" (says "device", not "card"); NoMedium: "Insert a card or stick." No safety decision is made and nothing reads
+   `mount_points` to choose a badge (mounts are plain informational text). The PRD 9.1 amber *Unmount* block has no
+   verdict in M0 by design; it arrives with the M1 gate.
+10. The tauriBackend stub provides `transformCallback` (stores callbacks), `plugin:event|listen` (returns an event id),
+    `__TAURI_EVENT_PLUGIN_INTERNALS__.unregisterListener`, and fires `{event, id, payload}`. Tested: the list and
+    the listen name `devices_changed`, an update without a reload, an `error` update, and a string rejection (Rust's
+    `Err(String)`) becoming the error notice. Declined: "unmounting calls unlisten": `App` is mounted once for the
+    window's lifetime and the e2e harness cannot unmount it; the cleanup is the library's `unlisten` returned by the
+    generated binding.
+11. The empty state still shows when a reader slot is present and no card is (a slot is not a device). Slots render in
+    the removable grid after the cards, with accessible name "Empty card reader slot: <label>", never counted in
+    Protected (n). Tested.
+12. Leave layout: the outro keeps the card's grid cell until it finishes, then `animate:flip` glides the others into
+    place. Each card sits in a plain wrapper `<div>` that is the direct child of the keyed each. The grid is always
+    mounted (so the first stick animates in too). Cards in the collapsed Protected grid skip transitions
+    (`animated={open}`). A motion-enabled test checks insert, outro and removal with no horizontal overflow; another
+    checks no JS animation has a duration under reduce motion.
+
+`build_list` stays in the app crate: L1 landed without a shared core helper (it only exposed `size_label` and
+`WatchHandle::new`), and the CLI wire shape (`{schema, removable, protected}`) differs from the app's
+(`entries` with verdicts, plus `empty_slots` and `updates_unavailable`) because the app regroups by verdict in the UI.

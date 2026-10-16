@@ -26,7 +26,7 @@
   <div class="flex min-w-0 items-center gap-3">
     <span class="text-muted" title={mediaLabel(device.media)}><MediaIcon media={device.media} /></span>
     <div class="min-w-0">
-      <h3 class="truncate text-base font-semibold" title={device.display_tag}>{device.display_tag}</h3>
+      <h3 class="text-base font-semibold [overflow-wrap:anywhere]">{device.display_tag}</h3>
       <p class="truncate text-sm text-muted">
         {capacity} · {transportLabel(device.fingerprint.transport)}
       </p>

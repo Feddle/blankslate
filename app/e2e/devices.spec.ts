@@ -72,14 +72,15 @@ test.describe("content", () => {
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
 
-  test("long tags and partition labels are truncated, not overflowing", async ({ page }) => {
+  test("a long display tag wraps so its identifying suffix stays readable; long partition labels are truncated", async ({ page }) => {
     await page.goto("/?scenario=mixed");
     const tag = page.getByRole("heading", { name: /Exceedingly Long Marketing Name/ });
-    const metrics = await tag.evaluate((el) => ({
-      clipped: el.scrollWidth > el.clientWidth,
-      ellipsis: getComputedStyle(el).textOverflow,
-    }));
-    expect(metrics).toEqual({ clipped: true, ellipsis: "ellipsis" });
+    await expect(tag).toContainText("...0007");
+    const metrics = await tag.evaluate((el) => ({ clipped: el.scrollWidth > el.clientWidth, wraps: el.getBoundingClientRect().height > 30 }));
+    expect(metrics).toEqual({ clipped: false, wraps: true });
+    const label = page.getByRole("listitem").filter({ hasText: "A partition label that goes on" });
+    const labelMetrics = await label.evaluate((el) => ({ clipped: el.scrollWidth > el.clientWidth, ellipsis: getComputedStyle(el).textOverflow }));
+    expect(labelMetrics).toEqual({ clipped: true, ellipsis: "ellipsis" });
     await noHorizontalOverflow(page);
   });
 

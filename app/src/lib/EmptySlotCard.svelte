@@ -14,7 +14,7 @@
 >
   <CardSim size={28} aria-hidden="true" />
   <div class="min-w-0">
-    <p class="truncate text-base font-medium" title={slot.label}>{slot.label}</p>
-    <p class="truncate text-sm">No card inserted · {transportLabel(slot.transport)}</p>
+    <p class="text-base font-medium [overflow-wrap:anywhere]">{slot.label}</p>
+    <p class="text-sm">No card inserted · {transportLabel(slot.transport)}</p>
   </div>
 </div>
