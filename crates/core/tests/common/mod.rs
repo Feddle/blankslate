@@ -57,6 +57,12 @@ pub fn part(parent: &str, name: &str, major_minor: &str, bytes: u64, sysfs: &str
 }
 
 impl B {
+    /// The device advertises discard (`queue/discard_max_bytes`).
+    pub fn discard(mut self, max_bytes: u64) -> Self {
+        self.0.discard_max_bytes = max_bytes;
+        self
+    }
+
     pub fn udev(mut self, pairs: &[(&str, &str)]) -> Self {
         for (k, v) in pairs {
             self.0.udev.insert((*k).into(), (*v).into());
@@ -453,16 +459,19 @@ pub fn generated() -> Vec<(&'static str, SystemSnapshot)> {
 
     // A mounted USB stick next to a SATA system disk.
     let (mut blocks, mut mounts) = sata_system_disk();
-    blocks.push(usb_stick(
-        "sdb",
-        "8:16",
-        usb_sysfs,
-        "SanDisk",
-        "Ultra",
-        "4C530001230508114F2A",
-        32_015_679_488,
-        480,
-    ));
+    blocks.push(
+        usb_stick(
+            "sdb",
+            "8:16",
+            usb_sysfs,
+            "SanDisk",
+            "Ultra",
+            "4C530001230508114F2A",
+            32_015_679_488,
+            480,
+        )
+        .discard(2_199_023_255_040),
+    );
     blocks.push(part("sdb", "sdb1", "8:17", 32_000_000_000, usb_sysfs).fs("vfat", Some("PHOTOS"), "5555-AAAA"));
     mounts.push(mount("8:17", "/", "/media/ana/PHOTOS", "vfat", "/dev/sdb1"));
     out.push(("usb-stick-mounted", snapshot("SATA system disk plus a SanDisk Ultra 32 GB stick (USB 2) whose one vfat partition PHOTOS is mounted by the desktop.", blocks, mounts)));

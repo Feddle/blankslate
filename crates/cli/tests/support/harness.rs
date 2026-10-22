@@ -71,6 +71,8 @@ impl Clock for FakeClock {
 #[derive(Clone)]
 pub enum B {
     Done,
+    /// Done, after a secure discard.
+    DoneSecureDiscard,
     BadRanges,
     VerifyFailed,
     Failed,
@@ -198,6 +200,11 @@ impl ScriptLink {
                         report: ok(VerifyOutcome::Passed),
                     },
                 ),
+                B::DoneSecureDiscard => {
+                    let mut r = ok(VerifyOutcome::Passed);
+                    r.discard_secure = Some(true);
+                    self.finish(j.job_id, JobOutcome::Done { report: r });
+                }
                 B::BadRanges => {
                     let r = report(1000, VerifyOutcome::Passed, vec![BadRange { off: 4096, len: 4096 }]);
                     self.finish(j.job_id, JobOutcome::Done { report: r });

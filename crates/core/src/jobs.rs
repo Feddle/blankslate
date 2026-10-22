@@ -100,11 +100,6 @@ pub fn plan(devices: &[(&Device, &Verdict)], method: Method, verify: Verify) -> 
                 });
             }
         };
-        if method == Method::Discard && !device.discard_supported {
-            return Err(PlanError::DiscardUnsupported {
-                display_tag: device.display_tag.clone(),
-            });
-        }
         jobs.push(Job {
             job_id: JobId::try_from(i + 1).unwrap_or(JobId::MAX),
             display_tag: device.display_tag.clone(),
@@ -112,6 +107,14 @@ pub fn plan(devices: &[(&Device, &Verdict)], method: Method, verify: Verify) -> 
             method,
             verify,
             large,
+        });
+    }
+    // After every admission, so a refused device is exit 3 whatever its place among the unsupported ones.
+    if method == Method::Discard
+        && let Some((device, _)) = devices.iter().find(|(d, _)| !d.discard_supported)
+    {
+        return Err(PlanError::DiscardUnsupported {
+            display_tag: device.display_tag.clone(),
         });
     }
     Ok(Plan { jobs })

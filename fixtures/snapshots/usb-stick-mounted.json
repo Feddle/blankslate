@@ -79,6 +79,7 @@
       "read_only": false,
       "logical_sector": 512,
       "physical_sector": 512,
+      "discard_max_bytes": 2199023255040,
       "device_type": null,
       "usb_speed_mbps": 480,
       "loop_backing_file": null,

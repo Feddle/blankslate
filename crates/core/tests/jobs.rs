@@ -90,16 +90,18 @@ fn discard_is_planned_only_for_devices_that_advertise_it() {
 }
 
 #[test]
-fn a_device_that_is_not_admitted_is_refused_before_its_discard_support_is_considered() {
-    let mut d = a_device();
-    d.discard_supported = false;
-    let v = blocked(vec![mounted()]);
-    assert_eq!(
-        plan(&[(&d, &v)], Method::Discard, Verify::None),
-        Err(PlanError::NotAdmitted {
-            display_tag: d.display_tag.clone()
-        })
-    );
+fn a_device_that_is_not_admitted_is_refused_before_discard_support_is_considered_whatever_the_order() {
+    let (unsupported, refused) = (a_device(), a_device());
+    let (ok, mounted) = (Verdict::Wipeable { warnings: vec![] }, blocked(vec![mounted()]));
+    let not_admitted = Err(PlanError::NotAdmitted {
+        display_tag: refused.display_tag.clone(),
+    });
+    for pairs in [
+        [(&unsupported, &ok), (&refused, &mounted)],
+        [(&refused, &mounted), (&unsupported, &ok)],
+    ] {
+        assert_eq!(plan(&pairs, Method::Discard, Verify::None), not_admitted);
+    }
 }
 
 #[test]

@@ -203,9 +203,10 @@ fn discard_on_a_device_that_advertises_it_runs_and_is_recorded() {
     let mut a = args(&[suffix(&tag)]);
     a.confirm = vec![suffix(&tag)];
     a.method = Method::Discard;
-    let o = Case::new(s, a, ScriptLink::new(vec![B::Done])).run();
+    let o = Case::new(s, a, ScriptLink::new(vec![B::DoneSecureDiscard])).run();
     assert_eq!(o.exit, Exit::Ok, "{}{}", o.stdout, o.stderr);
     assert_eq!(o.history[0]["method"], "discard");
+    assert_eq!(o.history[0]["discard_secure"], true);
     let planned = o.sent.iter().find_map(|m| match m {
         ClientMsg::Plan { jobs, .. } => Some(jobs.clone()),
         _ => None,
