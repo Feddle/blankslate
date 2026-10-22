@@ -52,6 +52,48 @@ Runs beside bs-6ef: do not touch `crates/core/src/platform/`, `crates/helper/src
 10. **Dry run** prints the plan (including method and verify per device) and exits 0 before the helper is spawned;
     nothing is recorded.
 
+## Plan review answers (bs-g053), decisions that supersede the above
+
+1. **Process group.** `spawn.rs` gets `.process_group(0)` on the helper command (one line, safe std) plus a split of
+   `HelperConn` into `HelperTx`/`HelperRx` so the CLI can poll Ctrl-C while a reader thread blocks. bs-6ef edits
+   `platform/linux.rs`, not `spawn.rs`; the change is small and rebased first. Test: the CLI runs in its own group, the
+   test sends SIGINT to the group (via `kill`), the fake helper survives and the job is recorded cancelled.
+2. **Verdicts.** `Wipeable` passes. `Blocked` whose blocks are all `LargeNeedsAck` goes to the acknowledgement step
+   (`ack_large` set only then). Any other `Blocked` or `Protected` is exit 3. "Large" comes from `Block::LargeNeedsAck`,
+   never from a size comparison. Tests: `Blocked{Mounted}` and `Blocked{LargeNeedsAck, Mounted}` both exit 3.
+3. **No `Device.discard`.** `jobs::plan` returns `PlanError::DiscardUnsupported` for `Method::Discard` (exit 2).
+   A follow-up bead for the sysfs read is created now and made a dependency of bs-g81 (named in the report).
+4. **Hostname.** A std read of `/proc/sys/kernel/hostname` in the CLI, `unknown` on failure, noted in
+   `docs/invariants.md`.
+5. **Outcome table** (protocol to history outcome, exit, summary):
+   - Done, no bad ranges, verify Passed or Skipped: `completed`, 0.
+   - Done with bad ranges: `completed_bad_ranges`, 1. Done with `VerifyOutcome::Failed`: `verify_failed`, 1.
+   - Cancelled: `cancelled`, 1 (a job cancelled before `Start` has 0 bytes). Failed: `failed`, 1. Removed: `removed`, 1.
+     Unresponsive: `unresponsive`, 1.
+   - Refusal `NoSuchDevice`, `FingerprintDiffers`, `NotWipeable`, `Duplicate`, `Ambiguous`: `refused_by_helper`, 3.
+     `SnapshotFailed`: `refused_by_helper`, 5. `OpenFailed`: `failed`, 1 (nothing was written).
+   - The run exits with the highest-priority code among jobs: 5, then 3 only if every job was refused for gate reasons,
+     else 1; all clean is 0. Mixed refusal and completion: 1.
+6. **`--json` and prompts.** Prompts and the countdown go to stderr; with `--json` and a TTY stdin the prompt still works
+   (on stderr). `--yes` on a TTY skips the prompt but still needs `--confirm`. Human warnings go to stderr. A test
+   asserts stdout in `--json` is only JSON lines.
+7. **Confirm rules.** A `--confirm` under 4 characters is exit 2. `--confirm` and `--ack-large` match the display tag only
+   (own function, not `resolve::matches`). Two arguments resolving to one device, or two devices sharing a 4-character
+   suffix, are exit 2 naming them. All in the table test.
+8. **History `--device`.** `history::matches(record, query)` over `display_tag` suffix and `fingerprint.serial`/`by_id`
+   (no kernel names: the device is gone). `history --json` is `{"schema":1,"jobs":[...]}` with a golden. Lines of another
+   schema are skipped and counted on stderr.
+9. **Fake helper.** A `[[bin]] fake-helper` in `crates/cli` with `required-features = ["test-devices"]`, found through
+   `CARGO_BIN_EXE_fake-helper`; the spawn test is gated on the feature (verify runs with it). Not in release builds.
+10. **Ctrl-C.** A second Ctrl-C while waiting is ignored with a stderr message (the helper must close devices). The wait
+    relies on the helper's stall timeout. `ctrlc` with the `termination` feature (SIGINT, SIGTERM, SIGHUP all cancel).
+    `set_handler` is called in `main` only.
+11. **History durability.** Each job is recorded when its `Finished`/`Refused` arrives, or when the helper dies; one
+    `write_all` of line plus newline; file 0600, directory 0700. RFC 3339 tests: leap day, 1970-01-01, 2100-03-01, year end.
+12. **Structure.** One `wipe::Env` struct of trait objects replaces the generic parameters. `--format` and `--label` are
+    in PRD §8, so they stay as parsed flags; anything but `--format none` is exit 2 until M2. PRD §8 and requirements
+    story 4's exit table are updated to match the outcome table.
+
 ## Files
 
 - `crates/core/src/jobs.rs` (plan, `JobPlan`, method check, large flags), `history.rs` (record, append, read, filter),
