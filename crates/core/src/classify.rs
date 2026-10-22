@@ -33,6 +33,10 @@ pub const TOO_LARGE_BYTES: u64 = 4_000_000_000_000;
 const EFI_GPT_TYPE: &str = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
 const EFI_MBR_TYPE: &str = "0xef";
 /// GPT partition types of a Linux root for the architectures the discoverable-partitions spec names.
+///
+/// Deliberately narrow (bs-xro review 1): most installers tag root as generic Linux data (`0fc63daf-...`) or MBR `0x83`,
+/// which an ordinary ext4 data stick carries too, so those are not a signal and a bootable stick without these GUIDs
+/// gets no `LinuxRoot` warning. `EfiSystemPartition` covers most bootable sticks; a looser signal is a later decision.
 const LINUX_ROOT_GPT_TYPES: &[&str] = &[
     "4f68bce3-e8cd-4db1-96e7-fbcaf984b709", // x86-64
     "44479540-f297-41b2-9af7-d131d5f0458a", // x86

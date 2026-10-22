@@ -87,10 +87,10 @@ The first run's work is kept (82d71b7, 012a00a, 95840a9 on 25169d3, verify green
 - [x] Property test counts Blocked as not wipeable
 - [x] CLI and app rename (bindings, TS, insta snapshots)
 - [x] Rebase onto origin/main (29dd169); helper `gate.rs` admit on the new Verdict, session tests for Blocked
-- [ ] Review 1: document the LinuxRoot rule (accept)
-- [ ] Review 2: testable open_by yielding path and `split_dev` tests
+- [x] Review 1: document the LinuxRoot rule (accept)
+- [x] Review 2: testable open_by yielding path and `split_dev` tests
 - [ ] Review 3: Playwright tests for the new TS branches
 - [ ] Review 4: DeviceCard per-block hint, `blockText` renders capacity; note to L2
-- [ ] Review 5: usb-hdd-6tb notes
-- [ ] Review 6: dead branch in `size_label`
+- [x] Review 5: usb-hdd-6tb notes
+- [x] Review 6: dead branch in `size_label`
 - [ ] `scripts/verify` green; rebase, push to main

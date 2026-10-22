@@ -114,22 +114,35 @@ fn open_by(proc: &Path) -> Vec<OpenBy> {
         let mut numbers: Vec<String> = fds
             .filter_map(|e| {
                 let m = fs::metadata(e.ok()?.path()).ok()?;
-                m.file_type().is_block_device().then(|| split_dev(m.rdev()))
+                block_number(m.file_type().is_block_device(), m.rdev())
             })
             .collect();
-        numbers.sort();
-        numbers.dedup();
         if numbers.is_empty() {
             continue;
         }
         let comm = read_trim(&proc.join(pid.to_string()).join("comm")).unwrap_or_default();
-        out.extend(numbers.into_iter().map(|major_minor| OpenBy {
-            major_minor,
-            pid,
-            comm: comm.clone(),
-        }));
+        out.extend(open_by_entries(pid, &comm, numbers));
     }
     out
+}
+
+/// The `major:minor` of an open fd's target, if it is a block device.
+fn block_number(is_block_device: bool, rdev: u64) -> Option<String> {
+    is_block_device.then(|| split_dev(rdev))
+}
+
+/// One [`OpenBy`] per distinct device a process has open, sorted by device.
+fn open_by_entries(pid: u32, comm: &str, mut numbers: Vec<String>) -> Vec<OpenBy> {
+    numbers.sort();
+    numbers.dedup();
+    numbers
+        .into_iter()
+        .map(|major_minor| OpenBy {
+            major_minor,
+            pid,
+            comm: comm.to_string(),
+        })
+        .collect()
 }
 
 impl Platform for LinuxPlatform {
@@ -385,6 +398,34 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_block_target_yields_its_major_minor_and_anything_else_yields_none() {
+        assert_eq!(block_number(true, 0x811).as_deref(), Some("8:17"));
+        assert_eq!(block_number(true, 0x1_0301).as_deref(), Some("259:1"));
+        assert_eq!(block_number(false, 0x811), None);
+    }
+
+    #[test]
+    fn a_process_with_a_device_open_twice_is_listed_once_per_device_with_its_comm() {
+        let numbers = vec!["8:17".to_string(), "8:16".to_string(), "8:17".to_string()];
+        assert_eq!(
+            open_by_entries(4242, "dd", numbers),
+            vec![
+                OpenBy {
+                    major_minor: "8:16".into(),
+                    pid: 4242,
+                    comm: "dd".into()
+                },
+                OpenBy {
+                    major_minor: "8:17".into(),
+                    pid: 4242,
+                    comm: "dd".into()
+                },
+            ]
+        );
+        assert_eq!(open_by_entries(1, "x", vec![]), vec![]);
+    }
 
     #[test]
     fn mountinfo_with_optional_fields_and_escapes() {

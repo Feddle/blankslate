@@ -567,7 +567,7 @@ pub fn generated() -> Vec<(&'static str, SystemSnapshot)> {
         Some("Backup"),
         "0123456789ABCDEF",
     ));
-    out.push(("usb-hdd-6tb", snapshot("SATA system disk plus a 6 TB USB 3 hard disk (WD Elements). Candidate in C1; PRD 5.2's size confirmations come later.", blocks, mounts)));
+    out.push(("usb-hdd-6tb", snapshot("SATA system disk plus a 6 TB USB 3 hard disk (WD Elements). Protected (TooLarge): over the 4 TB limit of PRD §5.2.", blocks, mounts)));
 
     // A USB stick holding a LUKS container that holds the root filesystem: the holder walk (M1, G1) makes the stick a
     // system disk although no essential mount names it.

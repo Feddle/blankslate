@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "SATA system disk plus a 6 TB USB 3 hard disk (WD Elements). Candidate in C1; PRD 5.2's size confirmations come later.",
+  "note": "SATA system disk plus a 6 TB USB 3 hard disk (WD Elements). Protected (TooLarge): over the 4 TB limit of PRD §5.2.",
   "block_devices": [
     {
       "name": "sda",

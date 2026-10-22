@@ -287,13 +287,12 @@ pub fn size_label(bytes: u64) -> String {
     if gb < 0.9995 {
         #[allow(clippy::cast_precision_loss)]
         let mb = bytes as f64 / 1e6;
-        // 999.6 MB rounds up to 1000, which reads "1 GB" below instead.
+        // 999.5 MB and above fail the outer guard and read "1 GB" below instead.
         if mb < 9.95 {
             return format!("{mb:.1} MB");
         }
-        if mb.round() < 1000.0 {
-            return format!("{} MB", mb.round());
-        }
+        // gb < 0.9995 means mb < 999.5, which rounds to at most 999: always a whole-MB reading.
+        return format!("{} MB", mb.round());
     }
     // Pick the unit from the rounded value, so 999.6 GB reads "1 TB" and 9.96 GB reads "10 GB", never "1000 GB".
     if gb < 9.95 {
