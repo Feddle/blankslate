@@ -83,4 +83,4 @@ Spec: PRD §3.2, §5.2, §8, §9.1, requirements story 3. Design: `plans/m1-safe
 - [x] Tauri command `unmount`, bindings regenerated, capability decision recorded
 - [x] `Backend.unmount`, mock and Tauri backends, *Unmount* button, `display.ts` comment
 - [x] Playwright scenario and screenshots viewed
-- [ ] `scripts/verify` green (record the wall time), rebased on origin/main
+- [x] `scripts/verify` green (2m50s), rebased on origin/main (nothing new on main at the time)
