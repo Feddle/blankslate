@@ -46,22 +46,37 @@ fn list_devices(state: tauri::State<'_, MonitorState>) -> Result<DeviceList, Str
 }
 
 /// Unmounts every mounted partition of the device with this by-id path, through the core (which refuses a protected
-/// device). The list refreshes from the udev event the unmount causes. Returns the mount points released.
+/// device). An unmount raises no block uevent, so the monitor stays silent: on success the command itself emits a
+/// fresh `devices_changed`. Returns the mount points released.
 // An async command cannot borrow its arguments, so `by_id` is owned.
 #[allow(clippy::needless_pass_by_value)]
 #[tauri::command(async)]
 #[specta::specta]
-fn unmount(by_id: String) -> Result<Vec<String>, String> {
+fn unmount(app: tauri::AppHandle, by_id: String) -> Result<Vec<String>, String> {
     let platform = current();
     let snapshot = platform.snapshot().map_err(|e| e.to_string())?;
     let device = discover(&snapshot)
         .into_iter()
         .find(|d| d.fingerprint.by_id.as_deref() == Some(by_id.as_str()))
         .ok_or_else(|| format!("{by_id} is no longer connected"))?;
-    unmount_device(&platform, &snapshot, &device).map_err(|e| match e {
+    let result = unmount_device(&platform, &snapshot, &device).map_err(|e| match e {
         UnmountError::Platform(Error::NotAuthorised) => "Not authorised to unmount this device.".to_string(),
         other => other.to_string(),
-    })
+    });
+    // Also after a failure: a partial unmount has changed the list.
+    announce_devices(&app);
+    result
+}
+
+/// Takes a fresh snapshot and emits it as `devices_changed`, the same payload the hotplug monitor sends.
+fn announce_devices(app: &tauri::AppHandle) -> bool {
+    let event = match current().snapshot() {
+        Ok(snapshot) => DevicesChanged::Ok {
+            list: build_list(&snapshot),
+        },
+        Err(e) => DevicesChanged::Error { message: e.to_string() },
+    };
+    event.emit(app).is_ok()
 }
 
 /// The command and event registry shared by the runtime and the bindings export, so they cannot disagree.
@@ -87,13 +102,7 @@ fn start_monitor(app: &tauri::AppHandle) -> MonitorState {
     thread::spawn(move || {
         // The platform drops its sender when the monitor ends, which ends this loop.
         while rx.recv().is_ok() {
-            let event = match current().snapshot() {
-                Ok(snapshot) => DevicesChanged::Ok {
-                    list: build_list(&snapshot),
-                },
-                Err(e) => DevicesChanged::Error { message: e.to_string() },
-            };
-            if event.emit(&app).is_err() {
+            if !announce_devices(&app) {
                 break;
             }
         }

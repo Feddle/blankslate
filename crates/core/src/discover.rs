@@ -199,6 +199,14 @@ fn device(snapshot: &SystemSnapshot, b: &SnapBlock) -> Device {
             }
         })
         .collect();
+    let mut mount_points: Vec<String> = snapshot
+        .mounts
+        .iter()
+        .filter(|m| snapshot.mounted_on(m).contains(&b.name.as_str()))
+        .map(|m| m.mount_point.clone())
+        .collect();
+    mount_points.sort();
+    mount_points.dedup();
     Device {
         display_tag: display_tag(&fingerprint, media),
         fingerprint,
@@ -206,6 +214,7 @@ fn device(snapshot: &SystemSnapshot, b: &SnapBlock) -> Device {
         removable_hint: b.removable,
         read_only: b.read_only,
         partitions,
+        mount_points,
         platform: detail(b),
     }
 }

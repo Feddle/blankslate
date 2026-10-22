@@ -20,7 +20,7 @@ pub enum UnmountError {
 impl fmt::Display for UnmountError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            UnmountError::Refused(reason) => write!(f, "refused: the device is protected ({reason:?})"),
+            UnmountError::Refused(_) => write!(f, "refused: the device is protected"),
             UnmountError::Platform(e) => e.fmt(f),
         }
     }

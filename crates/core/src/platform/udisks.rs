@@ -46,27 +46,49 @@ fn map_error(e: &zbus::Error) -> Result<()> {
     Err(Error::Unmount(e.to_string()))
 }
 
-/// Calls `Filesystem.Unmount` for each mounted partition of `device` over `conn`, in order, and stops at the first
-/// refusal. Returns the mount points released.
+/// Calls `Filesystem.Unmount` for each mounted partition of `device`, and for the device itself when a filesystem
+/// sits on the whole disk, in order, and stops at the first refusal. Returns the mount points released. A failure
+/// after some were released says which, so the caller does not report a half-done unmount as nothing done.
 pub(super) fn unmount_over(conn: &Connection, device: &Device) -> Result<Vec<String>> {
+    let targets = device
+        .partitions
+        .iter()
+        .map(|p| (p.name.as_str(), &p.mount_points))
+        .chain(std::iter::once((
+            device.platform.kernel_name.as_str(),
+            &device.mount_points,
+        )))
+        .filter(|(_, mounts)| !mounts.is_empty());
     let mut released = Vec::new();
-    for partition in device.partitions.iter().filter(|p| !p.mount_points.is_empty()) {
-        let path = block_object_path(&partition.name);
-        let proxy = Proxy::new(conn, DESTINATION, path.as_str(), FILESYSTEM)
-            .map_err(|e| Error::Unmount(format!("{path}: {e}")))?;
-        let options: HashMap<&str, Value<'_>> = HashMap::new();
-        match proxy.call::<_, _, ()>("Unmount", &options) {
-            Ok(()) => {}
-            Err(e) => map_error(&e)?,
+    for (name, mount_points) in targets {
+        match unmount_one(conn, name) {
+            Ok(()) => released.extend(mount_points.iter().cloned()),
+            Err(Error::Unmount(m)) if !released.is_empty() => {
+                return Err(Error::Unmount(format!(
+                    "{m} (already unmounted: {})",
+                    released.join(", ")
+                )));
+            }
+            Err(e) => return Err(e),
         }
-        released.extend(partition.mount_points.iter().cloned());
     }
     Ok(released)
 }
 
+fn unmount_one(conn: &Connection, kernel_name: &str) -> Result<()> {
+    let path = block_object_path(kernel_name);
+    let proxy =
+        Proxy::new(conn, DESTINATION, path.as_str(), FILESYSTEM).map_err(|e| Error::Unmount(format!("{path}: {e}")))?;
+    let options: HashMap<&str, Value<'_>> = HashMap::new();
+    match proxy.call::<_, _, ()>("Unmount", &options) {
+        Ok(()) => Ok(()),
+        Err(e) => map_error(&e),
+    }
+}
+
 pub(super) fn unmount_on_session_bus(device: &Device) -> Result<Vec<String>> {
     // Nothing mounted: do not even connect, so a missing session bus cannot fail a no-op.
-    if device.partitions.iter().all(|p| p.mount_points.is_empty()) {
+    if device.mount_points.is_empty() && device.partitions.iter().all(|p| p.mount_points.is_empty()) {
         return Ok(Vec::new());
     }
     let conn = Connection::session().map_err(|e| Error::Unmount(format!("session bus: {e}")))?;
@@ -166,6 +188,7 @@ mod tests {
             removable_hint: true,
             read_only: false,
             partitions,
+            mount_points: Vec::new(),
             platform: PlatformDetail {
                 kernel_name: "sdb".into(),
                 major_minor: "8:16".into(),
@@ -251,6 +274,29 @@ mod tests {
         };
         assert!(m.contains("DeviceBusy") && m.contains("target is busy"), "{m}");
         assert_eq!(calls.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_filesystem_on_the_whole_disk_is_unmounted_through_the_disks_own_object() {
+        let (conn, calls) = serve(&["/org/freedesktop/UDisks2/block_devices/sdb"], || Ok(()));
+        let mut d = device(vec![]);
+        d.mount_points = vec!["/media/a/WHOLE".into()];
+        assert_eq!(unmount_over(&conn, &d).unwrap(), ["/media/a/WHOLE"]);
+        assert_eq!(
+            *calls.lock().unwrap(),
+            [("/org/freedesktop/UDisks2/block_devices/sdb".to_string(), 0)]
+        );
+    }
+
+    #[test]
+    fn a_later_failure_names_what_was_already_unmounted() {
+        // Only sdb1 exists on the fake bus: sdb2 fails as a missing object.
+        let (conn, _) = serve(&[SDB1], || Ok(()));
+        let d = device(vec![partition("sdb1", &["/a"]), partition("sdb2", &["/b"])]);
+        let Err(Error::Unmount(m)) = unmount_over(&conn, &d) else {
+            panic!("expected an unmount error")
+        };
+        assert!(m.contains("already unmounted: /a"), "{m}");
     }
 
     #[test]

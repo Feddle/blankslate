@@ -45,6 +45,7 @@ expression: "render_json(&list, false)"
           ]
         }
       ],
+      "mount_points": [],
       "platform": {
         "kernel_name": "sda",
         "major_minor": "8:0"
@@ -87,6 +88,7 @@ expression: "render_json(&list, false)"
           "mount_points": []
         }
       ],
+      "mount_points": [],
       "platform": {
         "kernel_name": "sdb",
         "major_minor": "8:16"
@@ -120,6 +122,9 @@ expression: "render_json(&list, false)"
       "removable_hint": false,
       "read_only": false,
       "partitions": [],
+      "mount_points": [
+        "/"
+      ],
       "platform": {
         "kernel_name": "dm-0",
         "major_minor": "252:0"

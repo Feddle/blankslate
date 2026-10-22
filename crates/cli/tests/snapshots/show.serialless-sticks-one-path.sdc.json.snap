@@ -25,6 +25,7 @@ expression: json
     "removable_hint": true,
     "read_only": false,
     "partitions": [],
+    "mount_points": [],
     "platform": {
       "kernel_name": "sdc",
       "major_minor": "8:32"

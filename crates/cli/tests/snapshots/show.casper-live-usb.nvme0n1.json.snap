@@ -32,6 +32,7 @@ expression: json
         "mount_points": []
       }
     ],
+    "mount_points": [],
     "platform": {
       "kernel_name": "nvme0n1",
       "major_minor": "259:0"

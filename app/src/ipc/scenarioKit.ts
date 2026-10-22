@@ -39,6 +39,7 @@ export function device(spec: DeviceSpec): Device {
       mount_points: [],
       ...p,
     })),
+    mount_points: [],
     platform: { kernel_name: spec.id, major_minor: "8:0" },
   };
 }

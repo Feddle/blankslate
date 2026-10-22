@@ -84,3 +84,7 @@ Spec: PRD §3.2, §5.2, §8, §9.1, requirements story 3. Design: `plans/m1-safe
 - [x] `Backend.unmount`, mock and Tauri backends, *Unmount* button, `display.ts` comment
 - [x] Playwright scenario and screenshots viewed
 - [x] `scripts/verify` green (2m50s), rebased on origin/main (rebased over 4 new main commits, verify re-run)
+
+## Review findings (bs-tchl) applied
+
+Whole-disk filesystems (`Device.mount_points`), a refresh emitted by the command, already-unmounted note on partial failure, `reason_text` in the CLI refusal, doc comment order in `backend.ts`.

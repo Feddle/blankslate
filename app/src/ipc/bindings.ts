@@ -9,7 +9,8 @@ export const commands = {
 	listDevices: () => typedError<DeviceList, string>(__TAURI_INVOKE("list_devices")),
 	/**
 	 *  Unmounts every mounted partition of the device with this by-id path, through the core (which refuses a protected
-	 *  device). The list refreshes from the udev event the unmount causes. Returns the mount points released.
+	 *  device). An unmount raises no block uevent, so the monitor stays silent: on success the command itself emits a
+	 *  fresh `devices_changed`. Returns the mount points released.
 	 */
 	unmount: (byId: string) => typedError<string[], string>(__TAURI_INVOKE("unmount", { byId })),
 };
@@ -36,6 +37,11 @@ export type Device = {
 	removable_hint: boolean,
 	read_only: boolean,
 	partitions: Partition[],
+	/**
+	 *  Where the whole device itself is mounted (a filesystem with no partition table); the partitions' own mounts
+	 *  are in `partitions`.
+	 */
+	mount_points?: string[],
 	platform: PlatformDetail,
 };
 

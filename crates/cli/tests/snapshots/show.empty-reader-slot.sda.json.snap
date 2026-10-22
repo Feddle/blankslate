@@ -43,6 +43,7 @@ expression: json
         ]
       }
     ],
+    "mount_points": [],
     "platform": {
       "kernel_name": "sda",
       "major_minor": "8:0"

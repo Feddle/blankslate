@@ -25,6 +25,9 @@ expression: json
     "removable_hint": false,
     "read_only": false,
     "partitions": [],
+    "mount_points": [
+      "/"
+    ],
     "platform": {
       "kernel_name": "dm-0",
       "major_minor": "252:0"

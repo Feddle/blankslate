@@ -43,6 +43,7 @@ expression: json
         ]
       }
     ],
+    "mount_points": [],
     "platform": {
       "kernel_name": "vda",
       "major_minor": "253:0"

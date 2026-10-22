@@ -9,7 +9,7 @@ use blankslate_core::platform::Platform;
 use blankslate_core::unmount::{UnmountError, unmount_device};
 
 use crate::exit::Exit;
-use crate::list::{DeviceList, build, render_human, render_json, render_show, render_show_json};
+use crate::list::{DeviceList, build, reason_text, render_human, render_json, render_show, render_show_json};
 use crate::resolve::resolve;
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -102,8 +102,9 @@ pub fn unmount<P: Platform>(platform: &P, query: &str, out: &mut impl Write) -> 
         }
         Err(UnmountError::Refused(reason)) => {
             return Err(CliError::Refused(format!(
-                "{} is protected ({reason:?}); it is never unmounted",
-                entry.device.display_tag
+                "{} is protected ({}); it is never unmounted",
+                entry.device.display_tag,
+                reason_text(&reason)
             )));
         }
         Err(UnmountError::Platform(Error::NotAuthorised)) => return Err(CliError::NotAuthorised),

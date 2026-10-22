@@ -151,6 +151,10 @@ pub struct Device {
     pub removable_hint: bool,
     pub read_only: bool,
     pub partitions: Vec<Partition>,
+    /// Where the whole device itself is mounted (a filesystem with no partition table); the partitions' own mounts
+    /// are in `partitions`.
+    #[serde(default)]
+    pub mount_points: Vec<String>,
     pub platform: PlatformDetail,
 }
 

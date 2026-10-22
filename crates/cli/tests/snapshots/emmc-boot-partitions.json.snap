@@ -33,6 +33,7 @@ expression: "render_json(&list, false)"
           "mount_points": []
         }
       ],
+      "mount_points": [],
       "platform": {
         "kernel_name": "mmcblk1",
         "major_minor": "179:32"
@@ -70,6 +71,7 @@ expression: "render_json(&list, false)"
           "mount_points": []
         }
       ],
+      "mount_points": [],
       "platform": {
         "kernel_name": "mmcblk0",
         "major_minor": "179:0"
@@ -112,6 +114,7 @@ expression: "render_json(&list, false)"
           ]
         }
       ],
+      "mount_points": [],
       "platform": {
         "kernel_name": "nvme0n1",
         "major_minor": "259:0"

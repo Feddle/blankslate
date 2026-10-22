@@ -43,6 +43,7 @@ expression: "render_json(&list, false)"
           "mount_points": []
         }
       ],
+      "mount_points": [],
       "platform": {
         "kernel_name": "sda",
         "major_minor": "8:0"
@@ -85,6 +86,7 @@ expression: "render_json(&list, false)"
           "mount_points": []
         }
       ],
+      "mount_points": [],
       "platform": {
         "kernel_name": "sdb",
         "major_minor": "8:16"

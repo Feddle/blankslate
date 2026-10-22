@@ -62,6 +62,7 @@ fn entry_shape_is_the_device_plus_the_verdict() {
         "display_tag",
         "fingerprint",
         "media",
+        "mount_points",
         "partitions",
         "platform",
         "read_only",

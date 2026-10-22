@@ -32,6 +32,7 @@ expression: json
         "mount_points": []
       }
     ],
+    "mount_points": [],
     "platform": {
       "kernel_name": "mmcblk1",
       "major_minor": "179:32"

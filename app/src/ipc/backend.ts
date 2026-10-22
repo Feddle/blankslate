@@ -9,8 +9,8 @@ export interface Backend {
   readonly label: string;
   /** Rejects with an `Error` when the core cannot read the system. */
   listDevices(): Promise<DeviceList>;
-  /** Calls `cb` with each `devices_changed` payload: the full fresh list, or the failure of a refresh. */
-  /** Unmounts the device with this by-id path; resolves with the mount points released. The list then refreshes through `devices_changed`. Rejects with an `Error` carrying the reason. */
+  /** Unmounts the device with this by-id path; resolves with the mount points released. The real backend then emits a fresh `devices_changed` (an unmount raises no uevent). Rejects with an `Error` carrying the reason. */
   unmount(byId: string): Promise<string[]>;
+  /** Calls `cb` with each `devices_changed` payload: the full fresh list, or the failure of a refresh. */
   onDevicesChanged(cb: (update: DevicesChanged) => void): Promise<Unlisten>;
 }

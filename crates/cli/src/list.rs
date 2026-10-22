@@ -299,7 +299,7 @@ fn virtual_name(k: &VirtualKind) -> &'static str {
     }
 }
 
-fn reason_text(r: &Reason) -> String {
+pub(crate) fn reason_text(r: &Reason) -> String {
     match r {
         Reason::SystemDisk { mounts } if mounts.is_empty() => "system disk".to_string(),
         Reason::SystemDisk { mounts } => format!("system disk (holds {})", mounts.join(", ")),

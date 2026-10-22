@@ -25,6 +25,9 @@ expression: json
     "removable_hint": false,
     "read_only": true,
     "partitions": [],
+    "mount_points": [
+      "/mnt/scrubbed007"
+    ],
     "platform": {
       "kernel_name": "loop6",
       "major_minor": "7:6"

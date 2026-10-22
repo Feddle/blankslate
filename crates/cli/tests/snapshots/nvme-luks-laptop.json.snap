@@ -52,6 +52,7 @@ expression: "render_json(&list, false)"
           "mount_points": []
         }
       ],
+      "mount_points": [],
       "platform": {
         "kernel_name": "nvme0n1",
         "major_minor": "259:0"
@@ -87,6 +88,7 @@ expression: "render_json(&list, false)"
       "removable_hint": false,
       "read_only": false,
       "partitions": [],
+      "mount_points": [],
       "platform": {
         "kernel_name": "dm-0",
         "major_minor": "252:0"
@@ -120,6 +122,9 @@ expression: "render_json(&list, false)"
       "removable_hint": false,
       "read_only": false,
       "partitions": [],
+      "mount_points": [
+        "/"
+      ],
       "platform": {
         "kernel_name": "dm-1",
         "major_minor": "252:1"
