@@ -415,19 +415,8 @@ pub(crate) fn parse_swaps(text: &str) -> Vec<String> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn btrfs_members_come_from_the_filesystem_that_holds_the_mount_source() {
-        let root = std::env::temp_dir().join(format!("blankslate-btrfs-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        for (fsid, members) in [("aaaa-1", &["sda2", "sdb1"][..]), ("bbbb-2", &["sdc1"][..])] {
-            for m in members {
-                fs::create_dir_all(root.join(fsid).join("devices")).unwrap();
-                fs::write(root.join(fsid).join("devices").join(m), "").unwrap();
-            }
-        }
-        // sysfs also holds entries that are not filesystems.
-        fs::create_dir_all(root.join("features")).unwrap();
-        let block = |name: &str| SnapBlock {
+    fn block(name: &str) -> SnapBlock {
+        SnapBlock {
             name: name.into(),
             parent: None,
             sysfs_path: String::new(),
@@ -446,7 +435,21 @@ mod tests {
             md: None,
             udev_initialized: true,
             udev: BTreeMap::new(),
-        };
+        }
+    }
+
+    #[test]
+    fn btrfs_members_come_from_the_filesystem_that_holds_the_mount_source() {
+        let root = std::env::temp_dir().join(format!("blankslate-btrfs-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        for (fsid, members) in [("aaaa-1", &["sda2", "sdb1"][..]), ("bbbb-2", &["sdc1"][..])] {
+            for m in members {
+                fs::create_dir_all(root.join(fsid).join("devices")).unwrap();
+                fs::write(root.join(fsid).join("devices").join(m), "").unwrap();
+            }
+        }
+        // sysfs also holds entries that are not filesystems.
+        fs::create_dir_all(root.join("features")).unwrap();
         let blocks = [block("sda2"), block("sdb1"), block("sdc1")];
         let mounts = parse_mountinfo(
             "22 1 0:45 /@ / rw - btrfs /dev/sda2 rw\n23 1 0:46 /@home /home rw - btrfs /dev/sda2 rw\n\
@@ -464,6 +467,31 @@ mod tests {
             summary,
             [("0:45", "aaaa-1", 2), ("0:46", "aaaa-1", 2), ("0:47", "bbbb-2", 1)]
         );
+    }
+
+    #[test]
+    fn a_btrfs_on_luks_is_found_by_the_mapper_link_of_its_source() {
+        let root = std::env::temp_dir().join(format!("blankslate-btrfs-dm-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        // The kernel lists the dm device (dm-0), not the /dev/mapper name mountinfo shows, next to a plain partition.
+        for m in ["dm-0", "sdb1"] {
+            fs::create_dir_all(root.join("cccc-3").join("devices")).unwrap();
+            fs::write(root.join("cccc-3").join("devices").join(m), "").unwrap();
+        }
+        let mut dm0 = block("dm-0");
+        dm0.udev.insert(
+            "DEVLINKS".into(),
+            "/dev/mapper/cryptroot /dev/disk/by-id/dm-name-cryptroot".into(),
+        );
+        let blocks = [dm0, block("sdb1")];
+        let mounts = parse_mountinfo(
+            "22 1 0:45 /@ / rw - btrfs /dev/mapper/cryptroot rw\n23 1 0:46 / /mnt rw - btrfs /dev/mapper/other rw",
+        );
+        let got = read_btrfs(&root, &mounts, &blocks);
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!(got[0].major_minor, "0:45");
+        assert_eq!(got[0].members, ["dm-0", "sdb1"]);
     }
 
     #[test]
