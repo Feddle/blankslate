@@ -24,6 +24,9 @@ pub struct LinuxPlatform {
     /// Where the helper binary is, for `running_from`. Without one, the `blankslate-helper` next to the running
     /// executable (the install layout); the helper's own gate (P1) sets the real path.
     helper_path: Option<PathBuf>,
+    /// Also count the executable of the parent process. Only the helper turns this on: under pkexec its parent is
+    /// the CLI or app that asked for the wipe, while in any other process the parent is a shell or a launcher.
+    caller: bool,
 }
 
 impl LinuxPlatform {
@@ -33,9 +36,27 @@ impl LinuxPlatform {
         self
     }
 
+    /// Counts the parent process's executable in `running_from` (the helper's caller under pkexec).
+    #[must_use]
+    pub fn with_caller(mut self) -> Self {
+        self.caller = true;
+        self
+    }
+
     /// `major:minor` of the filesystems holding what the system is running from. A file that cannot be read is
     /// skipped, except `/proc/self/exe`: without it the snapshot is too incomplete to classify safely.
     fn running_from(&self, mounts: &[MountEntry], blocks: &[SnapBlock]) -> Result<Vec<String>> {
+        self.running_from_at(Path::new("/proc"), std::os::unix::process::parent_id(), mounts, blocks)
+    }
+
+    /// [`Self::running_from`] with the proc root and the parent pid given, so a test can stand in for both.
+    fn running_from_at(
+        &self,
+        proc: &Path,
+        ppid: u32,
+        mounts: &[MountEntry],
+        blocks: &[SnapBlock],
+    ) -> Result<Vec<String>> {
         let exe = fs::metadata("/proc/self/exe").map_err(|e| Error::Io(format!("/proc/self/exe: {e}")))?;
         let exe_path = fs::read_link("/proc/self/exe").ok();
         let mut out = vec![locate(exe.dev(), exe_path.as_deref(), mounts, blocks)];
@@ -54,10 +75,27 @@ impl LinuxPlatform {
                 out.push(locate(m.dev(), Some(Path::new(&image)), mounts, blocks));
             }
         }
+        if self.caller {
+            // pkexec execs the helper without forking, so the parent is whoever spawned pkexec. Pid 1 (or 0) means
+            // that process is gone and the entry would no longer name it. An unreadable exe is skipped like the helper.
+            if let Some((dev, path)) = caller_exe(proc, ppid) {
+                out.push(locate(dev, Some(&path), mounts, blocks));
+            }
+        }
         out.sort();
         out.dedup();
         Ok(out)
     }
+}
+
+/// The `st_dev` and path of `<proc>/<ppid>/exe`, or `None` for pid 0 or 1 and for an exe that cannot be read.
+fn caller_exe(proc: &Path, ppid: u32) -> Option<(u64, PathBuf)> {
+    if ppid <= 1 {
+        return None;
+    }
+    let link = proc.join(ppid.to_string()).join("exe");
+    let dev = fs::metadata(&link).ok()?.dev();
+    Some((dev, fs::read_link(&link).ok()?))
 }
 
 /// The `major:minor` to walk for a file on device `dev`. A filesystem with an anonymous device number (a nested
@@ -589,6 +627,41 @@ garbage line
     fn running_from_names_this_binarys_filesystem() {
         let mm = LinuxPlatform::default().running_from(&[], &[]).unwrap();
         assert!(!mm.is_empty() && mm.iter().all(|m| m.contains(':')), "{mm:?}");
+    }
+
+    #[test]
+    fn the_caller_counts_only_when_asked_and_only_for_a_readable_real_parent() {
+        let dir = std::env::temp_dir().join(format!("bs-6ef-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("4242")).unwrap();
+        let cli = dir.join("cli");
+        fs::write(&cli, b"").unwrap();
+        std::os::unix::fs::symlink(&cli, dir.join("4242/exe")).unwrap();
+        // Neither the file's device number nor a block device is known, so `locate` resolves the caller through
+        // the mount containing its path: a mount nothing else in `running_from` can come from.
+        let mounts = [MountEntry {
+            major_minor: "8:99".into(),
+            root: "/".into(),
+            mount_point: dir.to_str().unwrap().into(),
+            fs_type: "ext4".into(),
+            source: "/dev/sdz1".into(),
+            super_options: String::new(),
+        }];
+        let plain = LinuxPlatform::default();
+        let helper = LinuxPlatform::default().with_caller();
+        let base = plain.running_from_at(&dir, 4242, &mounts, &[]).unwrap();
+        assert!(!base.contains(&"8:99".to_string()), "{base:?}");
+        let with = helper.running_from_at(&dir, 4242, &mounts, &[]).unwrap();
+        assert!(with.contains(&"8:99".to_string()), "{with:?}");
+        // Near misses leave the output as it is without a caller: a missing exe, pid 1, pid 0.
+        for ppid in [4243, 1, 0] {
+            assert_eq!(
+                helper.running_from_at(&dir, ppid, &mounts, &[]).unwrap(),
+                base,
+                "ppid {ppid}"
+            );
+        }
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

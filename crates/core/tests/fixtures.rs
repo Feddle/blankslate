@@ -287,7 +287,7 @@ fn snapshot_without_new_fields_still_loads() {
 
 // ---- The M1 gate (bs-56o): each refusal has a triggering fixture and a near miss that stays wipeable. ----
 
-use blankslate_core::{DmInfo, DmKind, Holder, HolderKind, MdInfo};
+use blankslate_core::{DmInfo, DmKind, Holder, HolderKind, MdInfo, MountEntry};
 
 fn sdb(s: &SystemSnapshot) -> Verdict {
     verdicts(s)
@@ -444,6 +444,24 @@ fn running_from_an_unknown_filesystem_refuses_every_device() {
     let mut s = load("usb-stick-mounted");
     s.running_from = vec!["99:99".into()];
     assert_eq!(sdb(&s), protected(Reason::RunningFrom));
+}
+
+#[test]
+fn a_caller_on_tmpfs_adds_no_refusal() {
+    // bs-6ef: the helper adds its caller's filesystem to `running_from`. A CLI copied to /tmp is on a tmpfs, which is
+    // in mountinfo with an anonymous number and no block source; with no loop media it traces to no device.
+    let mut s = load("usb-stick-mounted");
+    let before = sdb(&s);
+    s.mounts.push(MountEntry {
+        major_minor: "0:50".into(),
+        root: "/".into(),
+        mount_point: "/tmp".into(),
+        fs_type: "tmpfs".into(),
+        source: "tmpfs".into(),
+        super_options: String::new(),
+    });
+    s.running_from.push("0:50".into());
+    assert_eq!(sdb(&s), before);
 }
 
 #[test]
