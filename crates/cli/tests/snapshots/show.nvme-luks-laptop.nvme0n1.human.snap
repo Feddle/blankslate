@@ -11,4 +11,9 @@ WDC PC SN730 512 GB · ...0123
     nvme0n1p2  -  ext4  2.0 GB  mounted at /boot
     nvme0n1p3  -  crypto_LUKS  509 GB  not mounted
   Status: Protected - system disk (holds /, /boot, /boot/efi)
+  Kernel name: /dev/nvme0n1 (259:0)
+  By-id:       -
+  Serial:      21401A800123
+  Bus path:    pci-0000:3d:00.0-nvme-1
+  Sectors:     512 logical, 512 physical
   Reason: system disk (holds /, /boot, /boot/efi)

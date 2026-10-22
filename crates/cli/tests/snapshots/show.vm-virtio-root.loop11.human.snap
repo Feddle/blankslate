@@ -8,4 +8,9 @@ Disk 96 MB · ...6A1A
   Media:      Virtual device
   Write-protected
   Status: Protected - virtual device (loop)
+  Kernel name: /dev/loop11 (7:11)
+  By-id:       -
+  Serial:      -
+  Bus path:    -
+  Sectors:     512 logical, 512 physical
   Reason: virtual device (loop)

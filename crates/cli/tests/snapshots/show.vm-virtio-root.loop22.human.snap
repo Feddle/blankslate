@@ -8,4 +8,9 @@ Disk 12 MB · ...08BD
   Media:      Virtual device
   Write-protected
   Status: Protected - virtual device (loop)
+  Kernel name: /dev/loop22 (7:22)
+  By-id:       -
+  Serial:      -
+  Bus path:    -
+  Sectors:     512 logical, 512 physical
   Reason: virtual device (loop)

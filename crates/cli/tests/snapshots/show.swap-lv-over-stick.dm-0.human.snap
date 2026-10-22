@@ -7,4 +7,9 @@ Disk 4.0 GB · ...D3D1
   Capacity:   4.0 GB
   Media:      Virtual device
   Status: Protected - swap is on it
+  Kernel name: /dev/dm-0 (252:0)
+  By-id:       -
+  Serial:      -
+  Bus path:    -
+  Sectors:     512 logical, 512 physical
   Reason: swap is on it

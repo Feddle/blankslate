@@ -8,4 +8,9 @@ QEMU DVD-ROM 6.5 GB · ...L001
   Media:      Optical drive
   Write-protected
   Status: Protected - optical drive
+  Kernel name: /dev/sr0 (11:0)
+  By-id:       /dev/disk/by-id/ata-QEMU_DVD-ROM_SERIAL001
+  Serial:      SERIAL001
+  Bus path:    pci-0000:00:01.1-ata-1.0
+  Sectors:     2048 logical, 2048 physical
   Reason: optical drive

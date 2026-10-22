@@ -7,4 +7,9 @@ Disk 7.0 GB · ...2740
   Capacity:   7.0 GB
   Media:      Virtual device
   Status: Protected - virtual device (device-mapper)
+  Kernel name: /dev/dm-0 (252:0)
+  By-id:       -
+  Serial:      -
+  Bus path:    -
+  Sectors:     512 logical, 512 physical
   Reason: virtual device (device-mapper)

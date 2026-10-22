@@ -9,4 +9,9 @@ SanDisk Ultra 32 GB · ...4F2A
   Partitions:
     sdb1  PHOTOS  vfat  32 GB  mounted at /media/ana/PHOTOS
   Status: Blocked - mounted at /media/ana/PHOTOS
+  Kernel name: /dev/sdb (8:16)
+  By-id:       /dev/disk/by-id/usb-SanDisk_Ultra_4C530001230508114F2A-0:0
+  Serial:      4C530001230508114F2A
+  Bus path:    pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0
+  Sectors:     512 logical, 512 physical
   Block:  mounted at /media/ana/PHOTOS

@@ -9,4 +9,9 @@ Disk 32 GB · ...0B62
   Partitions:
     mmcblk0p1  -  ext4  32 GB  not mounted
   Status: Protected - not removable (eMMC)
+  Kernel name: /dev/mmcblk0 (179:0)
+  By-id:       -
+  Serial:      -
+  Bus path:    -
+  Sectors:     512 logical, 512 physical
   Reason: not removable (eMMC)

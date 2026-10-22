@@ -7,3 +7,8 @@ Generic Flash Disk 8.0 GB · ...0069
   Capacity:   8.0 GB
   Media:      USB stick
   Status: Wipeable
+  Kernel name: /dev/sdb (8:16)
+  By-id:       -
+  Serial:      -
+  Bus path:    pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0
+  Sectors:     512 logical, 512 physical

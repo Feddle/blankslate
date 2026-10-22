@@ -9,3 +9,8 @@ SD card 64 GB · ...156C
   Partitions:
     mmcblk0p1  CAMERA  exfat  63 GB  not mounted
   Status: Wipeable
+  Kernel name: /dev/mmcblk0 (179:0)
+  By-id:       -
+  Serial:      -
+  Bus path:    pci-0000:02:00.0
+  Sectors:     512 logical, 512 physical

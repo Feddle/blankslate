@@ -9,4 +9,9 @@ WD Elements 25A2 6 TB · ...3334
   Partitions:
     sdb1  Backup  ntfs  6 TB  not mounted
   Status: Protected - too large (6 TB)
+  Kernel name: /dev/sdb (8:16)
+  By-id:       /dev/disk/by-id/usb-WD_Elements_25A2_575834314131323334-0:0
+  Serial:      575834314131323334
+  Bus path:    pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0
+  Sectors:     512 logical, 512 physical
   Reason: too large (6 TB)

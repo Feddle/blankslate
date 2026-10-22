@@ -8,4 +8,9 @@ Disk 644 MB · ...9443
   Media:      Virtual device
   Write-protected
   Status: Protected - virtual device (loop)
+  Kernel name: /dev/loop9 (7:9)
+  By-id:       -
+  Serial:      -
+  Bus path:    -
+  Sectors:     512 logical, 512 physical
   Reason: virtual device (loop)

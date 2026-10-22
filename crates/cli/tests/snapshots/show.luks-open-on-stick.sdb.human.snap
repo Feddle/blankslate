@@ -9,4 +9,9 @@ SanDisk Cruzer Blade 16 GB · ...1234
   Partitions:
     sdb1  -  crypto_LUKS  8.0 GB  not mounted
   Status: Protected - in use (LUKS mapping dm-0)
+  Kernel name: /dev/sdb (8:16)
+  By-id:       /dev/disk/by-id/usb-SanDisk_Cruzer_Blade_20043512291234-0:0
+  Serial:      20043512291234
+  Bus path:    pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0
+  Sectors:     512 logical, 512 physical
   Reason: in use (LUKS mapping dm-0)

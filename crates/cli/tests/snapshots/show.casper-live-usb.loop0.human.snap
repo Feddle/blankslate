@@ -7,4 +7,9 @@ Disk 4.0 GB · ...D3D1
   Capacity:   4.0 GB
   Media:      Virtual device
   Status: Protected - virtual device (loop)
+  Kernel name: /dev/loop0 (7:0)
+  By-id:       -
+  Serial:      -
+  Bus path:    -
+  Sectors:     512 logical, 512 physical
   Reason: virtual device (loop)

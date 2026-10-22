@@ -9,4 +9,9 @@ Disk 512 GB · ...BFC5
   Partitions:
     nvme0n1p1  -  ext4  512 GB  not mounted
   Status: Protected - not removable (NVMe)
+  Kernel name: /dev/nvme0n1 (259:0)
+  By-id:       -
+  Serial:      -
+  Bus path:    -
+  Sectors:     512 logical, 512 physical
   Reason: not removable (NVMe)

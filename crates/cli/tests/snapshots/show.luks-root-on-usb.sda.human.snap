@@ -10,4 +10,9 @@ ATA Samsung SSD 870 500 GB · ...456A
     sda1  -  vfat  1.0 GB  mounted at /boot/efi
     sda2  -  ext4  499 GB  mounted at /boot
   Status: Protected - system disk (holds /boot, /boot/efi)
+  Kernel name: /dev/sda (8:0)
+  By-id:       /dev/disk/by-id/ata-Samsung_SSD_870_S5Y1NX0T123456A
+  Serial:      S5Y1NX0T123456A
+  Bus path:    pci-0000:00:17.0-ata-1.0
+  Sectors:     512 logical, 512 physical
   Reason: system disk (holds /boot, /boot/efi)

@@ -10,4 +10,9 @@ Kingston DataTraveler 3.0 64 GB · ...3456
     sda1  Ubuntu 26.04 amd64  iso9660  6.0 GB  mounted at /cdrom
     sda2  ESP  vfat  5.0 MB  not mounted
   Status: Protected - system disk (holds /cdrom)
+  Kernel name: /dev/sda (8:0)
+  By-id:       /dev/disk/by-id/usb-Kingston_DataTraveler_3.0_0019E06B123456-0:0
+  Serial:      0019E06B123456
+  Bus path:    pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0
+  Sectors:     512 logical, 512 physical
   Reason: system disk (holds /cdrom)

@@ -10,4 +10,9 @@ Disk 54 GB · ...AA35
     vda1  -  vfat  1.1 GB  mounted at /boot/efi
     vda2  -  ext4  53 GB  mounted at /
   Status: Protected - system disk (holds /, /boot/efi)
+  Kernel name: /dev/vda (253:0)
+  By-id:       /dev/disk/by-id/virtio-vdisk1
+  Serial:      -
+  Bus path:    pci-0000:00:04.0
+  Sectors:     512 logical, 512 physical
   Reason: system disk (holds /, /boot/efi)

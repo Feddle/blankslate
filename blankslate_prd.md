@@ -300,7 +300,7 @@ blankslate record <job-id> [--html FILE | --json FILE]
   `{ "schema": 2, "removable": [...], "protected": [...], "empty_slots": [...] }`. Each entry is the device's fields plus
   the gate's verdict: `verdict` (`wipeable`, `blocked` or `protected`), with `blocks` and `warnings` for the first two
   and `reason` for `protected`. Greyed devices stay in `protected` in the JSON.
-- `show <device>` prints the same block as `list` plus a line per block or reason; each warning is in the block.
+- `show <device>` prints the same block as `list`, then the kernel name, by-id path, serial, bus path and sector sizes, then a line per block or reason; each warning is in the block.
   `show --json` prints `{ "schema": 2, "device": <entry> }`.
 - `--ack-large <tag-suffix>` acknowledges, per device, that it is over 512 GB; it is separate from `--confirm`.
 - Several devices in one `wipe` run in parallel; human output is one live line per device, `--json` is a stream of

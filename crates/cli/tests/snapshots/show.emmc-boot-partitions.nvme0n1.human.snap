@@ -9,4 +9,9 @@ Disk 256 GB · ...EA40
   Partitions:
     nvme0n1p1  -  ext4  256 GB  mounted at /
   Status: Protected - system disk (holds /)
+  Kernel name: /dev/nvme0n1 (259:0)
+  By-id:       -
+  Serial:      -
+  Bus path:    -
+  Sectors:     512 logical, 512 physical
   Reason: system disk (holds /)

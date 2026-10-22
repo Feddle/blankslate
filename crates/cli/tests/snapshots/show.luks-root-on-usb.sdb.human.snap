@@ -9,4 +9,9 @@ SanDisk Extreme Pro 128 GB · ...6789
   Partitions:
     sdb2  -  crypto_LUKS  128 GB  not mounted
   Status: Protected - system disk (holds /)
+  Kernel name: /dev/sdb (8:16)
+  By-id:       /dev/disk/by-id/usb-SanDisk_Extreme_Pro_AA010123456789-0:0
+  Serial:      AA010123456789
+  Bus path:    pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0
+  Sectors:     512 logical, 512 physical
   Reason: system disk (holds /)

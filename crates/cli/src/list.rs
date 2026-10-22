@@ -102,11 +102,25 @@ pub fn render_human(list: &DeviceList, all: bool) -> String {
     out
 }
 
-/// `show <device>`: the device's block, then each block or reason of its verdict on a line of its own (warnings are
-/// already part of the block).
+/// `show <device>`: the device's block, what identifies it (kernel name, by-id path, serial, bus path, sector sizes),
+/// then each block or reason of its verdict on a line of its own (warnings are already part of the block).
 #[must_use]
 pub fn render_show(e: &Entry) -> String {
     let mut out = block(e);
+    let (d, f) = (&e.device, &e.device.fingerprint);
+    let _ = writeln!(
+        out,
+        "  Kernel name: /dev/{} ({})",
+        d.platform.kernel_name, d.platform.major_minor
+    );
+    let _ = writeln!(out, "  By-id:       {}", f.by_id.as_deref().unwrap_or("-"));
+    let _ = writeln!(out, "  Serial:      {}", f.serial.as_deref().unwrap_or("-"));
+    let _ = writeln!(out, "  Bus path:    {}", f.bus_path.as_deref().unwrap_or("-"));
+    let _ = writeln!(
+        out,
+        "  Sectors:     {} logical, {} physical",
+        f.logical_sector, f.physical_sector
+    );
     match &e.verdict {
         Verdict::Wipeable { .. } => {}
         Verdict::Blocked { blocks, .. } => {

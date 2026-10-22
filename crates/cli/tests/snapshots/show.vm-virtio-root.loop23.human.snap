@@ -8,4 +8,9 @@ Disk 233 MB · ...AFDC
   Media:      Virtual device
   Write-protected
   Status: Protected - virtual device (loop)
+  Kernel name: /dev/loop23 (7:23)
+  By-id:       -
+  Serial:      -
+  Bus path:    -
+  Sectors:     512 logical, 512 physical
   Reason: virtual device (loop)

@@ -7,4 +7,9 @@ Disk 7.0 GB · ...2740
   Capacity:   7.0 GB
   Media:      Virtual device
   Status: Protected - the system is running from it
+  Kernel name: /dev/dm-0 (252:0)
+  By-id:       -
+  Serial:      -
+  Bus path:    -
+  Sectors:     512 logical, 512 physical
   Reason: the system is running from it

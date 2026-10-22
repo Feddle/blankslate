@@ -8,4 +8,9 @@ Disk 53 MB · ...CB11
   Media:      Virtual device
   Write-protected
   Status: Protected - virtual device (loop)
+  Kernel name: /dev/loop16 (7:16)
+  By-id:       -
+  Serial:      -
+  Bus path:    -
+  Sectors:     512 logical, 512 physical
   Reason: virtual device (loop)

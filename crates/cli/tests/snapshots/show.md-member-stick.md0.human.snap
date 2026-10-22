@@ -7,4 +7,9 @@ Disk 8.0 GB · ...2F55
   Capacity:   8.0 GB
   Media:      Virtual device
   Status: Protected - virtual device (md)
+  Kernel name: /dev/md0 (9:0)
+  By-id:       -
+  Serial:      -
+  Bus path:    -
+  Sectors:     512 logical, 512 physical
   Reason: virtual device (md)
