@@ -379,6 +379,8 @@ pub(crate) fn parse_swaps(text: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn open_by_lists_only_block_device_links_and_skips_what_it_cannot_read() {
         let root = std::env::temp_dir().join(format!("blankslate-openby-{}", std::process::id()));
@@ -396,8 +398,6 @@ mod tests {
         assert_eq!(open_by(&root), vec![]);
         fs::remove_dir_all(&root).unwrap();
     }
-
-    use super::*;
 
     #[test]
     fn a_block_target_yields_its_major_minor_and_anything_else_yields_none() {

@@ -287,7 +287,7 @@ pub fn size_label(bytes: u64) -> String {
     if gb < 0.9995 {
         #[allow(clippy::cast_precision_loss)]
         let mb = bytes as f64 / 1e6;
-        // 999.5 MB and above fail the outer guard and read "1 GB" below instead.
+        // 999.5 MB and above fail the outer guard and read "1.0 GB" below instead.
         if mb < 9.95 {
             return format!("{mb:.1} MB");
         }
