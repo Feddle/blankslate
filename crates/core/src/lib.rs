@@ -10,12 +10,13 @@ pub mod model;
 pub mod platform;
 pub mod scrub;
 pub mod snapshot;
+mod walk;
 
 pub use classify::classify;
 pub use discover::{discover, empty_slots};
 pub use error::{Error, Result};
 pub use model::{
-    Device, EmptySlot, Fingerprint, Media, Partition, PlatformDetail, Reason, Transport, Verdict, VirtualKind,
-    display_tag, size_label,
+    Device, EmptySlot, Fingerprint, FingerprintDiff, Holder, HolderKind, Media, Partition, PlatformDetail, Reason,
+    Transport, Verdict, VirtualKind, display_tag, size_label,
 };
-pub use snapshot::{MountEntry, SnapBlock, SystemSnapshot};
+pub use snapshot::{DmInfo, DmKind, MdInfo, MountEntry, SnapBlock, SystemSnapshot};

@@ -2,13 +2,15 @@
 //! hold them are never `Candidate`, and a stick with no essential mount stays `Candidate`.
 //!
 //! The generator describes a machine and emits both the snapshot and the ground truth (which disks hold essential
-//! mounts) from that description, without calling anything from `classify`. std-only xorshift, fixed seed.
+//! mounts) from that description, without calling anything from `classify`. Between an essential mount and its disk
+//! it sometimes stacks dm-crypt, LVM and md layers (up to three, an md array sometimes with a member on a second
+//! disk), and the disks under every layer are system disks too. std-only xorshift, fixed seed.
 
 #![allow(clippy::too_many_lines, clippy::type_complexity)]
 
 mod common;
 
-use blankslate_core::{Reason, SnapBlock, SystemSnapshot, Verdict, classify, discover};
+use blankslate_core::{DmKind, Reason, SnapBlock, SystemSnapshot, Verdict, classify, discover};
 use common::{B, disk, mount, part};
 
 const SEED: u64 = 0xB1A2_C3D4;
@@ -94,6 +96,11 @@ fn generate(rng: &mut Rng) -> Generated {
     }
 
     let mut anon = 20;
+    let mut layer = 0;
+    // Disks below the layers of an essential mount, beyond its own disk (a second md member).
+    let mut extras: Vec<(&str, Vec<String>)> = Vec::new();
+    // Disks under any layer, even one whose mount the live form below replaces: a layer holds its members either way.
+    let mut layered: Vec<String> = Vec::new();
     for (mp, di) in &essential {
         let (name, _, parts, disk_mm) = &disks[*di];
         // Which block carries it: a partition, or the whole disk when it has none.
@@ -102,6 +109,57 @@ fn generate(rng: &mut Rng) -> Generated {
         } else {
             let (pn, pm) = &parts[rng.below(parts.len())];
             (pn.clone(), pm.clone())
+        };
+        let mut extra_disks: Vec<String> = Vec::new();
+        let (dev_name, dev_mm) = if rng.chance(45) {
+            layered.push(disks[*di].0.clone());
+            let (mut cur_name, mut cur_mm) = (dev_name, dev_mm);
+            for _ in 0..=rng.below(3) {
+                layer += 1;
+                let is_md = rng.chance(30);
+                let (lname, lmm) = if is_md {
+                    (format!("md{layer}"), format!("9:{layer}"))
+                } else {
+                    (format!("dm-{layer}"), format!("252:{layer}"))
+                };
+                let mut slaves = vec![cur_name.clone()];
+                if is_md && rng.chance(60) {
+                    let (oname, _, oparts, _) = &disks[rng.below(n_disks)];
+                    let member = oparts.first().map_or_else(|| oname.clone(), |p| p.0.clone());
+                    if member != cur_name {
+                        extra_disks.push(oname.clone());
+                        slaves.push(member);
+                    }
+                }
+                let refs: Vec<&str> = slaves.iter().map(String::as_str).collect();
+                let mut b = disk(
+                    &lname,
+                    &lmm,
+                    1_000_000_000,
+                    &format!("/sys/devices/virtual/block/{lname}"),
+                )
+                .slaves(&refs);
+                b = if is_md {
+                    b.md("raid1", &refs)
+                } else {
+                    let kind = [DmKind::Crypt, DmKind::Lvm, DmKind::Other][rng.below(3)];
+                    b.dm(&format!("vol{layer}"), &format!("LVM-{layer}"), kind)
+                };
+                for member in &slaves {
+                    blocks
+                        .iter_mut()
+                        .find(|x| x.0.name == *member)
+                        .unwrap()
+                        .0
+                        .holders
+                        .push(lname.clone());
+                }
+                blocks.push(b);
+                (cur_name, cur_mm) = (lname, lmm);
+            }
+            (cur_name, cur_mm)
+        } else {
+            (dev_name, dev_mm)
         };
         let form = rng.below(4);
         let m = match form {
@@ -125,9 +183,13 @@ fn generate(rng: &mut Rng) -> Generated {
             _ => mount(&dev_mm, "/@subvol", mp, "btrfs", &format!("/dev/{dev_name}")),
         };
         mounts.push(m);
-        if !system.contains(&disks[*di].0) {
-            system.push(disks[*di].0.clone());
+        layered.extend(extra_disks.iter().cloned());
+        for d in std::iter::once(&disks[*di].0).chain(&extra_disks) {
+            if !system.contains(d) {
+                system.push(d.clone());
+            }
         }
+        extras.push((mp, extra_disks));
     }
 
     // Live-session form: replace the root mount by a loop-backed squashfs whose file lives on the medium mount.
@@ -138,9 +200,11 @@ fn generate(rng: &mut Rng) -> Generated {
         mounts.retain(|m| m.mount_point != "/");
         system.clear();
         for (mp, di) in essential.iter().filter(|(mp, _)| *mp != "/") {
-            let _ = mp;
-            if !system.contains(&disks[*di].0) {
-                system.push(disks[*di].0.clone());
+            let below = extras.iter().filter(|(m, _)| m == mp).flat_map(|(_, d)| d);
+            for d in std::iter::once(&disks[*di].0).chain(below) {
+                if !system.contains(d) {
+                    system.push(d.clone());
+                }
             }
         }
         // Rebuild: the other essential mounts stay in `mounts` already.
@@ -181,7 +245,7 @@ fn generate(rng: &mut Rng) -> Generated {
     let block_devices: Vec<SnapBlock> = blocks.into_iter().map(|b| b.0).collect();
     let candidates = disks
         .iter()
-        .filter(|(n, k, _, _)| matches!(k, Kind::Usb | Kind::Sd) && !system.contains(n))
+        .filter(|(n, k, _, _)| matches!(k, Kind::Usb | Kind::Sd) && !system.contains(n) && !layered.contains(n))
         .map(|(n, ..)| n.clone())
         .collect();
     Generated {
@@ -191,6 +255,8 @@ fn generate(rng: &mut Rng) -> Generated {
             block_devices,
             mounts,
             swaps: vec![],
+            swap_devices: vec![],
+            running_from: vec![],
         },
         system,
         candidates,
@@ -245,6 +311,7 @@ fn no_disk_holding_an_essential_mount_is_ever_a_candidate() {
 fn the_generator_covers_the_awkward_forms() {
     let mut rng = Rng(SEED);
     let (mut anon, mut bind, mut link, mut whole, mut looped, mut stick_media) = (0, 0, 0, 0, 0, 0);
+    let (mut stacked, mut md_two, mut deep) = (0, 0, 0);
     for _ in 0..ITERATIONS {
         let g = generate(&mut rng);
         let s = &g.snapshot;
@@ -258,6 +325,13 @@ fn the_generator_covers_the_awkward_forms() {
                 .iter()
                 .any(|b| b.parent.is_none() && b.major_minor == m.major_minor)
         }));
+        stacked += usize::from(s.block_devices.iter().any(|b| b.dm.is_some() || b.md.is_some()));
+        md_two += usize::from(s.block_devices.iter().any(|b| b.md.is_some() && b.slaves.len() == 2));
+        deep += usize::from(
+            s.block_devices
+                .iter()
+                .any(|b| b.dm.is_some() && b.slaves.iter().any(|n| s.block(n).is_some_and(|x| x.dm.is_some()))),
+        );
         looped += usize::from(s.block_devices.iter().any(|b| b.loop_backing_file.is_some()));
         stick_media +=
             usize::from(s.mounts.iter().any(|m| m.mount_point.starts_with("/media/user/")) && !g.candidates.is_empty());
@@ -268,6 +342,9 @@ fn the_generator_covers_the_awkward_forms() {
         ("bind/subvolume", bind),
         ("whole-disk fs", whole),
         ("loop-backed root", looped),
+        ("dm/md layers", stacked),
+        ("md with two members", md_two),
+        ("stacked dm layers", deep),
         ("near miss", stick_media),
     ] {
         assert!(n > 50, "{what} appears in only {n} of {ITERATIONS} cases");

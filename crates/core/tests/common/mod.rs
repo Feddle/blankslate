@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use blankslate_core::{MountEntry, SnapBlock, SystemSnapshot};
+use blankslate_core::{DmInfo, DmKind, MdInfo, MountEntry, SnapBlock, SystemSnapshot};
 
 pub fn fixtures_dir() -> PathBuf {
     // Read at run time: the test binary may be reused from another worktree (CLAUDE.md).
@@ -42,6 +42,8 @@ pub fn disk(name: &str, major_minor: &str, bytes: u64, sysfs: &str) -> B {
         loop_backing_file: None,
         holders: vec![],
         slaves: vec![],
+        dm: None,
+        md: None,
         udev_initialized: true,
         udev: std::collections::BTreeMap::default(),
     })
@@ -84,6 +86,21 @@ impl B {
         self.0.slaves = s.iter().map(|s| (*s).into()).collect();
         self
     }
+    pub fn dm(mut self, name: &str, uuid: &str, kind: DmKind) -> Self {
+        self.0.dm = Some(DmInfo {
+            name: name.into(),
+            uuid: uuid.into(),
+            kind,
+        });
+        self
+    }
+    pub fn md(mut self, level: &str, members: &[&str]) -> Self {
+        self.0.md = Some(MdInfo {
+            level: level.into(),
+            members: members.iter().map(|s| (*s).into()).collect(),
+        });
+        self
+    }
     pub fn backing(mut self, f: &str) -> Self {
         self.0.loop_backing_file = Some(f.into());
         self
@@ -120,6 +137,8 @@ pub fn snapshot(note: &str, blocks: Vec<B>, mounts: Vec<MountEntry>) -> SystemSn
         block_devices: blocks.into_iter().map(|b| b.0).collect(),
         mounts,
         swaps: vec![],
+        swap_devices: vec![],
+        running_from: vec![],
     }
 }
 
@@ -165,6 +184,235 @@ fn usb_stick(name: &str, mm: &str, sysfs: &str, vendor: &str, model: &str, seria
     ])
 }
 
+/// A snapshot with the version 2 data (`running_from`, swap and the dm/md details).
+fn v2(mut s: SystemSnapshot, swaps: &[&str], swap_devices: &[&str], running_from: &[&str]) -> SystemSnapshot {
+    s.version = 2;
+    s.swaps = swaps.iter().map(|x| (*x).to_string()).collect();
+    s.swap_devices = swap_devices.iter().map(|x| (*x).to_string()).collect();
+    s.running_from = running_from.iter().map(|x| (*x).to_string()).collect();
+    s
+}
+
+const STICK_SYSFS: &str = "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdb";
+
+/// The SATA system disk and a Cruzer Blade stick `sdb` with the given partitions and extra devices.
+fn sata_and_stick(extra: Vec<B>, mounts: Vec<MountEntry>) -> (Vec<B>, Vec<MountEntry>) {
+    let (mut blocks, mut base) = sata_system_disk();
+    blocks.push(usb_stick(
+        "sdb",
+        "8:16",
+        STICK_SYSFS,
+        "SanDisk",
+        "Cruzer_Blade",
+        "20043512291234",
+        16_008_609_792,
+        480,
+    ));
+    blocks.extend(extra);
+    base.extend(mounts);
+    (blocks, base)
+}
+
+fn stick_part(n: u32, fs_type: &str, uuid: &str) -> B {
+    part(
+        "sdb",
+        &format!("sdb{n}"),
+        &format!("8:{}", 16 + n),
+        8_000_000_000,
+        STICK_SYSFS,
+    )
+    .fs(fs_type, None, uuid)
+}
+
+fn serialless_stick(name: &str, mm: &str, sysfs: &str, bytes: u64) -> B {
+    disk(name, mm, bytes, sysfs).removable().usb(480).udev(&[
+        ("ID_BUS", "usb"),
+        ("ID_VENDOR", "Generic"),
+        ("ID_MODEL", "Flash_Disk"),
+        ("ID_PATH", "pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0"),
+    ])
+}
+
+/// The version 2 fixtures of the M1 gate (bs-56o), each with a near miss in `tests/fixtures.rs`.
+fn gate_fixtures() -> Vec<(&'static str, SystemSnapshot)> {
+    let mut out = Vec::new();
+    let md_uuid = "aaaaaaaa-1111-2222-3333-444444444444";
+    let (blocks, mounts) = sata_and_stick(
+        vec![
+            stick_part(1, "linux_raid_member", md_uuid).holders(&["md0"]),
+            disk("md0", "9:0", 8_000_000_000, "/sys/devices/virtual/block/md0")
+                .slaves(&["sdb1"])
+                .md("raid1", &["sdb1"]),
+        ],
+        vec![],
+    );
+    out.push((
+        "md-member-stick",
+        v2(
+            snapshot("SATA system disk plus a stick whose partition sdb1 is the only member of an active md array md0 (not mounted).", blocks, mounts),
+            &[],
+            &[],
+            &["8:2"],
+        ),
+    ));
+
+    let (blocks, mounts) = sata_and_stick(
+        vec![
+            stick_part(1, "vfat", "5555-AAAA"),
+            stick_part(2, "swap", "bbbbbbbb-1111-2222-3333-444444444444"),
+        ],
+        vec![],
+    );
+    out.push((
+        "swap-on-stick",
+        v2(
+            snapshot(
+                "SATA system disk plus a stick whose partition sdb2 is an active swap area.",
+                blocks,
+                mounts,
+            ),
+            &["/dev/sdb2"],
+            &["8:18"],
+            &["8:2"],
+        ),
+    ));
+
+    let (blocks, mounts) = sata_and_stick(
+        vec![
+            stick_part(1, "LVM2_member", "cccccccc-1111-2222-3333-444444444444").holders(&["dm-0"]),
+            disk("dm-0", "252:0", 7_000_000_000, "/sys/devices/virtual/block/dm-0")
+                .slaves(&["sdb1"])
+                .dm(
+                    "vgdata-data",
+                    "LVM-0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghij",
+                    DmKind::Lvm,
+                )
+                .udev(&[("DEVLINKS", "/dev/mapper/vgdata-data /dev/vgdata/data")]),
+        ],
+        vec![],
+    );
+    out.push((
+        "lvm-pv-on-stick",
+        v2(
+            snapshot("SATA system disk plus a stick whose partition sdb1 is a physical volume of an active volume group (dm-0, not mounted).", blocks, mounts),
+            &[],
+            &[],
+            &["8:2"],
+        ),
+    ));
+
+    let (blocks, mounts) = sata_and_stick(
+        vec![
+            stick_part(1, "crypto_LUKS", "dddddddd-1111-2222-3333-444444444444").holders(&["dm-0"]),
+            disk("dm-0", "252:0", 7_000_000_000, "/sys/devices/virtual/block/dm-0")
+                .slaves(&["sdb1"])
+                .dm(
+                    "luks-secret",
+                    "CRYPT-LUKS2-dddddddd111122223333444444444444-luks-secret",
+                    DmKind::Crypt,
+                )
+                .udev(&[("DEVLINKS", "/dev/mapper/luks-secret")])
+                .fs("ext4", None, "eeeeeeee-1111-2222-3333-444444444444"),
+        ],
+        vec![mount(
+            "252:0",
+            "/",
+            "/media/ana/SECRET",
+            "ext4",
+            "/dev/mapper/luks-secret",
+        )],
+    );
+    out.push((
+        "luks-open-on-stick",
+        v2(
+            snapshot("SATA system disk plus a stick whose partition sdb1 is an open LUKS container (dm-0), mounted at /media/ana/SECRET: not an essential mount.", blocks, mounts),
+            &[],
+            &[],
+            &["8:2"],
+        ),
+    ));
+
+    let (blocks, mounts) = sata_and_stick(
+        vec![stick_part(1, "vfat", "5555-AAAA")],
+        vec![mount("8:17", "/", "/media/ana/APP", "vfat", "/dev/sdb1")],
+    );
+    out.push((
+        "running-from-stick",
+        v2(
+            snapshot("SATA system disk plus a stick whose partition sdb1 (mounted at /media/ana/APP) holds the running AppImage.", blocks, mounts),
+            &[],
+            &[],
+            &["8:17"],
+        ),
+    ));
+
+    let (mut blocks, mounts) = sata_system_disk();
+    let a = "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdb";
+    let b = "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host7/target7:0:0/7:0:0:0/block/sdc";
+    blocks.push(serialless_stick("sdb", "8:16", a, 8_000_000_000));
+    blocks.push(serialless_stick("sdc", "8:32", b, 16_000_000_000));
+    out.push((
+        "serialless-sticks-one-path",
+        v2(
+            snapshot("SATA system disk plus two Generic Flash Disk sticks with no serial number that report the same bus path (a hub that does not pass it on).", blocks, mounts),
+            &[],
+            &[],
+            &["8:2"],
+        ),
+    ));
+
+    let (blocks, mounts) = sata_and_stick(
+        vec![
+            stick_part(1, "vfat", "5555-AAAA"),
+            stick_part(2, "LVM2_member", "ffffffff-1111-2222-3333-444444444444").holders(&["dm-0"]),
+            disk("dm-0", "252:0", 4_000_000_000, "/sys/devices/virtual/block/dm-0")
+                .slaves(&["sdb2"])
+                .dm(
+                    "vgswap-swap",
+                    "LVM-abcdefghijklmnopqrstuvwxyz01234567890123456789abcdefghij",
+                    DmKind::Lvm,
+                )
+                .udev(&[("DEVLINKS", "/dev/mapper/vgswap-swap /dev/vgswap/swap")]),
+        ],
+        vec![],
+    );
+    out.push((
+        "swap-lv-over-stick",
+        v2(
+            snapshot("SATA system disk plus a stick whose partition sdb2 is the physical volume under an active swap logical volume (dm-0).", blocks, mounts),
+            &["/dev/mapper/vgswap-swap"],
+            &["252:0"],
+            &["8:2"],
+        ),
+    ));
+
+    let (blocks, mounts) = sata_and_stick(
+        vec![
+            stick_part(2, "crypto_LUKS", "99999999-1111-2222-3333-444444444444").holders(&["dm-0"]),
+            disk("dm-0", "252:0", 7_000_000_000, "/sys/devices/virtual/block/dm-0")
+                .slaves(&["sdb2"])
+                .dm(
+                    "luks-tools",
+                    "CRYPT-LUKS2-99999999111122223333444444444444-luks-tools",
+                    DmKind::Crypt,
+                )
+                .udev(&[("DEVLINKS", "/dev/mapper/luks-tools")])
+                .fs("ext4", None, "88888888-1111-2222-3333-444444444444"),
+        ],
+        vec![mount("252:0", "/", "/opt/tools", "ext4", "/dev/mapper/luks-tools")],
+    );
+    out.push((
+        "running-from-luks-over-stick",
+        v2(
+            snapshot("SATA system disk plus a stick whose partition sdb2 is LUKS (dm-0), mounted at /opt/tools, which holds the running executable.", blocks, mounts),
+            &[],
+            &[],
+            &["252:0"],
+        ),
+    ));
+    out
+}
+
 pub fn generated() -> Vec<(&'static str, SystemSnapshot)> {
     let usb_sysfs = "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdb";
     let mut out = Vec::new();
@@ -173,7 +421,7 @@ pub fn generated() -> Vec<(&'static str, SystemSnapshot)> {
     out.push((
         "nvme-luks-laptop",
         snapshot(
-            "Laptop: NVMe disk, ESP and /boot on partitions, root on LVM inside LUKS (dm-0 crypt, dm-1 LVM). The holder stack is data only in M0; the NVMe disk is protected by being non-removable as well as by /boot.",
+            "Laptop: NVMe disk, ESP and /boot on partitions, root on LVM inside LUKS (dm-0 crypt, dm-1 LVM). The holder walk makes dm-0, dm-1 and the NVMe disk all system disks.",
             vec![
                 disk("nvme0n1", "259:0", 512 * GB, NVME_SYSFS)
                     .udev(&[("ID_MODEL", "WDC_PC_SN730"), ("ID_SERIAL_SHORT", "21401A800123"), ("ID_PATH", "pci-0000:3d:00.0-nvme-1")]),
@@ -311,12 +559,12 @@ pub fn generated() -> Vec<(&'static str, SystemSnapshot)> {
     ));
     out.push(("usb-hdd-6tb", snapshot("SATA system disk plus a 6 TB USB 3 hard disk (WD Elements). Candidate in C1; PRD 5.2's size confirmations come later.", blocks, mounts)));
 
-    // KNOWN GAP (M1): a USB stick holding a LUKS container that holds the root filesystem. The holder walk is M1, so
-    // C1 calls the stick a Candidate. When M1 lands this fixture's expectation flips to Protected(SystemDisk).
+    // A USB stick holding a LUKS container that holds the root filesystem: the holder walk (M1, G1) makes the stick a
+    // system disk although no essential mount names it.
     out.push((
         "luks-root-on-usb",
         snapshot(
-            "Known gap: root (dm-0) is LUKS on partition sdb2 of a USB stick; /boot and the ESP are on an internal SATA disk. The stick has no direct essential mount, so C1 (no holder walk) classifies it as Candidate. M1 must flip it.",
+            "Root (dm-0) is LUKS on partition sdb2 of a USB stick; /boot and the ESP are on an internal SATA disk. The stick has no direct essential mount, but the holder walk finds it under /.",
             {
                 let (mut blocks, _) = sata_system_disk();
                 blocks.push(usb_stick("sdb", "8:16", usb_sysfs, "SanDisk", "Extreme_Pro", "AA010123456789", 128_035_676_160, 5000));
@@ -332,5 +580,6 @@ pub fn generated() -> Vec<(&'static str, SystemSnapshot)> {
         ),
     ));
 
+    out.extend(gate_fixtures());
     out
 }

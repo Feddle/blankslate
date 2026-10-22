@@ -5,7 +5,9 @@
 
 use std::collections::BTreeMap;
 
-use crate::snapshot::{ESSENTIAL_MOUNTS, LIVE_MEDIUM_MOUNTS, MountEntry, SnapBlock, SystemSnapshot, UDEV_ALLOWLIST};
+use crate::snapshot::{
+    DmInfo, ESSENTIAL_MOUNTS, LIVE_MEDIUM_MOUNTS, MountEntry, SnapBlock, SystemSnapshot, UDEV_ALLOWLIST,
+};
 
 /// Properties whose values identify a device or its owner; every occurrence in any string is replaced.
 const SECRET_KEYS: &[(&str, &str)] = &[
@@ -82,7 +84,7 @@ fn is_kept_mount_point(mp: &str) -> bool {
     ESSENTIAL_MOUNTS.contains(&mp) || LIVE_MEDIUM_MOUNTS.contains(&mp)
 }
 
-fn scrub_block(p: &Placeholders, b: &SnapBlock, keep_path: &dyn Fn(&str) -> bool) -> SnapBlock {
+fn scrub_block(p: &mut Placeholders, b: &SnapBlock, keep_path: &dyn Fn(&str) -> bool) -> SnapBlock {
     let udev = b
         .udev
         .iter()
@@ -101,7 +103,14 @@ fn scrub_block(p: &Placeholders, b: &SnapBlock, keep_path: &dyn Fn(&str) -> bool
             (k.clone(), v)
         })
         .collect();
+    // The device-mapper name and uuid carry the volume group, the logical volume and the LUKS uuid; the kind stays.
+    let dm = b.dm.as_ref().map(|d| DmInfo {
+        name: p.path("dm-name-", &d.name),
+        uuid: p.path("dm-uuid-", &d.uuid),
+        kind: d.kind,
+    });
     SnapBlock {
+        dm,
         loop_backing_file: b.loop_backing_file.as_deref().map(|f| {
             if keep_path(f) {
                 f.to_string()
@@ -126,7 +135,7 @@ pub fn scrub(snapshot: &SystemSnapshot) -> SystemSnapshot {
     let block_devices = snapshot
         .block_devices
         .iter()
-        .map(|b| scrub_block(&p, b, &keep_path))
+        .map(|b| scrub_block(&mut p, b, &keep_path))
         .collect();
     let mut mounts = Vec::new();
     for m in &snapshot.mounts {
@@ -181,12 +190,16 @@ pub fn scrub(snapshot: &SystemSnapshot) -> SystemSnapshot {
         block_devices,
         mounts,
         swaps,
+        // Major:minor numbers say nothing about their owner.
+        swap_devices: snapshot.swap_devices.clone(),
+        running_from: snapshot.running_from.clone(),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::snapshot::DmKind;
 
     fn block(name: &str, parent: Option<&str>, mm: &str, udev: &[(&str, &str)]) -> SnapBlock {
         SnapBlock {
@@ -204,6 +217,8 @@ mod tests {
             loop_backing_file: None,
             holders: vec![],
             slaves: vec![],
+            dm: None,
+            md: None,
             udev_initialized: true,
             udev: udev.iter().map(|(k, v)| ((*k).to_string(), (*v).to_string())).collect(),
         }
@@ -274,6 +289,8 @@ mod tests {
                 },
             ],
             swaps: vec!["/home/ana/swapfile".into(), "/dev/zram0".into()],
+            swap_devices: vec![],
+            running_from: vec![],
         }
     }
 
@@ -312,7 +329,14 @@ mod tests {
         ));
         s.mounts[1].source = "/dev/mapper/ana--laptop-root".into();
         s.swaps.push("/dev/ana-laptop/swap".into());
+        let dm = s.block_devices.last_mut().unwrap();
+        dm.dm = Some(DmInfo {
+            name: "ana--laptop-root".into(),
+            uuid: "LVM-abcdef-ana-laptop".into(),
+            kind: DmKind::Lvm,
+        });
         let out = serde_json_free(&scrub(&s));
+        assert!(out.contains("kind: Lvm"), "the dm kind is kept: {out}");
         for secret in ["ana--laptop", "ana-laptop", "abcdef", "0123456789"] {
             assert!(!out.contains(secret), "{secret} leaked in {out}");
         }

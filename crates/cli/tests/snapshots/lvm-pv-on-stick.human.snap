@@ -1,0 +1,6 @@
+---
+source: crates/cli/tests/list.rs
+expression: "render_human(&list, false)"
+---
+No removable devices found.
+3 protected devices hidden (1 system disk, 1 in use, 1 virtual), --all shows them

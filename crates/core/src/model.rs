@@ -72,6 +72,58 @@ pub struct Fingerprint {
     pub sysfs_path: String,
 }
 
+/// The first field in which two fingerprints differ (see [`Fingerprint::matches`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FingerprintDiff {
+    pub field: &'static str,
+}
+
+impl std::fmt::Display for FingerprintDiff {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "fingerprint differs in {}", self.field)
+    }
+}
+
+impl std::error::Error for FingerprintDiff {}
+
+impl Fingerprint {
+    /// Compares every field, in declaration order, and names the first that differs. The display tag is derived from
+    /// a few of these fields and is never compared: two devices can share a tag and still be different devices.
+    ///
+    /// # Errors
+    /// [`FingerprintDiff`] naming the first differing field.
+    pub fn matches(&self, other: &Fingerprint) -> Result<(), FingerprintDiff> {
+        let Fingerprint {
+            transport,
+            bus_path,
+            vendor,
+            model,
+            serial,
+            capacity_bytes,
+            logical_sector,
+            physical_sector,
+            by_id,
+            sysfs_path,
+        } = self;
+        let checks = [
+            ("transport", transport == &other.transport),
+            ("bus_path", bus_path == &other.bus_path),
+            ("vendor", vendor == &other.vendor),
+            ("model", model == &other.model),
+            ("serial", serial == &other.serial),
+            ("capacity_bytes", capacity_bytes == &other.capacity_bytes),
+            ("logical_sector", logical_sector == &other.logical_sector),
+            ("physical_sector", physical_sector == &other.physical_sector),
+            ("by_id", by_id == &other.by_id),
+            ("sysfs_path", sysfs_path == &other.sysfs_path),
+        ];
+        match checks.into_iter().find(|(_, same)| !same) {
+            Some((field, _)) => Err(FingerprintDiff { field }),
+            None => Ok(()),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct Partition {
     pub name: String,
@@ -108,6 +160,24 @@ pub struct EmptySlot {
     pub platform: PlatformDetail,
 }
 
+/// What sits on top of a device that is in use (PRD §5.1 rule 4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum HolderKind {
+    Lvm,
+    Md,
+    Luks,
+    DeviceMapper,
+    Other,
+}
+
+/// A device stacked on a disk or one of its partitions, by kernel name (`dm-0`, `md0`).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Type)]
+pub struct Holder {
+    pub kind: HolderKind,
+    pub name: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "reason", rename_all = "snake_case")]
 pub enum Reason {
@@ -121,6 +191,15 @@ pub enum Reason {
         virtual_kind: VirtualKind,
     },
     ReadOnly,
+    /// The system is running from it (the executable, the helper or the `AppImage` lives on it), or the walk could not
+    /// rule that out.
+    RunningFrom,
+    /// A swap area is on it, directly or through a dm/LVM/md layer, or a swap area could not be traced.
+    Swap,
+    /// Something is stacked on it (an LVM volume group, an md array, an open LUKS mapping).
+    InUse {
+        holders: Vec<Holder>,
+    },
     /// Defensive: a device with no capacity is never a candidate. `discover` never yields one.
     NoMedium,
 }
@@ -193,6 +272,53 @@ fn suffix(fp: &Fingerprint) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn matches_names_the_first_differing_field_and_ignores_the_tag() {
+        let a = fp(Some("Generic"), Some("Flash Disk"), None, 8_000_000_000);
+        assert_eq!(a.matches(&a.clone()), Ok(()));
+        let mut b = a.clone();
+        b.sysfs_path = "/sys/devices/y".into();
+        b.capacity_bytes = 16_000_000_000;
+        assert_eq!(
+            a.matches(&b),
+            Err(FingerprintDiff {
+                field: "capacity_bytes"
+            })
+        );
+        b.capacity_bytes = a.capacity_bytes;
+        assert_eq!(
+            a.matches(&b).unwrap_err().to_string(),
+            "fingerprint differs in sysfs_path"
+        );
+        // Same tag, different device: the tag is only four hex digits of a hash.
+        let mut c = a.clone();
+        c.by_id = Some("/dev/disk/by-id/usb-other".into());
+        assert_eq!(display_tag(&a, Media::UsbStick), display_tag(&c, Media::UsbStick));
+        assert_eq!(a.matches(&c), Err(FingerprintDiff { field: "by_id" }));
+    }
+
+    #[test]
+    fn matches_checks_every_field() {
+        let a = fp(Some("A"), Some("B"), Some("S1"), 1_000_000_000);
+        let edits: [(&str, fn(&mut Fingerprint)); 10] = [
+            ("transport", |f| f.transport = Transport::SdMmc),
+            ("bus_path", |f| f.bus_path = None),
+            ("vendor", |f| f.vendor = None),
+            ("model", |f| f.model = None),
+            ("serial", |f| f.serial = Some("S2".into())),
+            ("capacity_bytes", |f| f.capacity_bytes += 512),
+            ("logical_sector", |f| f.logical_sector = 4096),
+            ("physical_sector", |f| f.physical_sector = 4096),
+            ("by_id", |f| f.by_id = Some("x".into())),
+            ("sysfs_path", |f| f.sysfs_path.push('x')),
+        ];
+        for (field, edit) in edits {
+            let mut b = a.clone();
+            edit(&mut b);
+            assert_eq!(a.matches(&b), Err(FingerprintDiff { field }), "{field}");
+        }
+    }
 
     fn fp(vendor: Option<&str>, model: Option<&str>, serial: Option<&str>, bytes: u64) -> Fingerprint {
         Fingerprint {

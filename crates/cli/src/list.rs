@@ -4,8 +4,8 @@
 use std::fmt::Write as _;
 
 use blankslate_core::{
-    Device, EmptySlot, Media, Partition, Reason, SystemSnapshot, Transport, Verdict, VirtualKind, classify, discover,
-    empty_slots, size_label,
+    Device, EmptySlot, HolderKind, Media, Partition, Reason, SystemSnapshot, Transport, Verdict, VirtualKind, classify,
+    discover, empty_slots, size_label,
 };
 use serde::Serialize;
 
@@ -115,6 +115,9 @@ fn reason_kind(r: &Reason) -> String {
         Reason::Virtual { .. } => "virtual",
         Reason::ReadOnly => "read-only",
         Reason::NoMedium => "no medium",
+        Reason::RunningFrom => "running from",
+        Reason::Swap => "swap",
+        Reason::InUse { .. } => "in use",
     }
     .to_string()
 }
@@ -220,6 +223,26 @@ fn reason_text(r: &Reason) -> String {
         Reason::Virtual { virtual_kind } => format!("virtual device ({})", virtual_name(virtual_kind)),
         Reason::ReadOnly => "write-protected".to_string(),
         Reason::NoMedium => "no medium".to_string(),
+        Reason::RunningFrom => "the system is running from it".to_string(),
+        Reason::Swap => "swap is on it".to_string(),
+        Reason::InUse { holders } => format!(
+            "in use ({})",
+            holders
+                .iter()
+                .map(|h| format!("{} {}", holder_name(h.kind), h.name))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    }
+}
+
+fn holder_name(k: HolderKind) -> &'static str {
+    match k {
+        HolderKind::Lvm => "LVM volume",
+        HolderKind::Md => "md array",
+        HolderKind::Luks => "LUKS mapping",
+        HolderKind::DeviceMapper => "device-mapper volume",
+        HolderKind::Other => "volume",
     }
 }
 

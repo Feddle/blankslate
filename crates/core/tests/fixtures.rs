@@ -81,8 +81,9 @@ fn nvme_luks_laptop() {
     assert_eq!(
         verdicts(&s),
         [
-            ("nvme0n1".to_string(), system(&["/boot", "/boot/efi"])),
-            ("dm-0".to_string(), virt(VirtualKind::DeviceMapper)),
+            // The walk follows / down through dm-1 (LVM) and dm-0 (LUKS) to the NVMe disk: every layer is system.
+            ("nvme0n1".to_string(), system(&["/", "/boot", "/boot/efi"])),
+            ("dm-0".to_string(), system(&["/"])),
             ("dm-1".to_string(), system(&["/"])),
         ]
     );
@@ -206,12 +207,11 @@ fn six_terabyte_usb_disk_is_still_a_candidate() {
     assert!(find(&discover(&s), "sdb").display_tag.contains("6 TB"));
 }
 
-/// KNOWN GAP: M1's holder walk must flip this to `Protected(SystemDisk)` (docs on `classify`).
 #[test]
-fn luks_root_on_usb_is_a_candidate_until_m1() {
+fn luks_root_on_usb_is_protected_as_a_system_disk() {
     let s = load("luks-root-on-usb");
     let v = verdicts(&s);
-    assert!(v.contains(&("sdb".to_string(), Verdict::Candidate)), "{v:?}");
+    assert!(v.contains(&("sdb".to_string(), system(&["/"]))), "{v:?}");
     assert!(v.contains(&("dm-0".to_string(), system(&["/"]))));
 }
 
@@ -251,4 +251,344 @@ fn usb_optical_drive_is_optical_before_usb() {
 fn snapshot_without_new_fields_still_loads() {
     let s: SystemSnapshot = serde_json::from_str(r#"{"block_devices": [], "mounts": []}"#).unwrap();
     assert_eq!((s.version, s.note, s.swaps.len()), (1, None, 0));
+}
+
+// ---- The M1 gate (bs-56o): each refusal has a triggering fixture and a near miss that stays wipeable. ----
+
+use blankslate_core::{DmInfo, DmKind, Holder, HolderKind, MdInfo};
+
+fn sdb(s: &SystemSnapshot) -> Verdict {
+    verdicts(s)
+        .into_iter()
+        .find(|(n, _)| n == "sdb")
+        .unwrap_or_else(|| panic!("no sdb in {s:?}"))
+        .1
+}
+
+fn in_use(kind: HolderKind, name: &str) -> Verdict {
+    protected(Reason::InUse {
+        holders: vec![Holder {
+            kind,
+            name: name.into(),
+        }],
+    })
+}
+
+fn clear_holders(s: &mut SystemSnapshot) {
+    for b in &mut s.block_devices {
+        b.holders.clear();
+    }
+}
+
+fn drop_block(s: &mut SystemSnapshot, name: &str) {
+    s.block_devices.retain(|b| b.name != name);
+}
+
+fn set_swaps(s: &mut SystemSnapshot, swaps: &[&str], swap_devices: &[&str]) {
+    s.swaps = swaps.iter().map(|x| (*x).to_string()).collect();
+    s.swap_devices = swap_devices.iter().map(|x| (*x).to_string()).collect();
+}
+
+#[test]
+fn md_member_stick_is_in_use_until_the_array_stops() {
+    let mut s = load("md-member-stick");
+    assert_eq!(sdb(&s), in_use(HolderKind::Md, "md0"));
+    clear_holders(&mut s);
+    drop_block(&mut s, "md0");
+    assert_eq!(sdb(&s), Verdict::Candidate);
+}
+
+#[test]
+fn swap_on_stick_is_refused_wherever_the_swap_is_named() {
+    let mut s = load("swap-on-stick");
+    assert_eq!(sdb(&s), protected(Reason::Swap));
+    // Either source alone gives the same answer: a snapshot with only `swaps` (the old shape) is as safe.
+    let mut only_paths = s.clone();
+    only_paths.swap_devices.clear();
+    assert_eq!(sdb(&only_paths), protected(Reason::Swap));
+    let mut only_numbers = s.clone();
+    only_numbers.swaps.clear();
+    assert_eq!(sdb(&only_numbers), protected(Reason::Swap));
+    // Near miss: the swap is on the system disk's ESP partition, not the stick.
+    set_swaps(&mut s, &["/dev/sda1"], &["8:1"]);
+    assert_eq!(sdb(&s), Verdict::Candidate);
+}
+
+#[test]
+fn swap_file_on_a_stick_filesystem_is_refused() {
+    let mut s = load("usb-stick-mounted");
+    set_swaps(&mut s, &["/media/ana/PHOTOS/swapfile"], &[]);
+    assert_eq!(sdb(&s), protected(Reason::Swap));
+    // Near miss: a swap file on the root filesystem.
+    set_swaps(&mut s, &["/swapfile"], &[]);
+    assert_eq!(sdb(&s), Verdict::Candidate);
+}
+
+#[test]
+fn unresolvable_swap_refuses_every_device() {
+    let mut s = load("usb-stick-mounted");
+    for entry in ["/dev/ghost0", "/nowhere/at/all"] {
+        // No mount contains the second path in a snapshot without `/`; give it a mount-less shape by naming a device.
+        set_swaps(&mut s, &[entry], &[]);
+        let v = sdb(&s);
+        // `/nowhere/at/all` sits under `/`, so it resolves to the system disk and the stick stays wipeable.
+        if entry.starts_with("/dev/") {
+            assert_eq!(v, protected(Reason::Swap), "{entry}");
+        } else {
+            assert_eq!(v, Verdict::Candidate, "{entry}");
+        }
+    }
+    set_swaps(&mut s, &[], &["99:99"]);
+    assert_eq!(sdb(&s), protected(Reason::Swap));
+}
+
+#[test]
+fn swap_logical_volume_over_a_stick_is_swap() {
+    let mut s = load("swap-lv-over-stick");
+    assert_eq!(sdb(&s), protected(Reason::Swap));
+    let mut by_path = s.clone();
+    by_path.swap_devices.clear();
+    assert_eq!(
+        sdb(&by_path),
+        protected(Reason::Swap),
+        "the /dev/mapper link resolves through DEVLINKS"
+    );
+    // Near miss: swap on the system disk and no volume on the stick.
+    set_swaps(&mut s, &["/dev/sda1"], &["8:1"]);
+    clear_holders(&mut s);
+    drop_block(&mut s, "dm-0");
+    assert_eq!(sdb(&s), Verdict::Candidate);
+}
+
+#[test]
+fn lvm_pv_in_an_active_volume_group_is_in_use() {
+    let mut s = load("lvm-pv-on-stick");
+    assert_eq!(sdb(&s), in_use(HolderKind::Lvm, "dm-0"));
+    // Near miss: volume group deactivated.
+    clear_holders(&mut s);
+    drop_block(&mut s, "dm-0");
+    assert_eq!(sdb(&s), Verdict::Candidate);
+}
+
+#[test]
+fn open_non_essential_luks_mapping_is_in_use() {
+    let mut s = load("luks-open-on-stick");
+    assert_eq!(sdb(&s), in_use(HolderKind::Luks, "dm-0"));
+    // Near miss: container closed.
+    clear_holders(&mut s);
+    drop_block(&mut s, "dm-0");
+    s.mounts.retain(|m| m.mount_point != "/media/ana/SECRET");
+    assert_eq!(sdb(&s), Verdict::Candidate);
+}
+
+#[test]
+fn running_from_a_stick_is_refused() {
+    let mut s = load("running-from-stick");
+    assert_eq!(sdb(&s), protected(Reason::RunningFrom));
+    // Near miss: running from the root filesystem.
+    s.running_from = vec!["8:2".into()];
+    assert_eq!(sdb(&s), Verdict::Candidate);
+}
+
+#[test]
+fn running_from_luks_over_a_stick_is_refused() {
+    let mut s = load("running-from-luks-over-stick");
+    assert_eq!(sdb(&s), protected(Reason::RunningFrom));
+    // Near miss: running from the root filesystem, and the volume closed.
+    s.running_from = vec!["8:2".into()];
+    clear_holders(&mut s);
+    drop_block(&mut s, "dm-0");
+    s.mounts.retain(|m| m.mount_point != "/opt/tools");
+    assert_eq!(sdb(&s), Verdict::Candidate);
+}
+
+#[test]
+fn running_from_an_unknown_filesystem_refuses_every_device() {
+    let mut s = load("usb-stick-mounted");
+    s.running_from = vec!["99:99".into()];
+    assert_eq!(sdb(&s), protected(Reason::RunningFrom));
+}
+
+#[test]
+fn running_from_an_anonymous_device_resolves_through_its_mount_source() {
+    let mut s = load("usb-stick-mounted");
+    // A btrfs-like mount on the stick: only the source names the device.
+    let m = s
+        .mounts
+        .iter_mut()
+        .find(|m| m.mount_point == "/media/ana/PHOTOS")
+        .unwrap();
+    m.major_minor = "0:77".into();
+    s.running_from = vec!["0:77".into()];
+    assert_eq!(sdb(&s), protected(Reason::RunningFrom));
+}
+
+#[test]
+fn a_version_1_snapshot_has_no_running_from_data_so_that_refusal_is_inactive() {
+    let s = load("usb-stick-mounted");
+    assert_eq!((s.version, s.running_from.len(), s.swap_devices.len()), (1, 0, 0));
+    assert_eq!(sdb(&s), Verdict::Candidate);
+}
+
+#[test]
+fn the_new_fixtures_are_version_2() {
+    for name in [
+        "md-member-stick",
+        "swap-on-stick",
+        "lvm-pv-on-stick",
+        "luks-open-on-stick",
+        "running-from-stick",
+        "serialless-sticks-one-path",
+        "swap-lv-over-stick",
+        "running-from-luks-over-stick",
+    ] {
+        assert_eq!(load(name).version, 2, "{name}");
+    }
+}
+
+#[test]
+fn an_essential_mount_with_a_device_source_no_block_device_carries_refuses_everything() {
+    let mut s = load("usb-stick-mounted");
+    s.mounts.push(common::mount("9:9", "/", "/home", "ext4", "/dev/ghost"));
+    assert_eq!(sdb(&s), system(&["/home"]));
+}
+
+#[test]
+fn a_slave_missing_from_the_snapshot_refuses_everything() {
+    let mut s = load("usb-stick-mounted");
+    let mut dm = s.block_devices[0].clone();
+    dm.name = "dm-9".into();
+    dm.parent = None;
+    dm.major_minor = "252:9".into();
+    dm.holders.clear();
+    dm.slaves = vec!["ghost".into()];
+    s.block_devices.push(dm);
+    s.mounts
+        .push(common::mount("252:9", "/", "/var", "ext4", "/dev/mapper/x"));
+    assert_eq!(sdb(&s), system(&["/var"]));
+}
+
+#[test]
+fn a_cyclic_stack_ends_and_stays_system() {
+    let mut s = load("usb-stick-mounted");
+    for (name, mm, slave) in [("dm-8", "252:8", "dm-9"), ("dm-9", "252:9", "dm-8")] {
+        let mut dm = s.block_devices[0].clone();
+        dm.name = name.into();
+        dm.parent = None;
+        dm.major_minor = mm.into();
+        dm.holders.clear();
+        dm.slaves = vec![slave.into()];
+        s.block_devices.push(dm);
+    }
+    s.mounts.push(common::mount("252:8", "/", "/var", "ext4", "/dev/dm-8"));
+    let v = verdicts(&s);
+    assert!(v.contains(&("dm-8".to_string(), system(&["/var"]))), "{v:?}");
+    assert!(v.contains(&("dm-9".to_string(), system(&["/var"]))), "{v:?}");
+    assert_eq!(
+        sdb(&s),
+        Verdict::Candidate,
+        "a cycle that does not reach the stick leaves it wipeable"
+    );
+}
+
+#[test]
+fn a_holder_with_no_dm_or_md_details_is_still_in_use() {
+    let mut s = load("lvm-pv-on-stick");
+    for b in &mut s.block_devices {
+        b.dm = None;
+        b.md = None;
+    }
+    assert_eq!(sdb(&s), in_use(HolderKind::DeviceMapper, "dm-0"));
+    // Unknown stacking (multipath, bcache) fails safe too.
+    s.block_devices.iter_mut().find(|b| b.name == "sdb1").unwrap().holders = vec!["bcache0".into()];
+    assert_eq!(sdb(&s), in_use(HolderKind::Other, "bcache0"));
+}
+
+#[test]
+fn dm_and_md_details_round_trip_and_default_to_none() {
+    let s = load("md-member-stick");
+    let md0 = s.block("md0").unwrap();
+    assert_eq!(
+        md0.md,
+        Some(MdInfo {
+            level: "raid1".into(),
+            members: vec!["sdb1".into()]
+        })
+    );
+    let l = load("lvm-pv-on-stick");
+    assert_eq!(
+        l.block("dm-0").unwrap().dm.as_ref().map(|d: &DmInfo| d.kind),
+        Some(DmKind::Lvm)
+    );
+    assert!(l.block("sdb1").unwrap().dm.is_none());
+}
+
+#[test]
+fn serialless_sticks_on_one_bus_path_do_not_match_each_other() {
+    let s = load("serialless-sticks-one-path");
+    let d = discover(&s);
+    let (b, c) = (find(&d, "sdb"), find(&d, "sdc"));
+    assert_eq!(b.fingerprint.bus_path, c.fingerprint.bus_path);
+    assert_eq!(
+        (b.fingerprint.serial.clone(), c.fingerprint.serial.clone()),
+        (None, None)
+    );
+    let diff = b.fingerprint.matches(&c.fingerprint).unwrap_err();
+    assert_eq!(diff.field, "capacity_bytes");
+    // Each matches itself, and is still a candidate.
+    assert_eq!(b.fingerprint.matches(&b.fingerprint.clone()), Ok(()));
+    assert_eq!(classify(&s, b), Verdict::Candidate);
+    // Sticks that differ only in sysfs path (the same model and size on one port) are told apart by it.
+    let mut other = b.fingerprint.clone();
+    other.sysfs_path = c.fingerprint.sysfs_path.clone();
+    assert_eq!(b.fingerprint.matches(&other).unwrap_err().field, "sysfs_path");
+}
+
+#[cfg(feature = "test-devices")]
+mod test_devices {
+    use super::*;
+
+    fn with_loops() -> SystemSnapshot {
+        let mut s = load("usb-stick-mounted");
+        for (name, mm, file) in [
+            ("loop7", "7:7", "/var/lib/blankslate-loop/stick1.img"),
+            ("loop8", "7:8", "/var/lib/snapd/snaps/core22_1.snap"),
+            ("loop9", "7:9", "/var/lib/blankslate-loop/../snapd/x.img"),
+        ] {
+            let mut l = s.block_devices[0].clone();
+            l.name = name.into();
+            l.major_minor = mm.into();
+            l.parent = None;
+            l.holders.clear();
+            l.udev.clear();
+            l.removable = false;
+            l.loop_backing_file = Some(file.into());
+            s.block_devices.push(l);
+        }
+        s
+    }
+
+    #[test]
+    fn a_wrapper_loop_is_a_candidate_and_every_other_loop_stays_virtual() {
+        let v = verdicts(&with_loops());
+        let get = |n: &str| v.iter().find(|(x, _)| x == n).unwrap().1.clone();
+        assert_eq!(get("loop7"), Verdict::Candidate);
+        assert_eq!(get("loop8"), virt(VirtualKind::Loop));
+        assert_eq!(get("loop9"), virt(VirtualKind::Loop));
+    }
+}
+
+#[cfg(not(feature = "test-devices"))]
+#[test]
+fn without_test_devices_every_loop_is_virtual() {
+    let mut s = load("usb-stick-mounted");
+    let mut l = s.block_devices[0].clone();
+    l.name = "loop7".into();
+    l.major_minor = "7:7".into();
+    l.parent = None;
+    l.udev.clear();
+    l.loop_backing_file = Some("/var/lib/blankslate-loop/stick1.img".into());
+    s.block_devices.push(l);
+    let v = verdicts(&s);
+    assert!(v.contains(&("loop7".to_string(), virt(VirtualKind::Loop))), "{v:?}");
 }

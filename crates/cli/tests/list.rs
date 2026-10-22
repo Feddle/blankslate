@@ -95,9 +95,10 @@ fn the_vm_system_disk_is_protected_and_not_removable() {
 }
 
 #[test]
-fn luks_root_on_usb_stays_a_candidate_until_m1() {
+fn luks_root_on_usb_is_protected_as_a_system_disk() {
     let v = json(&build(&load("luks-root-on-usb")));
-    assert!(names(&v, "removable").contains(&"sdb".to_string()));
+    assert!(!names(&v, "removable").contains(&"sdb".to_string()));
+    assert!(names(&v, "protected").contains(&"sdb".to_string()));
 }
 
 #[test]

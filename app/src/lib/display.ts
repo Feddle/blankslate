@@ -31,6 +31,12 @@ export function reasonText(reason: Reason): string {
       return "Write-protected";
     case "no_medium":
       return "No media";
+    case "running_from":
+      return "Running from it";
+    case "swap":
+      return "Swap is on it";
+    case "in_use":
+      return "In use";
   }
 }
 
@@ -51,6 +57,12 @@ export function fixText(reason: Reason): string {
       return "The device reports itself write-protected. If it has a lock switch, slide it to unlocked and plug the device in again; otherwise it cannot be erased.";
     case "no_medium":
       return "No media is present. Insert a card or stick.";
+    case "running_from":
+      return "The system is running from this device. Restart from another disk first.";
+    case "swap":
+      return "Swap is active on this device. Turn it off first (swapoff).";
+    case "in_use":
+      return "A volume group, md array or encrypted mapping is active on this device. Close it first.";
   }
 }
 

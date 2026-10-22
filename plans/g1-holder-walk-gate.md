@@ -112,17 +112,49 @@ cycle case (a slave loop) must terminate.
 `scripts/verify` (report result and wall time). Landing: rebase onto origin/main, re-run verify if the rebase
 brought commits, push to main.
 
+## Plan review decisions (bs-77w; these supersede the text above where they differ)
+
+1. **One walk.** `walk.rs` has one function, block -> every device reached via `slaves`, `parent` and loop backing
+   files, used for essential mounts, every `swaps`/`swap_devices` entry and every `running_from` entry. Fixtures
+   `swap-lv-over-stick` and `running-from-luks-over-stick`, each with a near miss.
+2. **Swap resolution.** Device path or udev link (`DEVLINKS`, so `/dev/mapper/x`), else a swap file through
+   `mount_containing` -> `resolve_mount`. An unresolvable entry fails closed: every device is `Swap`. Tests cover
+   `swaps` only, `swap_devices` only, a swap file on the stick and on `/`, and an unresolvable entry.
+3. **No depth bound; fail closed.** The visited set ends every walk. A `slaves`/`parent` name missing from the
+   snapshot, or an essential mount whose `/dev/...` source no block device carries, makes the chain `unresolved`:
+   every device is `Protected(SystemDisk)` naming those mounts (unresolved swap: `Swap`; unresolved running_from:
+   `RunningFrom`). A test for each, and one for a cycle.
+4. **Insta diffs are expected.** In `nvme-luks-laptop`, dm-0 and dm-1 are system and `nvme0n1`'s mounts become
+   `/`, `/boot`, `/boot/efi`; `luks-root-on-usb`'s stick flips. Every intermediate dm/md node is a protected chain
+   member. The CLI snapshots for those two fixtures change and were reviewed line by line; no other existing one.
+5. **Fixtures stay byte-identical.** New fields use `skip_serializing_if` (empty/None); `default_version()` is 1
+   (a snapshot with no `version` is v1) and `SNAPSHOT_VERSION` is 2 for live snapshots and the new fixtures. Only
+   the `note` text of the two flipped fixtures changed. A test pins that a v1 snapshot has no `running_from` or
+   dm data, so those refusals are inactive for it.
+6. **`test-devices`.** `is_wrapper_backing_file` is always compiled and unit-tested; the feature only gates its use
+   in `transport_of`. `scripts/verify` gains a clippy and a test step with the feature on (the script is not
+   `scripts/host`). New `tests/feature_guard.rs`: off by default, mentioned only by the crates that define it, never
+   by the app or a release path. A comment on bs-54t carries the helper's feature line.
+7. **`running_from`.** `LinuxPlatform { helper_path: Option<PathBuf> }`, default the `blankslate-helper` next to
+   `current_exe` (P1 overrides it with `with_helper_path`). `/proc/self/exe` unreadable is a snapshot error. The
+   gate looks the number up as a block device, then as a mount (`resolve_mount`'s source fallback for anonymous
+   devices); an overlay root gets the all-loop-backed-media fail-safe; nothing found is unresolved. `split_dev`
+   is hand-coded with glibc's formula and unit-tested on known values.
+
+Known limit, filed as a follow-up: on btrfs with nested subvolumes `stat` can return an anonymous device number no
+mountinfo line carries; `running_from` is then unresolved and the gate refuses every device (safe, not useful).
+
 ## Progress
 
-- [ ] Snapshot v2: `running_from`, `dm`, `md`, `swap_devices`, version bump, 9 old fixtures still parse
-- [ ] Linux platform fills the v2 fields (sysfs reads only)
-- [ ] Scrub rules extended and the leak test covers the new values
-- [ ] Stack walk in `system_disks` (bounded, cycle-safe)
-- [ ] `Reason::Swap`, `InUse { holders }`, `RunningFrom` and `classify` order
-- [ ] `test-devices` feature in core and cli, wrapper-loop rule, both-ways tests
-- [ ] `Fingerprint::matches` and `FingerprintDiff`, serial-less pair test
-- [ ] Fixtures 1-6 with near misses
-- [ ] `luks-root-on-usb` flip to `Protected(SystemDisk)`
-- [ ] Property test with dm/LVM/md layers
-- [ ] App bindings and CLI snapshots still green; docs/comments naming the old gap updated
-- [ ] `scripts/verify` green; rebase and push to main
+- [x] Snapshot v2: `running_from`, `dm`, `md`, `swap_devices`, version bump, 9 old fixtures still parse
+- [x] Linux platform fills the v2 fields (sysfs reads only)
+- [x] Scrub rules extended and the leak test covers the new values
+- [x] Stack walk in `system_disks` (bounded, cycle-safe)
+- [x] `Reason::Swap`, `InUse { holders }`, `RunningFrom` and `classify` order
+- [x] `test-devices` feature in core and cli, wrapper-loop rule, both-ways tests
+- [x] `Fingerprint::matches` and `FingerprintDiff`, serial-less pair test
+- [x] Fixtures 1-6 with near misses
+- [x] `luks-root-on-usb` flip to `Protected(SystemDisk)`
+- [x] Property test with dm/LVM/md layers
+- [x] App bindings and CLI snapshots still green; docs/comments naming the old gap updated
+- [x] `scripts/verify` green; rebase and push to main

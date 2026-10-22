@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/list.rs
+expression: "render_human(&list, false)"
+---
+Generic Flash Disk 8.0 GB · ...0069
+  Connection: USB 2 (480 Mbit/s)
+  Capacity:   8.0 GB
+  Media:      USB stick
+  Status: Candidate
+
+Generic Flash Disk 16 GB · ...A3BA
+  Connection: USB 2 (480 Mbit/s)
+  Capacity:   16 GB
+  Media:      USB stick
+  Status: Candidate
+1 protected device hidden (1 system disk), --all shows them

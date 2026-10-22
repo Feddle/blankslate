@@ -67,6 +67,15 @@ export type Fingerprint = {
 	sysfs_path: string,
 };
 
+/**  A device stacked on a disk or one of its partitions, by kernel name (`dm-0`, `md0`). */
+export type Holder = {
+	kind: HolderKind,
+	name: string,
+};
+
+/**  What sits on top of a device that is in use (PRD §5.1 rule 4). */
+export type HolderKind = "lvm" | "md" | "luks" | "device_mapper" | "other";
+
 export type Media = "usb_stick" | "sd_card" | "disk" | "optical" | "virtual";
 
 export type Partition = {
@@ -84,6 +93,15 @@ export type PlatformDetail = {
 };
 
 export type Reason = { reason: "system_disk"; mounts: string[] } | { reason: "not_removable"; transport: Transport } | { reason: "virtual"; virtual_kind: VirtualKind } | { reason: "read_only" } | 
+/**
+ *  The system is running from it (the executable, the helper or the AppImage lives on it), or the walk could not
+ *  rule that out.
+ */
+{ reason: "running_from" } | 
+/**  A swap area is on it, directly or through a dm/LVM/md layer, or a swap area could not be traced. */
+{ reason: "swap" } | 
+/**  Something is stacked on it (an LVM volume group, an md array, an open LUKS mapping). */
+{ reason: "in_use"; holders: Holder[] } | 
 /**  Defensive: a device with no capacity is never a candidate. `discover` never yields one. */
 { reason: "no_medium" };
 

@@ -9,6 +9,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Forwards core's test-devices (PRD §11). Never a default, never shipped.
+test-devices = ["blankslate-core/test-devices"]
+
 [dependencies]
 blankslate-core = { path = "../core" }
 clap = { version = "4", features = ["derive"] }

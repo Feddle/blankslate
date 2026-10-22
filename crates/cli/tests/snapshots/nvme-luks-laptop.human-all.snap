@@ -12,13 +12,13 @@ WDC PC SN730 512 GB · ...0123
     nvme0n1p1  -  vfat  1.0 GB  mounted at /boot/efi
     nvme0n1p2  -  ext4  2.0 GB  mounted at /boot
     nvme0n1p3  -  crypto_LUKS  509 GB  not mounted
-  Status: Protected - system disk (holds /boot, /boot/efi)
+  Status: Protected - system disk (holds /, /boot, /boot/efi)
 
 Disk 509 GB · ...36D9
   Connection: virtual (device-mapper)
   Capacity:   509 GB
   Media:      Virtual device
-  Status: Protected - virtual device (device-mapper)
+  Status: Protected - system disk (holds /)
 
 Disk 500 GB · ...D4C6
   Connection: virtual (device-mapper)

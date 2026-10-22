@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Laptop: NVMe disk, ESP and /boot on partitions, root on LVM inside LUKS (dm-0 crypt, dm-1 LVM). The holder stack is data only in M0; the NVMe disk is protected by being non-removable as well as by /boot.",
+  "note": "Laptop: NVMe disk, ESP and /boot on partitions, root on LVM inside LUKS (dm-0 crypt, dm-1 LVM). The holder walk makes dm-0, dm-1 and the NVMe disk all system disks.",
   "block_devices": [
     {
       "name": "nvme0n1",

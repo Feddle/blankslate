@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Known gap: root (dm-0) is LUKS on partition sdb2 of a USB stick; /boot and the ESP are on an internal SATA disk. The stick has no direct essential mount, so C1 (no holder walk) classifies it as Candidate. M1 must flip it.",
+  "note": "Root (dm-0) is LUKS on partition sdb2 of a USB stick; /boot and the ESP are on an internal SATA disk. The stick has no direct essential mount, but the holder walk finds it under /.",
   "block_devices": [
     {
       "name": "sda",

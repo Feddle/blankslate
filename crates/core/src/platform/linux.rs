@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,13 +12,71 @@ use std::time::{Duration, Instant};
 
 use super::{Debouncer, Platform, PlatformEvent, WatchHandle};
 use crate::error::{Error, Result};
-use crate::snapshot::{MountEntry, SNAPSHOT_VERSION, SnapBlock, SystemSnapshot, UDEV_ALLOWLIST};
+use crate::snapshot::{
+    DmInfo, DmKind, MdInfo, MountEntry, SNAPSHOT_VERSION, SnapBlock, SystemSnapshot, UDEV_ALLOWLIST,
+};
 
 const POLL_INTERVAL: Duration = Duration::from_millis(50);
 const QUIET_MS: u64 = 150;
 
-#[derive(Debug, Default, Clone, Copy)]
-pub struct LinuxPlatform;
+#[derive(Debug, Default, Clone)]
+pub struct LinuxPlatform {
+    /// Where the helper binary is, for `running_from`. Without one, the `blankslate-helper` next to the running
+    /// executable (the install layout); the helper's own gate (P1) sets the real path.
+    helper_path: Option<PathBuf>,
+}
+
+impl LinuxPlatform {
+    #[must_use]
+    pub fn with_helper_path(mut self, path: impl Into<PathBuf>) -> Self {
+        self.helper_path = Some(path.into());
+        self
+    }
+
+    /// `major:minor` of the filesystems holding what the system is running from. A file that cannot be read is
+    /// skipped, except `/proc/self/exe`: without it the snapshot is too incomplete to classify safely.
+    fn running_from(&self) -> Result<Vec<String>> {
+        let exe = fs::metadata("/proc/self/exe").map_err(|e| Error::Io(format!("/proc/self/exe: {e}")))?;
+        let mut out = vec![split_dev(exe.dev())];
+        let helper = self
+            .helper_path
+            .clone()
+            .or_else(|| Some(std::env::current_exe().ok()?.parent()?.join("blankslate-helper")));
+        out.extend(helper.and_then(|h| fs::metadata(h).ok()).map(|m| split_dev(m.dev())));
+        if let Some(image) = std::env::var_os("APPIMAGE") {
+            let m = fs::metadata(&image).map_err(|e| Error::Io(format!("$APPIMAGE: {e}")))?;
+            out.push(split_dev(m.dev()));
+        }
+        out.sort();
+        out.dedup();
+        Ok(out)
+    }
+}
+
+/// glibc's `major()` and `minor()` for a `st_dev` / `st_rdev`, as `major:minor`.
+fn split_dev(dev: u64) -> String {
+    let major = ((dev >> 8) & 0xfff) | ((dev >> 32) & 0xffff_f000);
+    let minor = (dev & 0xff) | ((dev >> 12) & 0xffff_ff00);
+    format!("{major}:{minor}")
+}
+
+/// Each swap area as `major:minor`: a block device's own number, a swap file's filesystem. Only `stat`s, never opens.
+fn swap_devices(swaps: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = swaps
+        .iter()
+        .filter_map(|s| {
+            let m = fs::metadata(s).ok()?;
+            Some(split_dev(if m.file_type().is_block_device() {
+                m.rdev()
+            } else {
+                m.dev()
+            }))
+        })
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
 
 impl Platform for LinuxPlatform {
     fn snapshot(&self) -> Result<SystemSnapshot> {
@@ -33,7 +92,9 @@ impl Platform for LinuxPlatform {
             note: None,
             block_devices: read_block_devices(Path::new("/sys/class/block"))?,
             mounts,
+            swap_devices: swap_devices(&swaps),
             swaps,
+            running_from: self.running_from()?,
         })
     }
 
@@ -161,8 +222,27 @@ fn read_block(class_block: &Path, name: &str) -> Option<SnapBlock> {
             .flatten(),
         holders: list_names(&sys.join("holders")),
         slaves: list_names(&sys.join("slaves")),
+        dm: read_dm(&sys),
+        md: read_md(&sys),
         udev_initialized: initialized,
         udev: props,
+    })
+}
+
+fn read_dm(sys: &Path) -> Option<DmInfo> {
+    let name = read_trim(&sys.join("dm/name"))?;
+    let uuid = read_trim(&sys.join("dm/uuid")).unwrap_or_default();
+    Some(DmInfo {
+        kind: DmKind::from_uuid(&uuid),
+        name,
+        uuid,
+    })
+}
+
+fn read_md(sys: &Path) -> Option<MdInfo> {
+    Some(MdInfo {
+        level: read_trim(&sys.join("md/level"))?,
+        members: list_names(&sys.join("slaves")),
     })
 }
 
@@ -253,6 +333,27 @@ garbage line
     }
 
     #[test]
+    fn st_dev_splits_like_glibc() {
+        assert_eq!(split_dev((8 << 8) | 17), "8:17");
+        assert_eq!(split_dev(0), "0:0");
+        assert_eq!(split_dev((259 << 8) | 1), "259:1");
+        assert_eq!(split_dev((0 << 8) | 25), "0:25");
+        // A minor above 255 spreads over bits 12 and up: makedev(8, 300).
+        assert_eq!(split_dev((8 << 8) | (300 & 0xff) | ((300_u64 & !0xff) << 12)), "8:300");
+        // A major above 4095 spreads over bits 32 and up: makedev(5000, 7).
+        assert_eq!(
+            split_dev((5000 & 0xfff) << 8 | ((5000_u64 & !0xfff) << 32) | 7),
+            "5000:7"
+        );
+    }
+
+    #[test]
+    fn running_from_names_this_binarys_filesystem() {
+        let mm = LinuxPlatform::default().running_from().unwrap();
+        assert!(!mm.is_empty() && mm.iter().all(|m| m.contains(':')), "{mm:?}");
+    }
+
+    #[test]
     fn swaps_skip_header() {
         let text = "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n/swap\\040file file 1024 0 -2\n/dev/zram0 partition 8 0 100\n";
         assert_eq!(
@@ -279,7 +380,7 @@ garbage line
     fn watch_starts_and_drop_joins_the_thread() {
         let (tx, rx) = mpsc::channel();
         let started = Instant::now();
-        match LinuxPlatform.watch(tx) {
+        match LinuxPlatform::default().watch(tx) {
             Ok(handle) => {
                 drop(handle);
                 // Dropping joined the thread, which dropped its sender: the channel is disconnected.

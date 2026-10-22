@@ -60,6 +60,7 @@ expression: "render_json(&list, false)"
       "reason": {
         "reason": "system_disk",
         "mounts": [
+          "/",
           "/boot",
           "/boot/efi"
         ]
@@ -92,8 +93,10 @@ expression: "render_json(&list, false)"
       },
       "verdict": "protected",
       "reason": {
-        "reason": "virtual",
-        "virtual_kind": "device_mapper"
+        "reason": "system_disk",
+        "mounts": [
+          "/"
+        ]
       }
     },
     {

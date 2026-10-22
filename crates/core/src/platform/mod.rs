@@ -17,7 +17,7 @@ pub use linux::LinuxPlatform;
 #[cfg(target_os = "linux")]
 #[must_use]
 pub fn current() -> impl Platform {
-    LinuxPlatform
+    LinuxPlatform::default()
 }
 
 /// What a platform tells its watchers. Add, remove and change collapse to one event: the consumer takes a fresh

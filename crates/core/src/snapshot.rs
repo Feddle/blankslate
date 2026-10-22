@@ -1,13 +1,17 @@
 //! `SystemSnapshot`: everything discovery and classification need, as plain serialisable data (invariant 4).
 //!
 //! The Linux platform fills it from sysfs, udev, `/proc/self/mountinfo` and `/proc/swaps`; fixtures are captured
-//! (or generated) snapshots. Every field added later needs a serde default so existing fixtures stay valid.
+//! (or generated) snapshots. Every field added later needs a serde default so existing fixtures stay valid; new
+//! optional fields are also skipped when empty, so a fixture written before them re-serialises byte for byte.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-pub const SNAPSHOT_VERSION: u32 = 1;
+/// 2 adds `running_from`, `swap_devices`, and the dm and md details of a block device. A snapshot with no `version`
+/// is a version 1 one, which has none of that data: the refusals that need it (`RunningFrom`, holder kinds) are
+/// inactive for it, and the stack walk and swap rules still work from `slaves`, `holders` and `swaps`.
+pub const SNAPSHOT_VERSION: u32 = 2;
 
 /// Mount points whose backing disk is the running system (PRD §5.1, rule 2).
 pub const ESSENTIAL_MOUNTS: &[&str] = &["/", "/boot", "/boot/efi", "/usr", "/var", "/home"];
@@ -49,13 +53,58 @@ pub struct SystemSnapshot {
     pub block_devices: Vec<SnapBlock>,
     #[serde(default)]
     pub mounts: Vec<MountEntry>,
-    /// Active swap areas (`/proc/swaps`); unused by the C1 classification, used by the M1 gate.
+    /// Active swap areas (`/proc/swaps`): device paths or swap files.
     #[serde(default)]
     pub swaps: Vec<String>,
+    /// Version 2: the swap areas resolved to `major:minor` by the platform (a block device's own number, or the
+    /// filesystem's for a swap file). The gate also resolves `swaps` itself, so either alone gives the same answer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub swap_devices: Vec<String>,
+    /// Version 2: `major:minor` of the filesystems holding the running executable, the helper and `$APPIMAGE`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub running_from: Vec<String>,
 }
 
+/// A snapshot written before `version` existed is version 1.
 fn default_version() -> u32 {
-    SNAPSHOT_VERSION
+    1
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DmKind {
+    Crypt,
+    Lvm,
+    Other,
+}
+
+impl DmKind {
+    /// From the device-mapper uuid: `CRYPT-LUKS2-...` is dm-crypt, `LVM-...` is a logical volume.
+    #[must_use]
+    pub fn from_uuid(uuid: &str) -> Self {
+        if uuid.starts_with("CRYPT-") {
+            Self::Crypt
+        } else if uuid.starts_with("LVM-") {
+            Self::Lvm
+        } else {
+            Self::Other
+        }
+    }
+}
+
+/// `/sys/block/dm-N/dm/{name,uuid}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DmInfo {
+    pub name: String,
+    pub uuid: String,
+    pub kind: DmKind,
+}
+
+/// `/sys/block/mdN/md/level` and the member devices (`slaves/`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MdInfo {
+    pub level: String,
+    pub members: Vec<String>,
 }
 
 /// One entry of `/sys/class/block`, a whole disk or a partition.
@@ -87,11 +136,17 @@ pub struct SnapBlock {
     /// For loop devices: the file backing them (`/sys/block/loopN/loop/backing_file`).
     #[serde(default)]
     pub loop_backing_file: Option<String>,
-    /// Kernel names stacked on top of this device (`holders/`) and below it (`slaves/`). Data only until M1.
+    /// Kernel names stacked on top of this device (`holders/`) and below it (`slaves/`). The gate walks them.
     #[serde(default)]
     pub holders: Vec<String>,
     #[serde(default)]
     pub slaves: Vec<String>,
+    /// Version 2: set for device-mapper devices.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dm: Option<DmInfo>,
+    /// Version 2: set for md arrays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub md: Option<MdInfo>,
     /// False while udev has not finished processing the device (a hotplug race): its properties are incomplete.
     #[serde(default = "default_true")]
     pub udev_initialized: bool,
@@ -124,7 +179,7 @@ impl SnapBlock {
         format!("/dev/{}", self.name)
     }
 
-    fn has_link(&self, path: &str) -> bool {
+    pub(crate) fn has_link(&self, path: &str) -> bool {
         self.prop("DEVLINKS")
             .is_some_and(|l| l.split_whitespace().any(|x| x == path))
     }
@@ -144,29 +199,6 @@ pub struct MountEntry {
 }
 
 impl SystemSnapshot {
-    /// Records the disk of `start` against `mount_point`, then follows loop backing files to their media (depth <= 4).
-    fn follow_chain<'a>(
-        &'a self,
-        start: Option<&'a SnapBlock>,
-        mount_point: &str,
-        out: &mut BTreeMap<String, Vec<String>>,
-    ) {
-        let mut current = start;
-        for _ in 0..4 {
-            let Some(b) = current else { break };
-            let disk = self.disk_of(b);
-            let points = out.entry(disk.name.clone()).or_default();
-            if !points.iter().any(|p| p == mount_point) {
-                points.push(mount_point.to_string());
-            }
-            current = disk
-                .loop_backing_file
-                .as_deref()
-                .and_then(|f| self.mount_containing(f))
-                .and_then(|bm| self.resolve_mount(bm));
-        }
-    }
-
     #[must_use]
     pub fn block(&self, name: &str) -> Option<&SnapBlock> {
         self.block_devices.iter().find(|b| b.name == name)
@@ -193,39 +225,12 @@ impl SystemSnapshot {
     }
 
     /// Mount point of the longest mount that contains `path`, for following a loop backing file to its medium.
-    fn mount_containing(&self, path: &str) -> Option<&MountEntry> {
+    pub(crate) fn mount_containing(&self, path: &str) -> Option<&MountEntry> {
         self.mounts
             .iter()
             .filter(|m| {
                 m.mount_point == "/" || path == m.mount_point || path.starts_with(&format!("{}/", m.mount_point))
             })
             .max_by_key(|m| m.mount_point.len())
-    }
-
-    /// Whole disks that back an essential mount, with those mount points. Follows loop-backed roots (a live
-    /// session's squashfs) to the medium holding the backing file. Device-mapper and md stacks are not walked: M1.
-    #[must_use]
-    pub fn system_disks(&self) -> BTreeMap<String, Vec<String>> {
-        let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for m in &self.mounts {
-            let essential = ESSENTIAL_MOUNTS.contains(&m.mount_point.as_str())
-                || LIVE_MEDIUM_MOUNTS.contains(&m.mount_point.as_str());
-            if !essential {
-                continue;
-            }
-            let start = self.resolve_mount(m);
-            self.follow_chain(start, &m.mount_point, &mut out);
-            // A root that names no block device (an overlay over a live squashfs) gives no way to know which loop
-            // device carries it, or where the medium is mounted. Fail safe: every loop-backed medium is system.
-            if start.is_none() {
-                for l in &self.block_devices {
-                    let medium = l.loop_backing_file.as_deref().and_then(|f| self.mount_containing(f));
-                    if let Some(bm) = medium {
-                        self.follow_chain(self.resolve_mount(bm), &bm.mount_point, &mut out);
-                    }
-                }
-            }
-        }
-        out
     }
 }

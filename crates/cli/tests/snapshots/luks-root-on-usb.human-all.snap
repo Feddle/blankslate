@@ -2,13 +2,7 @@
 source: crates/cli/tests/list.rs
 expression: "render_human(&list, true)"
 ---
-SanDisk Extreme Pro 128 GB · ...6789
-  Connection: USB 3 (5000 Mbit/s)
-  Capacity:   128 GB
-  Media:      USB stick
-  Partitions:
-    sdb2  -  crypto_LUKS  128 GB  not mounted
-  Status: Candidate
+No removable devices found.
 
 ATA Samsung SSD 870 500 GB · ...456A
   Connection: SATA
@@ -18,6 +12,14 @@ ATA Samsung SSD 870 500 GB · ...456A
     sda1  -  vfat  1.0 GB  mounted at /boot/efi
     sda2  -  ext4  499 GB  mounted at /boot
   Status: Protected - system disk (holds /boot, /boot/efi)
+
+SanDisk Extreme Pro 128 GB · ...6789
+  Connection: USB 3 (5000 Mbit/s)
+  Capacity:   128 GB
+  Media:      USB stick
+  Partitions:
+    sdb2  -  crypto_LUKS  128 GB  not mounted
+  Status: Protected - system disk (holds /)
 
 Disk 127 GB · ...1345
   Connection: virtual (device-mapper)

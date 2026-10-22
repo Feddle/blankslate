@@ -50,11 +50,30 @@ fn numbered(name: &str, prefix: &str) -> bool {
         .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
 }
 
+/// The directory the root-owned `blankslate-loop` wrapper keeps its backing files in (PRD §11, §13.4).
+pub const TEST_LOOP_DIR: &str = "/var/lib/blankslate-loop/";
+
+/// Whether a loop device's backing file is one the test wrapper made: under [`TEST_LOOP_DIR`] (not a sibling that
+/// merely starts with its name) with no `..` component. Always compiled and tested; only the `test-devices`
+/// feature acts on it, in [`transport_of`].
+#[must_use]
+pub fn is_wrapper_backing_file(path: &str) -> bool {
+    path.strip_prefix(TEST_LOOP_DIR)
+        .is_some_and(|rest| !rest.is_empty() && !rest.split('/').any(|c| c == ".."))
+}
+
 /// The transport of a whole disk. Virtual kinds come first, so a USB optical drive is `Virtual(Optical)`, not `Usb`.
+///
+/// With the `test-devices` feature (never a default, PRD §11) a loop device backed by a file of the test wrapper
+/// is a USB stick, so the loop-device suite can wipe it. Every other loop device stays `Virtual`.
 #[must_use]
 pub fn transport_of(b: &SnapBlock) -> Transport {
     let n = b.name.as_str();
     let virt = |k| Transport::Virtual { virtual_kind: k };
+    #[cfg(feature = "test-devices")]
+    if numbered(n, "loop") && b.loop_backing_file.as_deref().is_some_and(is_wrapper_backing_file) {
+        return Transport::Usb { speed_mbps: None };
+    }
     if b.prop("ID_CDROM") == Some("1") || numbered(n, "sr") {
         return virt(VirtualKind::Optical);
     }
@@ -188,5 +207,24 @@ fn device(snapshot: &SystemSnapshot, b: &SnapBlock) -> Device {
         read_only: b.read_only,
         partitions,
         platform: detail(b),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wrapper_backing_files_are_only_those_under_the_wrapper_directory() {
+        assert!(is_wrapper_backing_file("/var/lib/blankslate-loop/a.img"));
+        assert!(is_wrapper_backing_file("/var/lib/blankslate-loop/sub/a.img"));
+        assert!(!is_wrapper_backing_file("/var/lib/blankslate-loop/"));
+        assert!(!is_wrapper_backing_file("/var/lib/blankslate-loop"));
+        assert!(!is_wrapper_backing_file("/var/lib/blankslate-loop-x/a.img"));
+        assert!(!is_wrapper_backing_file("/var/lib/blankslate-loop/../snapd/a.img"));
+        assert!(!is_wrapper_backing_file("/var/lib/blankslate-loop/a/../../b.img"));
+        assert!(!is_wrapper_backing_file("/tmp/var/lib/blankslate-loop/a.img"));
+        assert!(!is_wrapper_backing_file("/var/lib/snapd/snaps/core.snap"));
+        assert!(!is_wrapper_backing_file(""));
     }
 }
