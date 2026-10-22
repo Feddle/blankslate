@@ -157,3 +157,30 @@ fn the_polkit_reference_file_names_the_action_and_the_install_path() {
         );
     }
 }
+
+/// docs/invariants.md 1: the loop-device suite is the one test file that opens a device; no other test line names a
+/// `/dev/` path together with an open call.
+#[test]
+fn only_the_loop_suite_opens_a_dev_path_in_a_test() {
+    let root = root();
+    let mut files = Vec::new();
+    rust_sources(&root.join("crates"), &mut files);
+    for file in files {
+        let rel = file.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+        if !rel.contains("/tests/") || rel.ends_with("tests/loop_devices.rs") || rel.ends_with("tests/feature_guard.rs")
+        {
+            continue;
+        }
+        let text = std::fs::read_to_string(&file).unwrap();
+        for (i, line) in text.lines().enumerate() {
+            let opens = ["File::open", "File::create", "OpenOptions", "fs::read(", "fs::write("]
+                .iter()
+                .any(|o| line.contains(o));
+            assert!(
+                !(opens && line.contains("/dev/")),
+                "{rel}:{}: opens a /dev/ path; only crates/cli/tests/loop_devices.rs may open a device",
+                i + 1
+            );
+        }
+    }
+}

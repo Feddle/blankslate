@@ -22,6 +22,13 @@ scripts/target-dir guard "$target_dir" "$root"
 export CARGO_TARGET_DIR="$target_dir"
 printf 'verify: cargo target dir %s\n' "$target_dir"
 
+# The loop-device suite (PRD §11, §13.4) needs the operator's wrapper. Checked first, so a missing one fails now and
+# not after the frontend, clippy and the workspace tests. Never skipped.
+loop_wrapper=/usr/local/sbin/blankslate-loop
+loop_hint="install scripts/host/ as the operator (README, Setup; scripts/host/README.md)"
+sudo -n "$loop_wrapper" list >/dev/null 2>&1 || fail "'sudo -n $loop_wrapper list' failed: $loop_hint"
+cmp -s scripts/host/blankslate-loop "$loop_wrapper" || fail "$loop_wrapper differs from scripts/host/blankslate-loop: $loop_hint"
+
 step "frontend dependencies"
 (cd app && bun install --frozen-lockfile)
 
@@ -40,8 +47,13 @@ cargo fmt --all --check
 step "cargo clippy"
 cargo clippy --workspace --all-targets -- -D warnings
 
+# The release check (PRD §11): the binaries of a build without test-devices, which crates/cli/tests/release_build.rs
+# scans in the cargo test below. BLANKSLATE_RELEASE_CHECK makes missing binaries a failure there, not a printed skip.
+step "cargo build --release"
+cargo build --release -p blankslate -p blankslate-helper
+
 step "cargo test"
-cargo test --workspace
+BLANKSLATE_RELEASE_CHECK=1 cargo test --workspace
 
 # The test-devices feature (PRD §11) is off by default, so the default run above never exercises it.
 step "cargo clippy and test, test-devices"
@@ -49,6 +61,13 @@ cargo clippy -p blankslate-core -p blankslate --all-targets --features blankslat
 cargo test -p blankslate-core --features test-devices
 # The wipe tests that spawn the scripted fake helper (crates/cli, required-features = ["test-devices"]).
 cargo test -p blankslate --features test-devices
+
+# The loop-device suite: the real helper, built with test-devices (blankslate does not depend on it), against loops
+# from the wrapper. A hung job would hang verify, hence the timeout. The MB/s and dd lines print with --nocapture.
+step "loop-device suite"
+cargo build -p blankslate-helper --features test-devices
+BLANKSLATE_LOOP_TESTS=1 timeout 1200 cargo test -p blankslate --features test-devices --test loop_devices -- \
+  --nocapture --test-threads=1
 
 step "cargo check -p blankslate-app"
 cargo check -p blankslate-app

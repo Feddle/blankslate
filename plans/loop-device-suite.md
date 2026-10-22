@@ -69,18 +69,49 @@ section R1 (approved 2026-10-22). This file only records what that design leaves
 copy) to confirm the hint, run the suite twice to confirm no loop is left (`blankslate-loop list` empty), and add a
 `--features test-devices` release build to see the release test fail.
 
+## Plan review changes (bs-99yt), as built
+
+1. Stale case: the replacement has another size (64 -> 32 MiB) on the same `/dev/loopN` (else the test fails); the hook
+   is the spawn closure in `wipe::Env`; expect `Exit::Refused`, the reason names `capacity_bytes`, the new loop keeps
+   the 0xAA the test wrote. History gets one `refused_by_helper` line (the review said none; `Run::settle` writes it).
+2. A flock on `$XDG_RUNTIME_DIR` or the temp dir is held for the whole test process; leftovers are cleared under it;
+   `zz_no_loop_is_left_attached` and `LoopDev::drop` poll `list`.
+3. `loop_devices.rs` is the one test file that opens loops (docs/invariants.md 1); `feature_guard.rs` fails if another
+   test line opens a `/dev/` path. Test fds are `sync_all`ed and closed before the helper's `O_EXCL` open.
+4. Case 5 uses a 512 MiB victim and a channel-fed event writer: the detach happens at the victim's first progress
+   event, and the test fails if the victim had already finished. Which of removed or completed was seen is printed
+   (`Removed` stays covered by the helper's MemDevice tests).
+5. verify builds the release binaries before `cargo test --workspace`, with `BLANKSLATE_RELEASE_CHECK=1` so missing
+   binaries fail.
+6. Positive control: a unit test of the scan, the marker check on the CLI test build and the helper, and the release
+   scan also asserts `BLANKSLATE_HELPER` is absent; `cargo tree -p blankslate -p blankslate-helper -e features
+   --offline --locked` shows no `test-devices` line. `feature_guard.rs` needed no change for discover.rs (it scans manifests).
+7. Preflight (wrapper `list` and `cmp` with `scripts/host/`) at the top of verify; the suite runs under `timeout 1200`
+   with `--nocapture --test-threads=1`, so the MB/s lines are in verify's output.
+8. Case 6 requires a live non-wrapper loop and fails without one; it asserts exit 3, no helper spawn and one
+   `refused_before_helper` line.
+9. (a) Discard: asserts `discard_max_bytes` > 0, zeros after, verify passed, `discard_secure` recorded (false on a
+   loop). (b) Poison-tolerant mutex; it and the flock are the in-process and cross-process locks. (c) MB/s = bytes
+   written / wall time of the whole run (all four jobs in parallel, verify included); dd is a 64 MiB write with
+   `oflag=direct` plus a buffered read back (this machine's uutils dd rejects `iflag=direct` on a loop). (d) Refused
+   cases assert their one refusal line.
+
+Found while building: the wrapper's loops of one size share a display tag (no serial), so `--confirm` cannot tell them
+apart; cases that wipe several use different sizes. `BLKFLSBUF` needs CAP_SYS_ADMIN, which the user-run helper lacks,
+so `LinuxDevice::drop_cache` tolerates permission denied in a test-devices build only (reads are `O_DIRECT`).
+
 ## Progress
 
-- [ ] Marker const in core and its use in `transport_of`; feature_guard still green
-- [ ] `loop_devices.rs`: LoopDev guard, leftovers cleanup, helper locator, gating
-- [ ] Case 1: 4 parallel loops, zero/random/multipass, full verify, read-back
-- [ ] Case 2: quick with GPT and FAT signatures
-- [ ] Case 3: discard and sampled verify
-- [ ] Case 4: stale fingerprint refused
-- [ ] Case 5: detach mid-wipe
-- [ ] Case 6: snap loop refused
-- [ ] Case 7: one history line per job
-- [ ] Throughput report with dd comparison
-- [ ] `release_build.rs`
-- [ ] `scripts/verify` steps and README
+- [x] Marker const in core and its use in `transport_of`; feature_guard still green
+- [x] `loop_devices.rs`: LoopDev guard, leftovers cleanup, helper locator, gating
+- [x] Case 1: 4 parallel loops, zero/random/multipass, full verify, read-back
+- [x] Case 2: quick with GPT and FAT signatures
+- [x] Case 3: discard and sampled verify
+- [x] Case 4: stale fingerprint refused
+- [x] Case 5: detach mid-wipe
+- [x] Case 6: snap loop refused
+- [x] Case 7: one history line per job
+- [x] Throughput report with dd comparison
+- [x] `release_build.rs`
+- [x] `scripts/verify` steps and README
 - [ ] scripts/verify green; notes on the bead (throughput, dd)

@@ -53,6 +53,12 @@ fn numbered(name: &str, prefix: &str) -> bool {
 /// The directory the root-owned `blankslate-loop` wrapper keeps its backing files in (PRD §11, §13.4).
 pub const TEST_LOOP_DIR: &str = "/var/lib/blankslate-loop/";
 
+/// Present in a binary only when core was built with `test-devices`; the release check (`crates/cli/tests/
+/// release_build.rs`) looks for it, and the loop suite checks that its binaries have it. Read through `black_box`
+/// in [`transport_of`] so the string survives linking.
+#[cfg(feature = "test-devices")]
+pub const TEST_DEVICES_MARKER: &str = "BLANKSLATE_TEST_DEVICES_BUILD";
+
 /// Whether a loop device's backing file is one the test wrapper made: under [`TEST_LOOP_DIR`] (not a sibling that
 /// merely starts with its name) with no `..` component. Always compiled and tested; only the `test-devices`
 /// feature acts on it, in [`transport_of`].
@@ -70,6 +76,10 @@ pub fn is_wrapper_backing_file(path: &str) -> bool {
 pub fn transport_of(b: &SnapBlock) -> Transport {
     let n = b.name.as_str();
     let virt = |k| Transport::Virtual { virtual_kind: k };
+    #[cfg(feature = "test-devices")]
+    if std::hint::black_box(TEST_DEVICES_MARKER).is_empty() {
+        unreachable!();
+    }
     #[cfg(feature = "test-devices")]
     if numbered(n, "loop") && b.loop_backing_file.as_deref().is_some_and(is_wrapper_backing_file) {
         return Transport::Usb { speed_mbps: None };

@@ -23,6 +23,15 @@ cd app && bun install && bunx playwright install chromium
 
 Bun and Node are required. Allow ~20 GB of free disk.
 
+Loop-device tests (the operator does this once; agents never install it, see `scripts/host/README.md`):
+
+```
+sudo install -o root -g root -m 0755 scripts/host/blankslate-loop /usr/local/sbin/blankslate-loop
+sudo install -o root -g root -m 0440 scripts/host/sudoers-blankslate-loop /etc/sudoers.d/blankslate-loop
+```
+
+`scripts/verify` fails at the start, with this hint, if the wrapper is missing or differs from `scripts/host/`.
+
 ## Run (Linux)
 
 The list, from the repository root (read-only, unprivileged; it never opens `/dev/*`):
@@ -56,5 +65,12 @@ it), so a worktree never runs test binaries built from another's sources. A dir 
 Verify removes dirs whose checkout no longer exists; `scripts/prune-targets --dry-run` lists them, `scripts/prune-targets`
 removes them. The old shared `~/.cache/blankslate-target` and any `blankslate-target-<bead>` dirs are not pruned: delete
 them by hand once nothing uses them.
+
+Verify also builds the release binaries (`cargo build --release -p blankslate -p blankslate-helper`) and
+`crates/cli/tests/release_build.rs` checks they hold no `test-devices` marker. After the unit tests it runs the
+loop-device suite (`BLANKSLATE_LOOP_TESTS=1 cargo test -p blankslate --features test-devices --test loop_devices`,
+about three minutes; the helper is a debug build, so `random` is slow). Wipes of real loops from the wrapper run in
+parallel, a stale device and a detach mid-wipe are refused or survived, and the MB/s per job and a `dd` figure print.
+Several worktrees can run verify at once: the suite takes a lock file, so only one runs the loops at a time.
 
 See `CLAUDE.md` for the individual commands and `docs/invariants.md` for the rules the code keeps.

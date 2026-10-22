@@ -161,7 +161,15 @@ impl RawDevice for LinuxDevice {
 
     fn drop_cache(&mut self) -> io::Result<()> {
         if self.block {
-            ioctl_none(&self.file, BLKFLSBUF)
+            let r = ioctl_none(&self.file, BLKFLSBUF);
+            // BLKFLSBUF needs CAP_SYS_ADMIN, which the real helper has under pkexec but the loop-device suite's
+            // helper (run as the user, PRD §11) does not. Every read is O_DIRECT, so the verify reads the medium
+            // regardless. A release build keeps the error.
+            #[cfg(feature = "test-devices")]
+            if r.as_ref().is_err_and(|e| e.kind() == io::ErrorKind::PermissionDenied) {
+                return Ok(());
+            }
+            r
         } else {
             Ok(())
         }

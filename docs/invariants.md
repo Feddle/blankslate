@@ -7,6 +7,10 @@ These hold from M0 on. A change that breaks one needs the PRD changed first.
    the CLI and the core can be wrong without destroying data. The helper trusts nothing the caller sends: no protocol
    message carries a path, and it re-derives every verdict from its own snapshot (`helper/src/gate.rs`) at `Plan` and
    again per job just before it opens the device.
+   One deliberate exception: `crates/cli/tests/loop_devices.rs` (run only with `BLANKSLATE_LOOP_TESTS=1`) opens the
+   loop devices that `sudo -n /usr/local/sbin/blankslate-loop attach` hands to the user, to write signatures and a
+   baseline and to read the result back. Its paths come only from that wrapper, and it closes them before the helper
+   opens one `O_EXCL`. `crates/core/tests/feature_guard.rs` fails if any other test file opens a path under `/dev/`.
 2. **All OS-specific code lives in `core::platform`** and the helper's `raw` module (`crates/helper/src/raw/`).
    `cfg(target_os)` and its relatives anywhere else fail `crates/core/tests/cfg_guard.rs`. `unsafe` is allowed only in
    `crates/helper/src/raw/linux.rs` (for `ioctl`, with a `// SAFETY:` comment per block); the same test fails on
