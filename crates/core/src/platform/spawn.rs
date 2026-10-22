@@ -5,6 +5,7 @@
 //! running executable. That path is compiled out of every other build, and tests check it.
 
 use std::io::{BufReader, Write};
+use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
 
@@ -71,11 +72,21 @@ fn command(launch: &Launch) -> Command {
     }
 }
 
+/// The writing half of a [`HelperConn`].
+pub struct HelperTx {
+    stdin: ChildStdin,
+}
+
+/// The reading half of a [`HelperConn`]. Dropping it kills and reaps the child.
+pub struct HelperRx {
+    child: Child,
+    stdout: BufReader<ChildStdout>,
+}
+
 /// A running helper and its two pipes. Dropping it kills and reaps the child.
 pub struct HelperConn {
-    child: Child,
-    stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
+    tx: HelperTx,
+    rx: HelperRx,
 }
 
 /// Starts the helper as [`launch_plan`] says.
@@ -87,10 +98,14 @@ pub fn spawn_helper() -> Result<HelperConn> {
 }
 
 impl HelperConn {
+    /// The helper runs in its own process group, so a Ctrl-C at the terminal reaches the caller and not the helper:
+    /// the caller then cancels the jobs and waits for them (PRD §5.4).
+    ///
     /// # Errors
     /// [`Error::Io`] if the process cannot be started.
     pub fn spawn(launch: &Launch) -> Result<Self> {
         let mut child = command(launch)
+            .process_group(0)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
@@ -99,12 +114,36 @@ impl HelperConn {
         let stdin = child.stdin.take().ok_or_else(|| Error::Io("helper stdin".into()))?;
         let stdout = child.stdout.take().ok_or_else(|| Error::Io("helper stdout".into()))?;
         Ok(Self {
-            child,
-            stdin,
-            stdout: BufReader::new(stdout),
+            tx: HelperTx { stdin },
+            rx: HelperRx {
+                child,
+                stdout: BufReader::new(stdout),
+            },
         })
     }
 
+    /// Splits into the two halves, so one thread can block reading while another sends `Cancel`.
+    #[must_use]
+    pub fn split(self) -> (HelperTx, HelperRx) {
+        (self.tx, self.rx)
+    }
+
+    /// # Errors
+    /// [`Error::Io`] if the helper is gone.
+    pub fn send(&mut self, msg: &ClientMsg) -> Result<()> {
+        self.tx.send(msg)
+    }
+
+    /// See [`HelperRx::recv`].
+    ///
+    /// # Errors
+    /// [`Error::NotAuthorised`], or [`Error::Io`] for a read failure or a message that does not parse.
+    pub fn recv(&mut self) -> Result<Option<HelperMsg>> {
+        self.rx.recv()
+    }
+}
+
+impl HelperTx {
     /// # Errors
     /// [`Error::Io`] if the helper is gone.
     pub fn send(&mut self, msg: &ClientMsg) -> Result<()> {
@@ -113,7 +152,9 @@ impl HelperConn {
             .and_then(|()| self.stdin.flush())
             .map_err(|e| Error::Io(format!("writing to the helper: {e}")))
     }
+}
 
+impl HelperRx {
     /// The next message, or `None` when the helper closed its output. If it exited as `pkexec` does for a refused
     /// authorisation, that is [`Error::NotAuthorised`].
     ///
@@ -146,7 +187,7 @@ impl HelperConn {
     }
 }
 
-impl Drop for HelperConn {
+impl Drop for HelperRx {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();

@@ -16,7 +16,9 @@ mod spawn;
 mod udisks;
 #[cfg(target_os = "linux")]
 pub use linux::LinuxPlatform;
-pub use spawn::{HELPER_INSTALL_PATH, HelperConn, Launch, is_not_authorised, launch_plan, spawn_helper};
+pub use spawn::{
+    HELPER_INSTALL_PATH, HelperConn, HelperRx, HelperTx, Launch, is_not_authorised, launch_plan, spawn_helper,
+};
 
 /// The platform this build runs on.
 #[cfg(target_os = "linux")]

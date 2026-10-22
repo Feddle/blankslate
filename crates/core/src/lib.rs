@@ -6,6 +6,8 @@
 pub mod classify;
 pub mod discover;
 pub mod error;
+pub mod history;
+pub mod jobs;
 pub mod model;
 pub mod platform;
 pub mod protocol;
