@@ -4,7 +4,9 @@
 use std::io::{self, ErrorKind, Write};
 use std::sync::mpsc;
 
+use blankslate_core::Error;
 use blankslate_core::platform::Platform;
+use blankslate_core::unmount::{UnmountError, unmount_device};
 
 use crate::exit::Exit;
 use crate::list::{DeviceList, build, render_human, render_json, render_show, render_show_json};
@@ -25,6 +27,10 @@ pub enum CliError {
     Io(io::Error),
     /// An unknown device, or a name that matches several.
     Usage(String),
+    /// The safety gate calls the device protected.
+    Refused(String),
+    /// Polkit or `UDisks2` said no.
+    NotAuthorised,
 }
 
 impl CliError {
@@ -34,6 +40,8 @@ impl CliError {
         match self {
             CliError::Discovery(_) => Exit::Discovery,
             CliError::Usage(_) => Exit::Usage,
+            CliError::Refused(_) => Exit::Refused,
+            CliError::NotAuthorised => Exit::NotAuthorised,
             CliError::Io(e) if e.kind() == ErrorKind::BrokenPipe => Exit::Ok,
             CliError::Io(_) => Exit::Failed,
         }
@@ -48,7 +56,8 @@ impl CliError {
     #[must_use]
     pub fn message(&self) -> Option<String> {
         match self {
-            CliError::Discovery(m) | CliError::Usage(m) => Some(m.clone()),
+            CliError::Discovery(m) | CliError::Usage(m) | CliError::Refused(m) => Some(m.clone()),
+            CliError::NotAuthorised => Some("not authorised to unmount (polkit refused)".into()),
             CliError::Io(e) if e.kind() == ErrorKind::BrokenPipe => None,
             CliError::Io(e) => Some(format!("write failed: {e}")),
         }
@@ -74,6 +83,31 @@ pub fn show<P: Platform>(platform: &P, query: &str, json: bool, out: &mut impl W
         writeln!(out, "{}", render_show_json(entry))?;
     } else {
         write!(out, "{}", render_show(entry))?;
+    }
+    out.flush()?;
+    Ok(())
+}
+
+/// Unmounts every mounted partition of one device through `UDisks2`, as the user. A protected device is refused (3).
+pub fn unmount<P: Platform>(platform: &P, query: &str, out: &mut impl Write) -> Result<(), CliError> {
+    let snapshot = discovery(platform.snapshot())?;
+    let list = build(&snapshot);
+    let entry = resolve(&list, query).map_err(|e| CliError::Usage(e.to_string()))?;
+    match unmount_device(platform, &snapshot, &entry.device) {
+        Ok(released) if released.is_empty() => writeln!(out, "{}: nothing is mounted", entry.device.display_tag)?,
+        Ok(released) => {
+            for mount_point in released {
+                writeln!(out, "{}: unmounted {mount_point}", entry.device.display_tag)?;
+            }
+        }
+        Err(UnmountError::Refused(reason)) => {
+            return Err(CliError::Refused(format!(
+                "{} is protected ({reason:?}); it is never unmounted",
+                entry.device.display_tag
+            )));
+        }
+        Err(UnmountError::Platform(Error::NotAuthorised)) => return Err(CliError::NotAuthorised),
+        Err(UnmountError::Platform(e)) => return Err(CliError::Discovery(e.to_string())),
     }
     out.flush()?;
     Ok(())

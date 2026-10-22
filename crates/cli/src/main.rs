@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use blankslate::exit::{self, Exit};
-use blankslate::run::{CliError, Opts, run, show};
+use blankslate::run::{CliError, Opts, run, show, unmount};
 use blankslate_core::platform::{self, Platform};
 use blankslate_core::scrub::scrub;
 use clap::{Parser, Subcommand};
@@ -37,6 +37,12 @@ enum Command {
         /// Print JSON (schema 2) instead of text.
         #[arg(long)]
         json: bool,
+    },
+    /// Unmount every mounted partition of one device through `UDisks2`, as you, without root.
+    #[command(after_help = exit::HELP)]
+    Unmount {
+        /// A by-id path, a display-tag suffix, a serial or a kernel name (kernel names only look a device up).
+        device: String,
     },
     /// Dev only: write this machine's system snapshot as a test fixture.
     #[command(hide = true)]
@@ -97,6 +103,9 @@ fn main() -> ExitCode {
         }
         Some(Command::Show { device, json }) => {
             finish(show(&platform::current(), &device, json, &mut std::io::stdout().lock()))
+        }
+        Some(Command::Unmount { device }) => {
+            finish(unmount(&platform::current(), &device, &mut std::io::stdout().lock()))
         }
         Some(Command::CaptureSnapshot { out, raw, note }) => match capture_snapshot(out, raw, note) {
             Ok(()) => ExitCode::SUCCESS,

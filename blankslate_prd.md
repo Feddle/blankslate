@@ -302,6 +302,9 @@ blankslate record <job-id> [--html FILE | --json FILE]
   and `reason` for `protected`. Greyed devices stay in `protected` in the JSON.
 - `show <device>` prints the same block as `list`, then the kernel name, by-id path, serial, bus path and sector sizes, then a line per block or reason; each warning is in the block.
   `show --json` prints `{ "schema": 2, "device": <entry> }`.
+- `unmount <device>` unmounts every mounted partition of one device through UDisks2, as the user, and prints each mount
+  point released ("nothing is mounted" when none). Exit 0 when everything is unmounted, 2 for an unknown or ambiguous
+  device, 3 for a protected device (nothing is unmounted), 4 when polkit or UDisks2 refuses, 5 for any other failure.
 - `--ack-large <tag-suffix>` acknowledges, per device, that it is over 512 GB; it is separate from `--confirm`.
 - Several devices in one `wipe` run in parallel; human output is one live line per device, `--json` is a stream of
   progress events.
