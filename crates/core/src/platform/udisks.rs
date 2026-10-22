@@ -1,5 +1,5 @@
-//! Unmounting through `UDisks2` (PRD §3.2, §5.2): the user's own session asks the system service, so no root is needed
-//! and polkit decides. The only method called is `Filesystem.Unmount`, without options (no `force`).
+//! Unmounting through `UDisks2` (PRD §3.2, §5.2): the user's own session asks the service on the system bus, so no
+//! root is needed and polkit decides. The only method called is `Filesystem.Unmount`, without options (no `force`).
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -86,12 +86,41 @@ fn unmount_one(conn: &Connection, kernel_name: &str) -> Result<()> {
     }
 }
 
-pub(super) fn unmount_on_session_bus(device: &Device) -> Result<Vec<String>> {
-    // Nothing mounted: do not even connect, so a missing session bus cannot fail a no-op.
+/// The D-Bus bus a connection is made on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Bus {
+    // Not used for UDisks2, which is a system service; kept so the choice is explicit and testable.
+    #[allow(dead_code)]
+    Session,
+    System,
+}
+
+impl Bus {
+    fn label(self) -> &'static str {
+        match self {
+            Bus::Session => "session",
+            Bus::System => "system",
+        }
+    }
+}
+
+/// `UDisks2` is a system-bus service (the session bus has no `org.freedesktop.UDisks2`): the one place the bus is chosen.
+const UNMOUNT_BUS: Bus = Bus::System;
+
+fn connect(bus: Bus) -> Result<Connection> {
+    match bus {
+        Bus::Session => Connection::session(),
+        Bus::System => Connection::system(),
+    }
+    .map_err(|e| Error::Unmount(format!("{} bus: {e}", bus.label())))
+}
+
+pub(super) fn unmount_on_system_bus(device: &Device) -> Result<Vec<String>> {
+    // Nothing mounted: do not even connect, so a missing bus cannot fail a no-op.
     if device.mount_points.is_empty() && device.partitions.iter().all(|p| p.mount_points.is_empty()) {
         return Ok(Vec::new());
     }
-    let conn = Connection::session().map_err(|e| Error::Unmount(format!("session bus: {e}")))?;
+    let conn = connect(UNMOUNT_BUS)?;
     unmount_over(&conn, device)
 }
 
@@ -240,7 +269,14 @@ mod tests {
             Vec::<String>::new()
         );
         assert!(calls.lock().unwrap().is_empty());
-        assert_eq!(unmount_on_session_bus(&device(vec![])).unwrap(), Vec::<String>::new());
+        assert_eq!(unmount_on_system_bus(&device(vec![])).unwrap(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn unmount_talks_to_the_system_bus() {
+        // UDisks2 is a system-bus service: on the session bus every real unmount fails (bs-yo63).
+        assert_eq!(UNMOUNT_BUS, Bus::System);
+        assert_eq!(UNMOUNT_BUS.label(), "system");
     }
 
     fn one_mounted() -> Device {

@@ -12,7 +12,7 @@ pub enum Error {
     Monitor(String),
     /// Polkit or `pkexec` refused: the helper could not be authorised (exit 126 or 127), or `UDisks2` would not unmount.
     NotAuthorised,
-    /// `UDisks2` could not unmount (busy, no session bus, an unexpected answer).
+    /// `UDisks2` could not unmount (busy, no system bus, an unexpected answer).
     Unmount(String),
 }
 

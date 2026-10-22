@@ -28,7 +28,7 @@ Design: `plans/m1-safe-cli-wipes/implementation-plan.md` N1 (unchanged). Scope: 
 
 ## Progress
 
-- [ ] `Bus`, `UNMOUNT_BUS`, `connect`; rename to `unmount_on_system_bus`; update `linux.rs` caller; doc wording
-- [ ] Regression tests (`UNMOUNT_BUS` is System, bus labels); nothing-mounted test uses the new name
+- [x] `Bus`, `UNMOUNT_BUS`, `connect`; rename to `unmount_on_system_bus`; update `linux.rs` caller; doc wording
+- [x] Regression tests (`UNMOUNT_BUS` is System, bus labels); nothing-mounted test uses the new name
 - [ ] Live loop check recorded in bead notes (bs-yo63)
 - [ ] `scripts/verify` green; commit citing bs-yo63 and PRD §3.2, §5.2, §8; rebase, push to main

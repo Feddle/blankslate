@@ -186,7 +186,7 @@ fn open_by_entries(pid: u32, comm: &str, mut numbers: Vec<String>) -> Vec<OpenBy
 
 impl Platform for LinuxPlatform {
     fn unmount(&self, device: &Device) -> Result<Vec<String>> {
-        super::udisks::unmount_on_session_bus(device)
+        super::udisks::unmount_on_system_bus(device)
     }
 
     fn snapshot(&self) -> Result<SystemSnapshot> {
