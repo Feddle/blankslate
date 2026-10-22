@@ -24,7 +24,7 @@ export function device(spec: DeviceSpec): Device {
       capacity_bytes: spec.bytes,
       logical_sector: 512,
       physical_sector: 512,
-      by_id: null,
+      by_id: `/dev/disk/by-id/mock-${spec.id}`,
       sysfs_path: `/sys/devices/mock/${spec.id}`,
     },
     display_tag: spec.tag,

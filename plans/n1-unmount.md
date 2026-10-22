@@ -80,7 +80,7 @@ Spec: PRD §3.2, §5.2, §8, §9.1, requirements story 3. Design: `plans/m1-safe
 - [x] `core::unmount::unmount_device` with the Protected refusal
 - [x] core tests on the p2p fake bus (paths, only `Unmount`, error mapping, refusal)
 - [x] `blankslate unmount` and exit codes 0/2/3/4/5, tests, PRD §8 line
-- [ ] Tauri command `unmount`, bindings regenerated, capability decision recorded
-- [ ] `Backend.unmount`, mock and Tauri backends, *Unmount* button, `display.ts` comment
-- [ ] Playwright scenario and screenshots viewed
+- [x] Tauri command `unmount`, bindings regenerated, capability decision recorded
+- [x] `Backend.unmount`, mock and Tauri backends, *Unmount* button, `display.ts` comment
+- [x] Playwright scenario and screenshots viewed
 - [ ] `scripts/verify` green (record the wall time), rebased on origin/main

@@ -10,5 +10,10 @@ export const tauriBackend: Backend = {
     if (result.status === "error") throw new Error(result.error);
     return result.data;
   },
+  unmount: async (byId) => {
+    const result = await commands.unmount(byId);
+    if (result.status === "error") throw new Error(result.error);
+    return result.data;
+  },
   onDevicesChanged: async (cb) => events.devicesChanged.listen((event) => cb(event.payload)),
 };

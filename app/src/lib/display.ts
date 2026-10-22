@@ -86,8 +86,7 @@ export function reasonText(reason: Reason): string {
 
 /**
  * What the user can do about a protected device, keyed only on the core's reason. Static text: it makes no safety
- * decision and reads no device field. PRD 9.1's amber "resolvable block" with an *Unmount* fix has no verdict in M0;
- * it arrives with the M1 gate.
+ * decision and reads no device field. The amber "resolvable block" (`blockFixText`) has its *Unmount* action on the card.
  */
 export function fixText(reason: Reason): string {
   switch (reason.reason) {

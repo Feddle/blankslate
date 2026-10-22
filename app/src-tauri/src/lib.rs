@@ -7,6 +7,8 @@ use std::sync::{Mutex, mpsc};
 use std::thread;
 
 use blankslate_core::platform::{Platform, WatchHandle, current};
+use blankslate_core::unmount::{UnmountError, unmount_device};
+use blankslate_core::{Error, discover};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{Manager, Wry};
@@ -43,11 +45,28 @@ fn list_devices(state: tauri::State<'_, MonitorState>) -> Result<DeviceList, Str
     Ok(list)
 }
 
+/// Unmounts every mounted partition of the device with this by-id path, through the core (which refuses a protected
+/// device). The list refreshes from the udev event the unmount causes. Returns the mount points released.
+#[tauri::command(async)]
+#[specta::specta]
+fn unmount(by_id: String) -> Result<Vec<String>, String> {
+    let platform = current();
+    let snapshot = platform.snapshot().map_err(|e| e.to_string())?;
+    let device = discover(&snapshot)
+        .into_iter()
+        .find(|d| d.fingerprint.by_id.as_deref() == Some(by_id.as_str()))
+        .ok_or_else(|| format!("{by_id} is no longer connected"))?;
+    unmount_device(&platform, &snapshot, &device).map_err(|e| match e {
+        UnmountError::Platform(Error::NotAuthorised) => "Not authorised to unmount this device.".to_string(),
+        other => other.to_string(),
+    })
+}
+
 /// The command and event registry shared by the runtime and the bindings export, so they cannot disagree.
 #[must_use]
 pub fn bindings_builder() -> Builder<Wry> {
     Builder::<Wry>::new()
-        .commands(collect_commands![list_devices])
+        .commands(collect_commands![list_devices, unmount])
         .events(collect_events![DevicesChanged])
 }
 

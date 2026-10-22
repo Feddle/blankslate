@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { setContext } from "svelte";
   import { getBackend } from "./ipc";
   import type { DeviceList, DevicesChanged } from "./ipc/bindings";
   import { groupDevices } from "./lib/display";
@@ -9,6 +10,7 @@
   import { screen } from "./state/screen.svelte";
 
   const backend = getBackend();
+  setContext("backend", backend);
 
   // `stale` is set when a refresh failed after the list was shown: the list stays, with a notice, until an ok update.
   type State =

@@ -112,14 +112,15 @@ test.describe("content", () => {
 test.describe("verdict rendering", () => {
   test.use({ viewport: viewports[1] });
 
-  test("a blocked device gets the amber badge and each block's text, with no action", async ({ page }) => {
+  test("a blocked device gets the amber badge and each block's text, with Unmount only for a mounted block", async ({ page }) => {
     await page.goto("/?scenario=blocked");
     const card = page.getByRole("article", { name: /SanDisk Ultra 32 GB.*Blocked/ });
     const badge = card.getByRole("button", { name: /^Blocked: Mounted at/ });
     await expect(badge).toHaveClass(/bg-warn-bg/);
     await badge.click();
     await expect(card.getByRole("list", { name: "Blocks" }).getByRole("listitem")).toHaveText(["Mounted at /media/ana/PHOTOS"]);
-    await expect(card.getByRole("button")).toHaveCount(1);
+    await expect(card.getByRole("button")).toHaveCount(2);
+    await expect(card.getByRole("button", { name: "Unmount" })).toBeVisible();
     const two = page.getByRole("article", { name: /Built-in reader SD/ });
     await two.getByRole("button", { name: /^Blocked: / }).click();
     await expect(two.getByRole("listitem").filter({ hasText: /^(Mounted|Open by)/ })).toHaveText([
@@ -190,4 +191,45 @@ test.describe("motion", () => {
     await expect.poll(() => card.evaluate((el) => getComputedStyle(el).transform)).toBe("matrix(1, 0, 0, 1, 0, -1)");
     await context.close();
   });
+});
+
+test.describe("unmount", () => {
+  for (const theme of themes) {
+    test.describe(theme, () => {
+      test.use({ colorScheme: theme, viewport: viewports[0], reducedMotion: "reduce" });
+
+      test("the amber badge's Unmount clears the mounted block and the list refreshes", async ({ page }) => {
+        await page.goto("/?scenario=blocked");
+        const card = page.getByRole("article", { name: /^SanDisk Ultra 32 GB/ });
+        await expect(card).toContainText("Mounted at /media/ana/PHOTOS");
+        await card.getByRole("button", { name: /^Blocked: / }).click();
+        await expect(card.getByRole("list", { name: "Blocks" })).toContainText("Mounted at /media/ana/PHOTOS");
+        await page.screenshot({ path: shot(`unmount-before-${theme}`), fullPage: true });
+
+        await card.getByRole("button", { name: "Unmount" }).click();
+
+        // The mock answers with a devices_changed update: the card is now wipeable and has no mount line.
+        await expect(card.getByText("Mounted at")).toHaveCount(0);
+        await expect(card.getByRole("button", { name: "Unmount" })).toHaveCount(0);
+        await expect(page.getByRole("article", { name: /^SanDisk Ultra 32 GB.*Removable$/ })).toBeVisible();
+        await page.screenshot({ path: shot(`unmount-after-${theme}`), fullPage: true });
+      });
+
+      test("a device with an open-by block keeps it after Unmount and only the mounted line goes", async ({ page }) => {
+        await page.goto("/?scenario=blocked");
+        const card = page.getByRole("article", { name: /^Built-in reader SD 64 GB/ });
+        await card.getByRole("button", { name: /^Blocked: / }).click();
+        await card.getByRole("button", { name: "Unmount" }).click();
+        await expect(card.getByText("Mounted at")).toHaveCount(0);
+        await expect(card.getByRole("list", { name: "Blocks" })).toContainText("Open by rsync");
+      });
+
+      test("devices without a mounted block have no Unmount button", async ({ page }) => {
+        await page.goto("/?scenario=blocked");
+        const card = page.getByRole("article").filter({ has: page.getByRole("button", { name: /over 512 GB/ }) });
+        await card.getByRole("button", { name: /^Blocked: / }).click();
+        await expect(card.getByRole("button", { name: "Unmount" })).toHaveCount(0);
+      });
+    });
+  }
 });

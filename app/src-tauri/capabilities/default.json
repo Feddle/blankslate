@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Listen for and stop listening to events; nothing else (invariant 5). Rust-to-JS emits need no permission.",
+  "description": "Listen for and stop listening to events, read the device list and unmount a device; nothing else (invariant 5). Rust-to-JS emits need no permission.",
   "windows": ["main"],
-  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "allow-list-devices", "allow-unmount"]
 }

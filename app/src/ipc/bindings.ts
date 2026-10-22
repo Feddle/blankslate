@@ -7,6 +7,11 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 export const commands = {
 	/**  Reads the OS once and classifies it. `async` so the sysfs/udev/proc reads run off the main thread. */
 	listDevices: () => typedError<DeviceList, string>(__TAURI_INVOKE("list_devices")),
+	/**
+	 *  Unmounts every mounted partition of the device with this by-id path, through the core (which refuses a protected
+	 *  device). The list refreshes from the udev event the unmount causes. Returns the mount points released.
+	 */
+	unmount: (byId: string) => typedError<string[], string>(__TAURI_INVOKE("unmount", { byId })),
 };
 
 /** Events */

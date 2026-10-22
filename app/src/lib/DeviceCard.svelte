@@ -2,6 +2,8 @@
   import Check from "lucide-svelte/icons/check";
   import ChevronDown from "lucide-svelte/icons/chevron-down";
   import Lock from "lucide-svelte/icons/lock";
+  import { getContext } from "svelte";
+  import type { Backend } from "../ipc/backend";
   import type { DeviceEntry } from "../ipc/bindings";
   import { blockFixText, blockLines, fixText, isGreyed, formatCapacity, mediaLabel, mountPoints, partitionLabels, transportLabel, verdictBadge } from "./display";
   import MediaIcon from "./MediaIcon.svelte";
@@ -20,6 +22,27 @@
   const greyed = $derived(isGreyed(entry));
   const detailsId = $derived(`why-${device.fingerprint.sysfs_path.replace(/[^a-zA-Z0-9]/g, "-")}`);
   let explained = $state(false);
+
+  const backend = getContext<Backend>("backend");
+  const byId = $derived(device.fingerprint.by_id);
+  // Whether to offer the fix is the core's block, not a guess from the device: only a `mounted` block gets *Unmount*.
+  const canUnmount = $derived(verdict.verdict === "blocked" && verdict.blocks.some((b) => b.block === "mounted") && byId !== null);
+  let unmounting = $state(false);
+  let unmountError = $state<string | null>(null);
+
+  async function unmount() {
+    if (byId === null) return;
+    unmounting = true;
+    unmountError = null;
+    try {
+      await backend.unmount(byId);
+      // The card updates from the `devices_changed` event the unmount causes.
+    } catch (e) {
+      unmountError = e instanceof Error ? e.message : String(e);
+    } finally {
+      unmounting = false;
+    }
+  }
 </script>
 
 <article
@@ -69,6 +92,19 @@
         <p class="font-medium">{badge.detail}</p>
       {/if}
       <p>{verdict.verdict === "protected" ? fixText(verdict.reason) : blockFixText(verdict.blocks)}</p>
+      {#if canUnmount}
+        <button
+          type="button"
+          class="mt-2 rounded-sm border border-border-strong bg-surface px-3 py-1 text-sm font-medium text-text disabled:opacity-60"
+          disabled={unmounting}
+          onclick={unmount}
+        >
+          {unmounting ? "Unmounting…" : "Unmount"}
+        </button>
+        {#if unmountError}
+          <p class="mt-2 font-medium" role="alert">{unmountError}</p>
+        {/if}
+      {/if}
     </div>
   {:else}
     <p class={`inline-flex w-fit max-w-full items-center gap-1.5 rounded-sm px-2 py-1 text-sm font-medium ${badgeClass}`}>

@@ -40,20 +40,42 @@ export function mockBackend(requested: string | null): Backend {
       listDevices: async () => {
         throw new Error(`Unknown mock scenario "${name}" (known: ${known})`);
       },
+      unmount: async () => {
+        throw new Error(`Unknown mock scenario "${name}"`);
+      },
       onDevicesChanged: async () => () => {},
     };
   }
+  // The mock's own copy of the list, so an unmount can change it. Updates from `steps` carry their own lists.
+  let current: DeviceList = structuredClone(scenario.list ?? { entries: [], empty_slots: [], updates_unavailable: null });
+  let subscriber: ((update: DevicesChanged) => void) | null = null;
   return {
     kind: "mock",
     label: name,
     listDevices: async () => {
       if (scenario.error !== undefined) throw new Error(scenario.error);
-      return scenario.list ?? { entries: [], empty_slots: [], updates_unavailable: null };
+      return current;
+    },
+    // Stands in for the core: the device loses its mounted block and the "udev event" delivers the new list.
+    unmount: async (byId) => {
+      const entry = current.entries.find((e) => e.device.fingerprint.by_id === byId);
+      if (entry === undefined) throw new Error(`${byId} is no longer connected`);
+      const released = entry.device.partitions.flatMap((p) => p.mount_points);
+      entry.device.partitions.forEach((p) => (p.mount_points = []));
+      if (entry.verdict.verdict === "blocked") {
+        const blocks = entry.verdict.blocks.filter((b) => b.block !== "mounted");
+        entry.verdict = blocks.length > 0 ? { ...entry.verdict, blocks } : { verdict: "wipeable", warnings: entry.verdict.warnings };
+      }
+      const update: DevicesChanged = { status: "ok", list: structuredClone(current) };
+      setTimeout(() => subscriber?.(update), 50);
+      return released;
     },
     onDevicesChanged: async (cb) => {
+      subscriber = cb;
       const timers = (scenario.steps ?? []).map((s) => setTimeout(() => cb(s.update), s.afterMs));
       window.__blankslateMock = { push: cb };
       return () => {
+        subscriber = null;
         timers.forEach(clearTimeout);
         delete window.__blankslateMock;
       };
