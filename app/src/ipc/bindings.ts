@@ -53,7 +53,10 @@ export type EmptySlot = {
 	platform: PlatformDetail,
 };
 
-/**  PRD §4.2. Compared by the helper right before it opens a device (M1), so it derives `Eq`. */
+/**
+ *  PRD §4.2. Compared by the helper right before it opens a device (M1), so it derives `Eq`. It travels in the helper
+ *  protocol, so an unknown field (a smuggled path, say) is an error.
+ */
 export type Fingerprint = {
 	transport: Transport,
 	bus_path: string | null,
