@@ -21,8 +21,9 @@ a stub that prints its version. Nothing can wipe yet.
 
 M1 makes blankslate wipe, from the CLI, safely. This needs four things: the full safety gate of PRD §5, the privileged
 helper and its protocol (§3.1), the wipe engine with every method and verify (§6), and parallel jobs with history (§7).
-The exit criteria are in PRD §12. Several loop devices (test build) and real sticks wipe in parallel from the CLI with
-full verify. Every hard refusal is proven by a fixture. The helper refuses a stale fingerprint.
+The exit criteria are in PRD §12. Several loop devices (test build) wipe in parallel from the CLI with full verify.
+Every hard refusal is proven by a fixture. The helper refuses a stale fingerprint. Real sticks moved to M2's exit
+(operator, 2026-10-22), together with the `pkexec` run of the installed helper.
 
 Six beads from M0 are folded in: bs-702, bs-5nl, bs-ae7, bs-eeb, bs-6nq and bs-ynz.
 
@@ -170,10 +171,10 @@ Six beads from M0 are folded in: bs-702, bs-5nl, bs-ae7, bs-eeb, bs-6nq and bs-y
 
 - **Machine (2026-10-22).** 6 cores, 15 GB RAM, 77 GB free on `/`. `pkexec`, `mkfs.exfat` and `mkfs.fat` are
   installed. The loop wrapper and its NOPASSWD rule are installed and checked (`scripts/host/`, PRD §13.4). No USB
-  storage is attached to the VM; the exit review needs the operator to pass real sticks through.
+  storage is attached to the VM. M1 needs none: the real-stick run is at M2's exit (operator, 2026-10-22).
 - **Agents have no root.** The loop suite runs as the user against devices the wrapper hands out. Installing the
-  helper at a fixed root-owned path with the polkit action, for the real-stick run, is an operator step at the exit
-  review.
+  helper at a fixed root-owned path with the polkit action, for the real-stick run, is an operator step at M2's exit.
+  M1 builds and unit-tests the `pkexec` path but never runs it.
 - **Invariants.** These hold throughout (`docs/invariants.md`):
   - Only the helper opens a block device for writing. In M1 it also does all reads of device contents (verify).
   - OS code lives in `core::platform` and the helper's `RawDevice` only.

@@ -383,23 +383,21 @@ Main is `bb7a8e7` (M0 closed; PRD §13.4 amended 2026-10-22).
 
 ### X. Exit review (PRD §12 M1)
 
-- **Operator steps (root):**
-  1. Install the helper and the policy:
-     ```
-     sudo install -o root -m 0755 <target>/release/blankslate-helper /usr/libexec/blankslate/
-     sudo install -m 0644 packaging/polkit/org.blankslate.wipe.policy /usr/share/polkit-1/actions/
-     ```
-  2. Pass 2-3 real USB sticks or SD cards through to the VM.
-- **Run on the real devices:**
-  1. `blankslate list --all`, `show` and `--json`.
+- **No real sticks and no operator steps in M1** (operator, 2026-10-22). The real-stick run and the `pkexec` run of the
+  installed helper move to M2's exit (PRD §12).
+- **Run on this machine, test build, loop devices from the wrapper:**
+  1. `blankslate list --all`, `show` and `--json` (vda protected as the system disk; snap loops refused; wrapper loops
+     wipeable).
   2. A dry run.
-  3. A real `wipe` of all of them in parallel with `zero` and full verify, through `pkexec`, then `random` and
-     sampled verify on one.
-  4. Replug one between confirmation and the grace end, which must be refused as stale.
-  5. Unplug one mid-wipe; the others finish.
+  3. A `wipe` of 4 loops in parallel with `zero` and full verify, then `random` with sampled verify on one.
+  4. A stale fingerprint: detach and re-attach between confirmation and the end of the grace period. It must be
+     refused.
+  5. A detach mid-wipe; the others finish.
   6. `history`.
-- **Measure and record:** throughput per stick against `dd bs=4M oflag=direct` (target ≥ 95%), and helper RSS per
-  active device (≤ 16 MiB).
+  7. The release build's `blankslate wipe` against a wrapper loop is refused (no `test-devices` code), and its helper
+     spawn goes through `pkexec`. Run it with `--dry-run` only.
+- **Measure and record:** throughput per loop against `dd bs=4M oflag=direct` (loops are page-cache backed, so it is
+  a sanity figure, not the §3.4 target), and helper RSS per active device (≤ 16 MiB).
 - **Review in the bead notes:** requirements stories 1-9 item by item, pass or miss with evidence, and the list of
   every §5.1 refusal with its fixture. Anything found is filed for M2 with the `m2` label.
 
@@ -426,9 +424,8 @@ because they touch disjoint crates. Plan review is on for G1, E1, P1 and J1, the
 
 ## Open Questions
 
-1. **Real sticks for the exit.** Can you pass 2-3 USB sticks or SD cards you don't mind erasing through to the VM for
-   X, and install the helper and polkit file then? **Proposed: yes, at X only.** Until then, loop devices cover the
-   real-device path in every verify.
+1. ~~Real sticks for the exit.~~ **Settled 2026-10-22: dropped from M1.** The PRD §12 M1 exit criterion is loop devices
+   only, and the real-stick parallel wipe through `pkexec` and the installed helper is added to M2's exit criteria.
 2. **Fuzzing.** PRD §11 asks for "a fuzz target for the parser". `cargo-fuzz` needs a nightly toolchain, and the repo
    pins stable. **Proposed: a std-only mutation fuzz test inside `cargo test`, in the style of the property tests;**
    a `cargo-fuzz` target can come later if wanted.

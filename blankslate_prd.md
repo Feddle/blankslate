@@ -371,8 +371,8 @@ blankslate record <job-id> [--html FILE | --json FILE]
 | Milestone | Scope | Exit criteria |
 | :--- | :--- | :--- |
 | **M0: Scaffold** | Rust toolchain on this machine, the cargo workspace (core, helper, CLI), the Tauri 2 + Svelte app shell, `verify`, CLAUDE.md, the platform traits | `verify` is green. `blankslate list` prints this machine's devices, read-only, with the system disk protected. The app window opens and shows the same list. |
-| **M1: Safe CLI wipes** | Safety gate with its fixtures, the polkit helper and protocol, the wipe engine, all methods and verify, parallel jobs, history | Several loop devices (test build) and real sticks wipe in parallel from the CLI with full verify; every hard refusal is proven by a fixture; the helper refuses a stale fingerprint. |
-| **M2: The desktop app** | Device cards with hotplug, the erase sheet and confirmation, live parallel progress, done states, history, settings, themes | The whole flow of section 9 works on real devices; Playwright covers every screen; the operator signs off the look. |
+| **M1: Safe CLI wipes** | Safety gate with its fixtures, the polkit helper and protocol, the wipe engine, all methods and verify, parallel jobs, history | Several loop devices (test build) wipe in parallel from the CLI with full verify; every hard refusal is proven by a fixture; the helper refuses a stale fingerprint. (Real sticks moved to M2's exit, operator 2026-10-22.) |
+| **M2: The desktop app** | Device cards with hotplug, the erase sheet and confirmation, live parallel progress, done states, history, settings, themes | The whole flow of section 9 works on real devices; real sticks also wipe in parallel from the CLI with full verify through `pkexec` and the installed helper (moved from M1, operator 2026-10-22); Playwright covers every screen; the operator signs off the look. |
 | **M3: Polish & ship** | Post-wipe format, wipe records (HTML/PDF), notifications, accessibility pass, `.deb` and AppImage | Installs from the `.deb` on a clean Ubuntu, wipes and formats a stick, exports a record. |
 | **Later** | The Windows port (section 3.3), Secure Erase for drives that support it | — |
 
