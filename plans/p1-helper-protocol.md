@@ -159,4 +159,4 @@ here. This file holds what that design leaves open, the decisions, and the Progr
 - [x] helper manifest (core dep, serde_json, `test-devices`), `gate.rs` (`admit`), `wire.rs`
 - [x] helper `session.rs` and `main.rs` (Plan, Start with second snapshot, Cancel, Bye, no paths)
 - [x] `tests/session.rs` cases listed above, plus review 2, 3 and 5 cases; `tests/binary.rs` (review 7)
-- [x] `docs/invariants.md` line; [ ] `scripts/verify` green, rebase onto origin/main, push, report
+- [x] `docs/invariants.md` line; [x] `scripts/verify` green (51.8 s); rebase, push and report belong to the land step
