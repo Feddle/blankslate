@@ -28,6 +28,9 @@ impl Platform for FixturePlatform {
     fn watch(&self, _tx: std::sync::mpsc::Sender<PlatformEvent>) -> blankslate_core::Result<WatchHandle> {
         Err(Error::Monitor("fixture".into()))
     }
+    fn unmount(&self, _: &blankslate_core::Device) -> blankslate_core::Result<Vec<String>> {
+        Err(Error::Io("wipe tests unmount nothing".into()))
+    }
 }
 
 type SleepHook = Box<dyn FnMut(u64)>;
