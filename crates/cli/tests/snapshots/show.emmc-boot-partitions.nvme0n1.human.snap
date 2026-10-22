@@ -1,0 +1,12 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+Disk 256 GB · ...EA40
+  Connection: NVMe
+  Capacity:   256 GB
+  Media:      Disk
+  Partitions:
+    nvme0n1p1  -  ext4  256 GB  mounted at /
+  Status: Protected - system disk (holds /)
+  Reason: system disk (holds /)

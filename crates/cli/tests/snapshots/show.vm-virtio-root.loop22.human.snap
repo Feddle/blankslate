@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+Disk 12 MB · ...08BD
+  Connection: virtual (loop)
+  Capacity:   12 MB
+  Media:      Virtual device
+  Write-protected
+  Status: Protected - virtual device (loop)
+  Reason: virtual device (loop)

@@ -1,0 +1,12 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+SanDisk Extreme Pro 128 GB · ...6789
+  Connection: USB 3 (5000 Mbit/s)
+  Capacity:   128 GB
+  Media:      USB stick
+  Partitions:
+    sdb2  -  crypto_LUKS  128 GB  not mounted
+  Status: Protected - system disk (holds /)
+  Reason: system disk (holds /)

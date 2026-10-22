@@ -1,0 +1,59 @@
+---
+source: crates/cli/tests/show.rs
+expression: json
+---
+{
+  "schema": 2,
+  "device": {
+    "fingerprint": {
+      "transport": {
+        "kind": "virtio"
+      },
+      "bus_path": "pci-0000:00:04.0",
+      "vendor": null,
+      "model": null,
+      "serial": null,
+      "capacity_bytes": 53687091200,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "by_id": "/dev/disk/by-id/virtio-vdisk1",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:04.0/virtio2/block/vda"
+    },
+    "display_tag": "Disk 54 GB · ...AA35",
+    "media": "disk",
+    "removable_hint": false,
+    "read_only": false,
+    "partitions": [
+      {
+        "name": "vda1",
+        "fs_type": "vfat",
+        "label": null,
+        "capacity_bytes": 1127219200,
+        "mount_points": [
+          "/boot/efi"
+        ]
+      },
+      {
+        "name": "vda2",
+        "fs_type": "ext4",
+        "label": null,
+        "capacity_bytes": 52558806528,
+        "mount_points": [
+          "/"
+        ]
+      }
+    ],
+    "platform": {
+      "kernel_name": "vda",
+      "major_minor": "253:0"
+    },
+    "verdict": "protected",
+    "reason": {
+      "reason": "system_disk",
+      "mounts": [
+        "/",
+        "/boot/efi"
+      ]
+    }
+  }
+}

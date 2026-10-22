@@ -1,0 +1,10 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+Disk 509 GB · ...36D9
+  Connection: virtual (device-mapper)
+  Capacity:   509 GB
+  Media:      Virtual device
+  Status: Protected - system disk (holds /)
+  Reason: system disk (holds /)

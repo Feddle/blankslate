@@ -51,10 +51,10 @@ Design: `plans/m1-safe-cli-wipes/implementation-plan.md`, section "L2" (approved
 
 ## Progress
 
-- [ ] 1. `exit.rs` enum and table, `--help` text on every command, list discovery failure -> 5, exit code tests
-- [ ] 2. `list` schema 2, default-view rule (greyed read-only/no-medium), warnings in human output, snapshots re-reviewed
-- [ ] 3. `resolve.rs` with unit tests
-- [ ] 4. `show` (human and `--json`) with snapshots over every fixture
+- [x] 1. `exit.rs` enum and table, `--help` text on every command, list discovery failure -> 5, exit code tests
+- [x] 2. `list` schema 2, default-view rule (greyed read-only/no-medium), warnings in human output, snapshots re-reviewed
+- [x] 3. `resolve.rs` with unit tests
+- [x] 4. `show` (human and `--json`) with snapshots over every fixture
 - [ ] 5. PRD §8 update
 - [ ] 6. App: bindings check, amber Blocked badge and block list, greyed read-only/no-medium in the grid, Optical text
 - [ ] 7. App: mock scenarios, Playwright (light and dark), screenshots viewed and noted on the bead

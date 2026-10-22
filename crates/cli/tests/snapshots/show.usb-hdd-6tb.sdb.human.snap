@@ -1,0 +1,12 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+WD Elements 25A2 6 TB · ...3334
+  Connection: USB 3 (5000 Mbit/s)
+  Capacity:   6 TB
+  Media:      USB stick
+  Partitions:
+    sdb1  Backup  ntfs  6 TB  not mounted
+  Status: Protected - too large (6 TB)
+  Reason: too large (6 TB)

@@ -1,0 +1,12 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+Disk 512 GB · ...BFC5
+  Connection: NVMe
+  Capacity:   512 GB
+  Media:      Disk
+  Partitions:
+    nvme0n1p1  -  ext4  512 GB  not mounted
+  Status: Protected - not removable (NVMe)
+  Reason: not removable (NVMe)

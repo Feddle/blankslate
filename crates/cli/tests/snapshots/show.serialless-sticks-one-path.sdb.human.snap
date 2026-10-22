@@ -1,0 +1,9 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+Generic Flash Disk 8.0 GB · ...0069
+  Connection: USB 2 (480 Mbit/s)
+  Capacity:   8.0 GB
+  Media:      USB stick
+  Status: Wipeable

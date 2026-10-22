@@ -6,13 +6,9 @@ use std::sync::mpsc;
 
 use blankslate_core::platform::Platform;
 
-use crate::list::{DeviceList, build, render_human, render_json};
-
-/// Exit code for "discovery failed". PRD §8 assigns 4 to "not authorised" for the wipe commands; the two clash and M1
-/// settles it when it adds the full exit-code list.
-pub const EXIT_DISCOVERY: u8 = 4;
-/// Exit code for any other failure (an unwritable stdout).
-pub const EXIT_FAILED: u8 = 1;
+use crate::exit::Exit;
+use crate::list::{DeviceList, build, render_human, render_json, render_show, render_show_json};
+use crate::resolve::resolve;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Opts {
@@ -27,24 +23,32 @@ pub enum CliError {
     Discovery(String),
     /// Writing the output failed.
     Io(io::Error),
+    /// An unknown device, or a name that matches several.
+    Usage(String),
 }
 
 impl CliError {
     /// The process exit code. A closed pipe (`... --watch | head -1`) is the reader's choice, not a failure.
     #[must_use]
-    pub fn exit_code(&self) -> u8 {
+    pub fn exit(&self) -> Exit {
         match self {
-            CliError::Discovery(_) => EXIT_DISCOVERY,
-            CliError::Io(e) if e.kind() == ErrorKind::BrokenPipe => 0,
-            CliError::Io(_) => EXIT_FAILED,
+            CliError::Discovery(_) => Exit::Discovery,
+            CliError::Usage(_) => Exit::Usage,
+            CliError::Io(e) if e.kind() == ErrorKind::BrokenPipe => Exit::Ok,
+            CliError::Io(_) => Exit::Failed,
         }
+    }
+
+    #[must_use]
+    pub fn exit_code(&self) -> u8 {
+        self.exit().code()
     }
 
     /// What to print on stderr, if anything.
     #[must_use]
     pub fn message(&self) -> Option<String> {
         match self {
-            CliError::Discovery(m) => Some(m.clone()),
+            CliError::Discovery(m) | CliError::Usage(m) => Some(m.clone()),
             CliError::Io(e) if e.kind() == ErrorKind::BrokenPipe => None,
             CliError::Io(e) => Some(format!("write failed: {e}")),
         }
@@ -59,6 +63,20 @@ impl From<io::Error> for CliError {
 
 fn discovery<T, E: std::fmt::Display>(r: Result<T, E>) -> Result<T, CliError> {
     r.map_err(|e| CliError::Discovery(e.to_string()))
+}
+
+/// Prints one device: full details, the verdict and every reason, block and warning.
+pub fn show<P: Platform>(platform: &P, query: &str, json: bool, out: &mut impl Write) -> Result<(), CliError> {
+    let snapshot = discovery(platform.snapshot())?;
+    let list = build(&snapshot);
+    let entry = resolve(&list, query).map_err(|e| CliError::Usage(e.to_string()))?;
+    if json {
+        writeln!(out, "{}", render_show_json(entry))?;
+    } else {
+        write!(out, "{}", render_show(entry))?;
+    }
+    out.flush()?;
+    Ok(())
 }
 
 fn print(list: &DeviceList, opts: Opts, out: &mut impl Write) -> io::Result<()> {

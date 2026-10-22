@@ -1,0 +1,10 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+Disk 8.0 GB · ...2F55
+  Connection: virtual (md)
+  Capacity:   8.0 GB
+  Media:      Virtual device
+  Status: Protected - virtual device (md)
+  Reason: virtual device (md)

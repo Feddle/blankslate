@@ -1,0 +1,10 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+Disk 7.0 GB · ...2740
+  Connection: virtual (device-mapper)
+  Capacity:   7.0 GB
+  Media:      Virtual device
+  Status: Protected - virtual device (device-mapper)
+  Reason: virtual device (device-mapper)

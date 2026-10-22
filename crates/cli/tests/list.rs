@@ -42,10 +42,10 @@ fn snapshots_of_every_fixture() {
 }
 
 #[test]
-fn json_carries_schema_1_and_both_groups_for_every_fixture() {
+fn json_carries_schema_2_and_both_groups_for_every_fixture() {
     for name in fixture_names() {
         let v = json(&build(&load(&name)));
-        assert_eq!(v["schema"], 1, "{name}");
+        assert_eq!(v["schema"], 2, "{name}");
         assert!(v["removable"].is_array(), "{name}");
         assert!(v["protected"].is_array(), "{name}");
         assert!(v["empty_slots"].is_array(), "{name}");
@@ -109,18 +109,37 @@ fn luks_root_on_usb_is_protected_as_a_system_disk() {
 }
 
 #[test]
-fn a_write_protected_card_is_hidden_by_default_and_the_hint_says_why() {
+fn a_write_protected_card_is_shown_greyed_by_default_with_its_reason() {
     let list = build(&read_only_stick());
     let v = json(&list);
+    // Greying is a rendering rule: the JSON keeps it in `protected`.
     assert_eq!(names(&v, "removable"), Vec::<String>::new());
     assert!(names(&v, "protected").contains(&"sdb".to_string()));
     let plain = render_human(&list, false);
-    assert!(plain.starts_with("No removable devices found.\n"), "{plain}");
+    assert!(plain.contains("Status: Protected - write-protected"), "{plain}");
+    assert!(!plain.starts_with("No removable devices found."), "{plain}");
     assert!(
-        plain.contains("2 protected devices hidden (1 system disk, 1 read-only), --all shows them"),
+        plain.contains("1 protected device hidden (1 system disk), --all shows them"),
         "{plain}"
     );
-    assert!(render_human(&list, true).contains("Write-protected"));
+    assert!(!plain.contains("sda"), "{plain}");
+    assert!(render_human(&list, true).contains("Status: Protected - system disk"));
+}
+
+#[test]
+fn only_read_only_and_no_medium_on_removable_transports_are_greyed() {
+    use blankslate::list::greyed;
+    let list = build(&read_only_stick());
+    let by_kernel = |k: &str| {
+        list.protected
+            .iter()
+            .find(|e| e.device.platform.kernel_name == k)
+            .unwrap()
+    };
+    assert!(greyed(by_kernel("sdb")));
+    assert!(!greyed(by_kernel("sda")));
+    let hdd = build(&load("usb-hdd-6tb"));
+    assert!(hdd.protected.iter().all(|e| !greyed(e)));
 }
 
 #[test]

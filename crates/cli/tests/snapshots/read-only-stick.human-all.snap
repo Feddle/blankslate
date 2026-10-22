@@ -2,8 +2,6 @@
 source: crates/cli/tests/list.rs
 expression: "render_human(&list, true)"
 ---
-No removable devices found.
-
 ATA Samsung SSD 870 500 GB · ...456A
   Connection: SATA
   Capacity:   500 GB

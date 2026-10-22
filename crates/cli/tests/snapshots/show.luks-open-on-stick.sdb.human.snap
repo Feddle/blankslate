@@ -1,0 +1,12 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+SanDisk Cruzer Blade 16 GB · ...1234
+  Connection: USB 2 (480 Mbit/s)
+  Capacity:   16 GB
+  Media:      USB stick
+  Partitions:
+    sdb1  -  crypto_LUKS  8.0 GB  not mounted
+  Status: Protected - in use (LUKS mapping dm-0)
+  Reason: in use (LUKS mapping dm-0)

@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/show.rs
+expression: json
+---
+{
+  "schema": 2,
+  "device": {
+    "fingerprint": {
+      "transport": {
+        "kind": "virtual",
+        "virtual_kind": "device_mapper"
+      },
+      "bus_path": null,
+      "vendor": null,
+      "model": null,
+      "serial": null,
+      "capacity_bytes": 500000000000,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "by_id": null,
+      "sysfs_path": "/sys/devices/virtual/block/dm-1"
+    },
+    "display_tag": "Disk 500 GB · ...D4C6",
+    "media": "virtual",
+    "removable_hint": false,
+    "read_only": false,
+    "partitions": [],
+    "platform": {
+      "kernel_name": "dm-1",
+      "major_minor": "252:1"
+    },
+    "verdict": "protected",
+    "reason": {
+      "reason": "system_disk",
+      "mounts": [
+        "/"
+      ]
+    }
+  }
+}

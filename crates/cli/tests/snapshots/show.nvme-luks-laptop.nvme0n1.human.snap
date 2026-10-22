@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+WDC PC SN730 512 GB · ...0123
+  Connection: NVMe
+  Capacity:   512 GB
+  Media:      Disk
+  Partitions:
+    nvme0n1p1  -  vfat  1.0 GB  mounted at /boot/efi
+    nvme0n1p2  -  ext4  2.0 GB  mounted at /boot
+    nvme0n1p3  -  crypto_LUKS  509 GB  not mounted
+  Status: Protected - system disk (holds /, /boot, /boot/efi)
+  Reason: system disk (holds /, /boot, /boot/efi)

@@ -1,0 +1,42 @@
+---
+source: crates/cli/tests/show.rs
+expression: json
+---
+{
+  "schema": 2,
+  "device": {
+    "fingerprint": {
+      "transport": {
+        "kind": "sd_mmc"
+      },
+      "bus_path": "pci-0000:02:00.0",
+      "vendor": null,
+      "model": null,
+      "serial": null,
+      "capacity_bytes": 63864569856,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "by_id": null,
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:1c.0/0000:02:00.0/mmc_host/mmc0/mmc0:aaaa/block/mmcblk0"
+    },
+    "display_tag": "SD card 64 GB · ...156C",
+    "media": "sd_card",
+    "removable_hint": false,
+    "read_only": false,
+    "partitions": [
+      {
+        "name": "mmcblk0p1",
+        "fs_type": "exfat",
+        "label": "CAMERA",
+        "capacity_bytes": 63000000000,
+        "mount_points": []
+      }
+    ],
+    "platform": {
+      "kernel_name": "mmcblk0",
+      "major_minor": "179:0"
+    },
+    "verdict": "wipeable",
+    "warnings": []
+  }
+}

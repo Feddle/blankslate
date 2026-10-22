@@ -85,11 +85,11 @@ fn plain_list_prints_once() {
 }
 
 #[test]
-fn a_failing_snapshot_exits_4() {
+fn a_failing_snapshot_exits_5() {
     let p = Fake::new(vec![Err(Error::Incomplete("no mounts".into()))]);
     let (r, out, _) = go(&p, Opts::default());
     let e = r.unwrap_err();
-    assert_eq!(e.exit_code(), 4);
+    assert_eq!(e.exit_code(), 5);
     assert_eq!(e.message().unwrap(), "incomplete system state: no mounts");
     assert_eq!(out, "");
 }
@@ -107,7 +107,7 @@ fn watch_starts_the_monitor_before_the_first_snapshot() {
 fn watch_reprints_on_every_change_separated_by_a_blank_line() {
     let p = Fake::new(vec![Ok(load("vm-virtio-root")), Ok(load("usb-stick-mounted"))]);
     let (r, out, _) = go(&p, WATCH);
-    assert_eq!(r.unwrap_err().exit_code(), 4);
+    assert_eq!(r.unwrap_err().exit_code(), 5);
     let (first, second) = out.split_once("\n\n").expect("two prints");
     assert!(first.starts_with("No removable devices found."), "{out}");
     assert!(second.contains("SanDisk Ultra"), "{out}");
@@ -121,7 +121,7 @@ fn watch_json_is_one_compact_object_per_line() {
     assert_eq!(lines.len(), 2, "{out}");
     for l in lines {
         let v: serde_json::Value = serde_json::from_str(l).unwrap();
-        assert_eq!(v["schema"], 1);
+        assert_eq!(v["schema"], 2);
     }
 }
 
@@ -133,28 +133,28 @@ fn a_snapshot_failing_after_the_first_print_is_reported_and_the_loop_goes_on() {
         Ok(load("usb-stick-mounted")),
     ]);
     let (r, out, err) = go(&p, WATCH);
-    assert_eq!(r.unwrap_err().exit_code(), 4);
+    assert_eq!(r.unwrap_err().exit_code(), 5);
     assert_eq!(err, "blankslate: I/O error: udev busy\n");
     assert!(out.contains("SanDisk Ultra"), "{out}");
 }
 
 #[test]
-fn watch_setup_failure_exits_4_without_a_snapshot() {
+fn watch_setup_failure_exits_5_without_a_snapshot() {
     let mut p = Fake::new(vec![Ok(load("vm-virtio-root"))]);
     p.watch = Err(Error::Monitor("no netlink".into()));
     let (r, out, _) = go(&p, WATCH);
     let e = r.unwrap_err();
-    assert_eq!(e.exit_code(), 4);
+    assert_eq!(e.exit_code(), 5);
     assert_eq!(e.message().unwrap(), "device monitor: no netlink");
     assert_eq!(out, "");
     assert_eq!(*p.log.lock().unwrap(), ["watch"]);
 }
 
 #[test]
-fn the_first_snapshot_failing_in_watch_mode_exits_4() {
+fn the_first_snapshot_failing_in_watch_mode_exits_5() {
     let p = Fake::new(vec![Err(Error::Io("boom".into()))]);
     let (r, _, _) = go(&p, WATCH);
-    assert_eq!(r.unwrap_err().exit_code(), 4);
+    assert_eq!(r.unwrap_err().exit_code(), 5);
 }
 
 struct Closed;
@@ -189,4 +189,33 @@ fn another_write_error_exits_1() {
     let p = Fake::new(vec![Ok(load("usb-stick-mounted"))]);
     let e = run(&p, Opts::default(), &mut Full, &mut Vec::new()).unwrap_err();
     assert_eq!(e.exit_code(), 1);
+}
+
+#[test]
+fn every_exit_code_has_its_number() {
+    use blankslate::exit::Exit;
+    let codes: Vec<u8> = Exit::ALL.iter().map(|e| e.code()).collect();
+    assert_eq!(codes, [0, 1, 2, 3, 4, 5]);
+}
+
+#[test]
+fn error_kinds_map_to_their_codes() {
+    use blankslate::exit::Exit;
+    assert_eq!(CliError::Discovery("x".into()).exit(), Exit::Discovery);
+    assert_eq!(CliError::Usage("x".into()).exit(), Exit::Usage);
+    assert_eq!(CliError::Io(io::Error::other("x")).exit(), Exit::Failed);
+    assert_eq!(CliError::Io(io::ErrorKind::BrokenPipe.into()).exit(), Exit::Ok);
+}
+
+#[test]
+fn clap_usage_errors_exit_2_and_help_prints_the_table_for_every_command() {
+    use blankslate::exit::{Exit, HELP};
+    use std::process::Command;
+    let bin = env!("CARGO_BIN_EXE_blankslate");
+    let status = Command::new(bin).arg("--nonsense").output().unwrap().status;
+    assert_eq!(status.code(), Some(i32::from(Exit::Usage.code())));
+    for args in [&["--help"][..], &["list", "--help"], &["show", "--help"]] {
+        let out = Command::new(bin).args(args).output().unwrap();
+        assert!(String::from_utf8(out.stdout).unwrap().contains(HELP), "{args:?}");
+    }
 }

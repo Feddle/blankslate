@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+Kingston DataTraveler 3.0 64 GB · ...3456
+  Connection: USB 3 (5000 Mbit/s)
+  Capacity:   64 GB
+  Media:      USB stick
+  Partitions:
+    sda1  Ubuntu 26.04 amd64  iso9660  6.0 GB  mounted at /cdrom
+    sda2  ESP  vfat  5.0 MB  not mounted
+  Status: Protected - system disk (holds /cdrom)
+  Reason: system disk (holds /cdrom)

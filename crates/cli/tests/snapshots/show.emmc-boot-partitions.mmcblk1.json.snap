@@ -1,0 +1,42 @@
+---
+source: crates/cli/tests/show.rs
+expression: json
+---
+{
+  "schema": 2,
+  "device": {
+    "fingerprint": {
+      "transport": {
+        "kind": "sd_mmc"
+      },
+      "bus_path": null,
+      "vendor": null,
+      "model": null,
+      "serial": null,
+      "capacity_bytes": 15931539456,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "by_id": null,
+      "sysfs_path": "/sys/devices/platform/soc/mmc_host/mmc1/mmc1:aaaa/block/mmcblk1"
+    },
+    "display_tag": "SD card 16 GB · ...6BDE",
+    "media": "sd_card",
+    "removable_hint": false,
+    "read_only": false,
+    "partitions": [
+      {
+        "name": "mmcblk1p1",
+        "fs_type": "vfat",
+        "label": "SD16",
+        "capacity_bytes": 15000000000,
+        "mount_points": []
+      }
+    ],
+    "platform": {
+      "kernel_name": "mmcblk1",
+      "major_minor": "179:32"
+    },
+    "verdict": "wipeable",
+    "warnings": []
+  }
+}

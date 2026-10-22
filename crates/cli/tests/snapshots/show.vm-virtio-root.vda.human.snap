@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+Disk 54 GB · ...AA35
+  Connection: virtio
+  Capacity:   54 GB
+  Media:      Disk
+  Partitions:
+    vda1  -  vfat  1.1 GB  mounted at /boot/efi
+    vda2  -  ext4  53 GB  mounted at /
+  Status: Protected - system disk (holds /, /boot/efi)
+  Reason: system disk (holds /, /boot/efi)

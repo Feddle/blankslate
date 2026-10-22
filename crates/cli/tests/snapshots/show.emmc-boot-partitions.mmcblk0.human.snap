@@ -1,0 +1,12 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+Disk 32 GB · ...0B62
+  Connection: eMMC
+  Capacity:   32 GB
+  Media:      Disk
+  Partitions:
+    mmcblk0p1  -  ext4  32 GB  not mounted
+  Status: Protected - not removable (eMMC)
+  Reason: not removable (eMMC)

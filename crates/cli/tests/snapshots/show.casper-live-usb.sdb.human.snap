@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+SanDisk Cruzer Blade 16 GB · ...1234
+  Connection: USB 2 (480 Mbit/s)
+  Capacity:   16 GB
+  Media:      USB stick
+  Partitions:
+    sdb1  DATA  vfat  16 GB  not mounted
+  Status: Wipeable

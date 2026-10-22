@@ -3,7 +3,7 @@ source: crates/cli/tests/list.rs
 expression: "render_json(&list, false)"
 ---
 {
-  "schema": 1,
+  "schema": 2,
   "removable": [],
   "protected": [
     {

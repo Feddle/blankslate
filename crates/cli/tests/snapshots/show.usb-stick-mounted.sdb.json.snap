@@ -1,0 +1,53 @@
+---
+source: crates/cli/tests/show.rs
+expression: json
+---
+{
+  "schema": 2,
+  "device": {
+    "fingerprint": {
+      "transport": {
+        "kind": "usb",
+        "speed_mbps": 480
+      },
+      "bus_path": "pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0",
+      "vendor": "SanDisk",
+      "model": "Ultra",
+      "serial": "4C530001230508114F2A",
+      "capacity_bytes": 32015679488,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "by_id": "/dev/disk/by-id/usb-SanDisk_Ultra_4C530001230508114F2A-0:0",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdb"
+    },
+    "display_tag": "SanDisk Ultra 32 GB · ...4F2A",
+    "media": "usb_stick",
+    "removable_hint": true,
+    "read_only": false,
+    "partitions": [
+      {
+        "name": "sdb1",
+        "fs_type": "vfat",
+        "label": "PHOTOS",
+        "capacity_bytes": 32000000000,
+        "mount_points": [
+          "/media/ana/PHOTOS"
+        ]
+      }
+    ],
+    "platform": {
+      "kernel_name": "sdb",
+      "major_minor": "8:16"
+    },
+    "verdict": "blocked",
+    "blocks": [
+      {
+        "block": "mounted",
+        "mount_points": [
+          "/media/ana/PHOTOS"
+        ]
+      }
+    ],
+    "warnings": []
+  }
+}

@@ -5,12 +5,12 @@ use std::fmt::Write as _;
 
 use blankslate_core::{
     Block, Device, EmptySlot, HolderKind, Media, Partition, Reason, SystemSnapshot, Transport, Verdict, VirtualKind,
-    classify, discover, empty_slots, size_label,
+    Warning, classify, discover, empty_slots, size_label,
 };
 use serde::Serialize;
 
-/// JSON schema version of `list --json`.
-pub const SCHEMA: u32 = 1;
+/// JSON schema version of `list --json` and `show --json`. Schema 2 carries each verdict's blocks and warnings.
+pub const SCHEMA: u32 = 2;
 
 /// One device with the core's verdict. Both are flattened, so an entry is the device's fields plus `"verdict"` (and
 /// `"reason"` when protected), exactly as the core serialises them.
@@ -22,14 +22,27 @@ pub struct Entry {
     pub verdict: Verdict,
 }
 
-/// Schema 1. `removable` holds what is not protected (wipeable, or blocked until the user resolves it), `protected` what the core refused; `empty_slots` (part of
-/// schema 1 from the start) are reader slots with no card.
+/// Schema 2. `removable` holds what is not protected (wipeable, or blocked until the user resolves it), `protected` what the core refused; `empty_slots` (part of
+/// the schema from the start) are reader slots with no card.
 #[derive(Debug, Clone, Serialize)]
 pub struct DeviceList {
     pub schema: u32,
     pub removable: Vec<Entry>,
     pub protected: Vec<Entry>,
     pub empty_slots: Vec<EmptySlot>,
+}
+
+/// Whether the default view shows a protected device anyway, greyed with its reason: a removable-transport device
+/// that is only write-protected or empty (the user can fix that). This reads the core's reason and the transport; it
+/// decides nothing about safety.
+#[must_use]
+pub fn greyed(e: &Entry) -> bool {
+    matches!(
+        e.verdict,
+        Verdict::Protected {
+            reason: Reason::ReadOnly | Reason::NoMedium
+        }
+    ) && matches!(e.device.fingerprint.transport, Transport::Usb { .. } | Transport::SdMmc)
 }
 
 #[must_use]
@@ -63,29 +76,77 @@ pub fn render_json(list: &DeviceList, compact: bool) -> String {
 #[must_use]
 pub fn render_human(list: &DeviceList, all: bool) -> String {
     let mut out = String::new();
-    if list.removable.is_empty() {
+    let shown: Vec<&Entry> = list
+        .removable
+        .iter()
+        .chain(list.protected.iter().filter(|e| all || greyed(e)))
+        .collect();
+    // A greyed device is on screen as a candidate-to-be, so the "none" line would contradict it.
+    let none = list.removable.is_empty() && !list.protected.iter().any(greyed);
+    if none {
         out.push_str("No removable devices found.\n");
     }
-    let mut blocks: Vec<String> = list.removable.iter().map(block).collect();
-    if all {
-        blocks.extend(list.protected.iter().map(block));
-    }
-    for (i, b) in blocks.iter().enumerate() {
-        if i > 0 || list.removable.is_empty() {
+    for (i, e) in shown.iter().enumerate() {
+        if i > 0 || none {
             out.push('\n');
         }
-        out.push_str(b);
+        out.push_str(&block(e));
     }
     for slot in &list.empty_slots {
         let _ = writeln!(out, "Empty slot: {} ({})", slot.label, slot_kind(&slot.transport));
     }
-    if !all && !list.protected.is_empty() {
-        let _ = writeln!(out, "{}", hidden_hint(&list.protected));
+    let hidden: Vec<&Entry> = list.protected.iter().filter(|e| !all && !greyed(e)).collect();
+    if !hidden.is_empty() {
+        let _ = writeln!(out, "{}", hidden_hint(&hidden));
     }
     out
 }
 
-fn hidden_hint(protected: &[Entry]) -> String {
+/// `show <device>`: the device's block, then each block or reason of its verdict on a line of its own (warnings are
+/// already part of the block).
+#[must_use]
+pub fn render_show(e: &Entry) -> String {
+    let mut out = block(e);
+    match &e.verdict {
+        Verdict::Wipeable { .. } => {}
+        Verdict::Blocked { blocks, .. } => {
+            for b in blocks {
+                let _ = writeln!(out, "  Block:  {}", block_text(std::slice::from_ref(b)));
+            }
+        }
+        Verdict::Protected { reason } => {
+            let _ = writeln!(out, "  Reason: {}", reason_text(reason));
+        }
+    }
+    out
+}
+
+/// `show --json`: schema 2, one entry.
+#[derive(Debug, Clone, Serialize)]
+pub struct Shown<'a> {
+    pub schema: u32,
+    pub device: &'a Entry,
+}
+
+#[must_use]
+pub fn render_show_json(e: &Entry) -> String {
+    serde_json::to_string_pretty(&Shown {
+        schema: SCHEMA,
+        device: e,
+    })
+    .expect("an Entry always serialises")
+}
+
+fn warning_text(w: &Warning) -> String {
+    match w {
+        Warning::EfiSystemPartition => "has an EFI system partition".to_string(),
+        Warning::IsoHybrid => "looks like a bootable ISO image".to_string(),
+        Warning::LinuxRoot { fs: Some(fs) } => format!("holds a Linux root filesystem ({fs})"),
+        Warning::LinuxRoot { fs: None } => "holds a Linux root filesystem".to_string(),
+    }
+}
+
+fn hidden_hint(protected: &[&Entry]) -> String {
     // Counts per reason, in first-seen order.
     let mut counts: Vec<(String, usize)> = Vec::new();
     for e in protected {
@@ -146,6 +207,11 @@ fn block(e: &Entry) -> String {
         Verdict::Blocked { blocks, .. } => writeln!(out, "  Status: Blocked - {}", block_text(blocks)),
         Verdict::Protected { reason } => writeln!(out, "  Status: Protected - {}", reason_text(reason)),
     };
+    if let Verdict::Wipeable { warnings } | Verdict::Blocked { warnings, .. } = &e.verdict {
+        for w in warnings {
+            let _ = writeln!(out, "  Warning: {}", warning_text(w));
+        }
+    }
     out
 }
 

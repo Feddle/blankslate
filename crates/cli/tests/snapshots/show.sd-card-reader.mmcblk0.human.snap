@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+SD card 64 GB · ...156C
+  Connection: SD card slot
+  Capacity:   64 GB
+  Media:      SD card
+  Partitions:
+    mmcblk0p1  CAMERA  exfat  63 GB  not mounted
+  Status: Wipeable

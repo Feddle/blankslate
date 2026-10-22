@@ -1,0 +1,47 @@
+---
+source: crates/cli/tests/show.rs
+expression: json
+---
+{
+  "schema": 2,
+  "device": {
+    "fingerprint": {
+      "transport": {
+        "kind": "nvme"
+      },
+      "bus_path": null,
+      "vendor": null,
+      "model": null,
+      "serial": null,
+      "capacity_bytes": 512000000000,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "by_id": null,
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:1d.0/0000:3d:00.0/nvme/nvme0/nvme0n1"
+    },
+    "display_tag": "Disk 512 GB · ...BFC5",
+    "media": "disk",
+    "removable_hint": false,
+    "read_only": false,
+    "partitions": [
+      {
+        "name": "nvme0n1p1",
+        "fs_type": "ext4",
+        "label": null,
+        "capacity_bytes": 511998999552,
+        "mount_points": []
+      }
+    ],
+    "platform": {
+      "kernel_name": "nvme0n1",
+      "major_minor": "259:0"
+    },
+    "verdict": "protected",
+    "reason": {
+      "reason": "not_removable",
+      "transport": {
+        "kind": "nvme"
+      }
+    }
+  }
+}

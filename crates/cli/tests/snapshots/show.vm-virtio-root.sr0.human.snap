@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+QEMU DVD-ROM 6.5 GB · ...L001
+  Connection: virtual (optical)
+  Capacity:   6.5 GB
+  Media:      Optical drive
+  Write-protected
+  Status: Protected - optical drive
+  Reason: optical drive

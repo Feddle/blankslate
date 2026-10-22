@@ -1,0 +1,35 @@
+---
+source: crates/cli/tests/show.rs
+expression: json
+---
+{
+  "schema": 2,
+  "device": {
+    "fingerprint": {
+      "transport": {
+        "kind": "usb",
+        "speed_mbps": 480
+      },
+      "bus_path": "pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0",
+      "vendor": "Generic",
+      "model": "Flash Disk",
+      "serial": null,
+      "capacity_bytes": 16000000000,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "by_id": null,
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host7/target7:0:0/7:0:0:0/block/sdc"
+    },
+    "display_tag": "Generic Flash Disk 16 GB · ...A3BA",
+    "media": "usb_stick",
+    "removable_hint": true,
+    "read_only": false,
+    "partitions": [],
+    "platform": {
+      "kernel_name": "sdc",
+      "major_minor": "8:32"
+    },
+    "verdict": "wipeable",
+    "warnings": []
+  }
+}

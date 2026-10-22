@@ -1,0 +1,10 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+Disk 4.0 GB · ...D3D1
+  Connection: virtual (device-mapper)
+  Capacity:   4.0 GB
+  Media:      Virtual device
+  Status: Protected - swap is on it
+  Reason: swap is on it

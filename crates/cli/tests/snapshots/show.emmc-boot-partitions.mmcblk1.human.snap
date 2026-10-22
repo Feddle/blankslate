@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+SD card 16 GB · ...6BDE
+  Connection: SD card slot
+  Capacity:   16 GB
+  Media:      SD card
+  Partitions:
+    mmcblk1p1  SD16  vfat  15 GB  not mounted
+  Status: Wipeable

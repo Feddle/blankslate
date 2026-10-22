@@ -1,0 +1,12 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+SanDisk Ultra 32 GB · ...4F2A
+  Connection: USB 2 (480 Mbit/s)
+  Capacity:   32 GB
+  Media:      USB stick
+  Partitions:
+    sdb1  PHOTOS  vfat  32 GB  mounted at /media/ana/PHOTOS
+  Status: Blocked - mounted at /media/ana/PHOTOS
+  Block:  mounted at /media/ana/PHOTOS

@@ -1,0 +1,47 @@
+---
+source: crates/cli/tests/show.rs
+expression: json
+---
+{
+  "schema": 2,
+  "device": {
+    "fingerprint": {
+      "transport": {
+        "kind": "emmc"
+      },
+      "bus_path": null,
+      "vendor": null,
+      "model": null,
+      "serial": null,
+      "capacity_bytes": 32000000000,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "by_id": null,
+      "sysfs_path": "/sys/devices/platform/soc/mmc_host/mmc0/mmc0:0001/block/mmcblk0"
+    },
+    "display_tag": "Disk 32 GB · ...0B62",
+    "media": "disk",
+    "removable_hint": false,
+    "read_only": false,
+    "partitions": [
+      {
+        "name": "mmcblk0p1",
+        "fs_type": "ext4",
+        "label": null,
+        "capacity_bytes": 31998999552,
+        "mount_points": []
+      }
+    ],
+    "platform": {
+      "kernel_name": "mmcblk0",
+      "major_minor": "179:0"
+    },
+    "verdict": "protected",
+    "reason": {
+      "reason": "not_removable",
+      "transport": {
+        "kind": "emmc"
+      }
+    }
+  }
+}

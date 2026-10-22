@@ -1,0 +1,38 @@
+---
+source: crates/cli/tests/show.rs
+expression: json
+---
+{
+  "schema": 2,
+  "device": {
+    "fingerprint": {
+      "transport": {
+        "kind": "virtual",
+        "virtual_kind": "loop"
+      },
+      "bus_path": null,
+      "vendor": null,
+      "model": null,
+      "serial": null,
+      "capacity_bytes": 14929920,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "by_id": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop4"
+    },
+    "display_tag": "Disk 15 MB · ...CBA3",
+    "media": "virtual",
+    "removable_hint": false,
+    "read_only": true,
+    "partitions": [],
+    "platform": {
+      "kernel_name": "loop4",
+      "major_minor": "7:4"
+    },
+    "verdict": "protected",
+    "reason": {
+      "reason": "virtual",
+      "virtual_kind": "loop"
+    }
+  }
+}

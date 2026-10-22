@@ -1,0 +1,43 @@
+---
+source: crates/cli/tests/show.rs
+expression: json
+---
+{
+  "schema": 2,
+  "device": {
+    "fingerprint": {
+      "transport": {
+        "kind": "usb",
+        "speed_mbps": 480
+      },
+      "bus_path": "pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0",
+      "vendor": "SanDisk",
+      "model": "Cruzer Blade",
+      "serial": "20043512291234",
+      "capacity_bytes": 16008609792,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "by_id": "/dev/disk/by-id/usb-SanDisk_Cruzer_Blade_20043512291234-0:0",
+      "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdb"
+    },
+    "display_tag": "SanDisk Cruzer Blade 16 GB · ...1234",
+    "media": "usb_stick",
+    "removable_hint": true,
+    "read_only": false,
+    "partitions": [
+      {
+        "name": "sdb1",
+        "fs_type": "vfat",
+        "label": "DATA",
+        "capacity_bytes": 16000000000,
+        "mount_points": []
+      }
+    ],
+    "platform": {
+      "kernel_name": "sdb",
+      "major_minor": "8:16"
+    },
+    "verdict": "wipeable",
+    "warnings": []
+  }
+}

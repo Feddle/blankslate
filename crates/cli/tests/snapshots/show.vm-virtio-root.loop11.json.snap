@@ -1,0 +1,38 @@
+---
+source: crates/cli/tests/show.rs
+expression: json
+---
+{
+  "schema": 2,
+  "device": {
+    "fingerprint": {
+      "transport": {
+        "kind": "virtual",
+        "virtual_kind": "loop"
+      },
+      "bus_path": null,
+      "vendor": null,
+      "model": null,
+      "serial": null,
+      "capacity_bytes": 96141312,
+      "logical_sector": 512,
+      "physical_sector": 512,
+      "by_id": null,
+      "sysfs_path": "/sys/devices/virtual/block/loop11"
+    },
+    "display_tag": "Disk 96 MB · ...6A1A",
+    "media": "virtual",
+    "removable_hint": false,
+    "read_only": true,
+    "partitions": [],
+    "platform": {
+      "kernel_name": "loop11",
+      "major_minor": "7:11"
+    },
+    "verdict": "protected",
+    "reason": {
+      "reason": "virtual",
+      "virtual_kind": "loop"
+    }
+  }
+}

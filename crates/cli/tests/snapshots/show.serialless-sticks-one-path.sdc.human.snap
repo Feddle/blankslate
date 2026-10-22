@@ -1,0 +1,9 @@
+---
+source: crates/cli/tests/show.rs
+expression: human
+---
+Generic Flash Disk 16 GB · ...A3BA
+  Connection: USB 2 (480 Mbit/s)
+  Capacity:   16 GB
+  Media:      USB stick
+  Status: Wipeable
