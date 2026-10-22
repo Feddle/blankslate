@@ -12,3 +12,4 @@ Generic Flash Disk 16 GB · ...A3BA
   Serial:      -
   Bus path:    pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0
   Sectors:     512 logical, 512 physical
+  Discard:     not supported

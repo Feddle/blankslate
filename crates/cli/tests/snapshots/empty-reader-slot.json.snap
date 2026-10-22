@@ -25,6 +25,7 @@ expression: "render_json(&list, false)"
       "media": "disk",
       "removable_hint": false,
       "read_only": false,
+      "discard_supported": false,
       "partitions": [
         {
           "name": "sda1",

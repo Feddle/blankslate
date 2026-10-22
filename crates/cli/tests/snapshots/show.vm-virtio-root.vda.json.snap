@@ -23,6 +23,7 @@ expression: json
     "media": "disk",
     "removable_hint": false,
     "read_only": false,
+    "discard_supported": false,
     "partitions": [
       {
         "name": "vda1",

@@ -36,6 +36,8 @@ export type Device = {
 	media: Media,
 	removable_hint: boolean,
 	read_only: boolean,
+	/**  The device advertises hardware discard (`queue/discard_max_bytes` above 0); `--method discard` needs it. */
+	discard_supported?: boolean,
 	partitions: Partition[],
 	/**
 	 *  Where the whole device itself is mounted (a filesystem with no partition table); the partitions' own mounts

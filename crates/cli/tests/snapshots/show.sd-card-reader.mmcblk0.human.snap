@@ -14,3 +14,4 @@ SD card 64 GB · ...156C
   Serial:      -
   Bus path:    pci-0000:02:00.0
   Sectors:     512 logical, 512 physical
+  Discard:     not supported

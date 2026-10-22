@@ -232,6 +232,7 @@ mod tests {
             read_only: false,
             logical_sector: 512,
             physical_sector: 512,
+            discard_max_bytes: 0,
             device_type: None,
             usb_speed_mbps: None,
             loop_backing_file: None,

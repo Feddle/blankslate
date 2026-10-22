@@ -192,6 +192,7 @@ mod tests {
             media: Media::UsbStick,
             removable_hint: true,
             read_only: false,
+            discard_supported: false,
             partitions,
             mount_points: Vec::new(),
             platform: PlatformDetail {

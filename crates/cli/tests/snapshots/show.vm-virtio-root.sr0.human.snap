@@ -13,4 +13,5 @@ QEMU DVD-ROM 6.5 GB · ...L001
   Serial:      SERIAL001
   Bus path:    pci-0000:00:01.1-ata-1.0
   Sectors:     2048 logical, 2048 physical
+  Discard:     not supported
   Reason: optical drive

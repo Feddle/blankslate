@@ -12,4 +12,5 @@ Disk 509 GB · ...36D9
   Serial:      -
   Bus path:    -
   Sectors:     512 logical, 512 physical
+  Discard:     not supported
   Reason: system disk (holds /)

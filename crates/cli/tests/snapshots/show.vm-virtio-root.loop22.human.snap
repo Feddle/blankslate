@@ -13,4 +13,5 @@ Disk 12 MB · ...08BD
   Serial:      -
   Bus path:    -
   Sectors:     512 logical, 512 physical
+  Discard:     not supported
   Reason: virtual device (loop)

@@ -150,6 +150,9 @@ pub struct Device {
     pub media: Media,
     pub removable_hint: bool,
     pub read_only: bool,
+    /// The device advertises hardware discard (`queue/discard_max_bytes` above 0); `--method discard` needs it.
+    #[serde(default)]
+    pub discard_supported: bool,
     pub partitions: Vec<Partition>,
     /// Where the whole device itself is mounted (a filesystem with no partition table); the partitions' own mounts
     /// are in `partitions`.

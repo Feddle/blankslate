@@ -12,4 +12,5 @@ Disk 500 GB · ...D4C6
   Serial:      -
   Bus path:    -
   Sectors:     512 logical, 512 physical
+  Discard:     not supported
   Reason: system disk (holds /)

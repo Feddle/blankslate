@@ -25,6 +25,7 @@ expression: "render_json(&list, false)"
       "media": "disk",
       "removable_hint": false,
       "read_only": false,
+      "discard_supported": false,
       "partitions": [
         {
           "name": "nvme0n1p1",
@@ -87,6 +88,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": false,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [],
       "platform": {
@@ -121,6 +123,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": false,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/"

@@ -31,6 +31,7 @@ export function device(spec: DeviceSpec): Device {
     media: spec.media,
     removable_hint: spec.media === "usb_stick" || spec.media === "sd_card",
     read_only: spec.readOnly ?? false,
+    discard_supported: false,
     partitions: (spec.partitions ?? []).map((p, i) => ({
       name: `${spec.id}${i + 1}`,
       fs_type: null,

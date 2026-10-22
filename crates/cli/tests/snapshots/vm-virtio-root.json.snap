@@ -26,6 +26,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed001"
@@ -60,6 +61,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed002"
@@ -94,6 +96,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed011"
@@ -128,6 +131,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed012"
@@ -162,6 +166,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed013"
@@ -196,6 +201,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed014"
@@ -230,6 +236,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed016"
@@ -264,6 +271,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed018"
@@ -298,6 +306,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed017"
@@ -332,6 +341,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed015"
@@ -366,6 +376,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed019"
@@ -400,6 +411,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed020"
@@ -434,6 +446,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed004"
@@ -468,6 +481,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed022"
@@ -502,6 +516,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed021"
@@ -536,6 +551,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed024"
@@ -570,6 +586,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed023"
@@ -604,6 +621,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed003"
@@ -638,6 +656,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed005"
@@ -672,6 +691,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed006"
@@ -706,6 +726,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed007"
@@ -740,6 +761,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed008"
@@ -774,6 +796,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed010"
@@ -808,6 +831,7 @@ expression: "render_json(&list, false)"
       "media": "virtual",
       "removable_hint": false,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed009"
@@ -842,6 +866,7 @@ expression: "render_json(&list, false)"
       "media": "optical",
       "removable_hint": true,
       "read_only": true,
+      "discard_supported": false,
       "partitions": [],
       "mount_points": [
         "/mnt/scrubbed025"
@@ -874,6 +899,7 @@ expression: "render_json(&list, false)"
       "media": "disk",
       "removable_hint": false,
       "read_only": false,
+      "discard_supported": false,
       "partitions": [
         {
           "name": "vda1",

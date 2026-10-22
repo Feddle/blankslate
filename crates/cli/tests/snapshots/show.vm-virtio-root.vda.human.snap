@@ -15,4 +15,5 @@ Disk 54 GB · ...AA35
   Serial:      -
   Bus path:    pci-0000:00:04.0
   Sectors:     512 logical, 512 physical
+  Discard:     not supported
   Reason: system disk (holds /, /boot/efi)

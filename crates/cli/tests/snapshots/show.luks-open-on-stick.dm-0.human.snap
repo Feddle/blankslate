@@ -12,4 +12,5 @@ Disk 7.0 GB · ...2740
   Serial:      -
   Bus path:    -
   Sectors:     512 logical, 512 physical
+  Discard:     not supported
   Reason: virtual device (device-mapper)

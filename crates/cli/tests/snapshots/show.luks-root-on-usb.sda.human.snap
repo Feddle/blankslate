@@ -15,4 +15,5 @@ ATA Samsung SSD 870 500 GB · ...456A
   Serial:      S5Y1NX0T123456A
   Bus path:    pci-0000:00:17.0-ata-1.0
   Sectors:     512 logical, 512 physical
+  Discard:     not supported
   Reason: system disk (holds /boot, /boot/efi)

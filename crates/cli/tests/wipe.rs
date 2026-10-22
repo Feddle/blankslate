@@ -164,18 +164,53 @@ fn a_run_that_is_not_interactive_needs_yes() {
 }
 
 #[test]
-fn format_label_and_discard_are_usage_errors() {
+fn format_and_label_are_usage_errors() {
     let (mut case, _) = one_stick_case(B::Done);
     case.args.format = blankslate::wipe::Format::Fat32;
     assert_eq!(case.run().exit, Exit::Usage);
     let (mut case, _) = one_stick_case(B::Done);
     case.args.label = Some("X".into());
     assert_eq!(case.run().exit, Exit::Usage);
-    let (mut case, _) = one_stick_case(B::Done);
+}
+
+#[test]
+fn discard_on_a_device_that_does_not_advertise_it_is_a_usage_error_naming_it() {
+    let (mut case, tag) = one_stick_case(B::Done);
     case.args.method = Method::Discard;
     let o = case.run();
     assert_eq!(o.exit, Exit::Usage);
     assert_eq!(o.spawned, 0);
+    assert!(
+        o.stderr.contains(&tag) && o.stderr.contains("does not support hardware discard"),
+        "{}",
+        o.stderr
+    );
+    assert_eq!(o.history.len(), 0);
+}
+
+#[test]
+fn discard_on_a_device_that_advertises_it_runs_and_is_recorded() {
+    let mut s = sticks();
+    let tag = tags(&s).remove(0);
+    let wipeable = entries(&s)
+        .into_iter()
+        .find(|e| e.device.display_tag == tag)
+        .expect("the stick");
+    let name = wipeable.device.platform.kernel_name.clone();
+    for b in s.block_devices.iter_mut().filter(|b| b.name == name) {
+        b.discard_max_bytes = 2 << 30;
+    }
+    let mut a = args(&[suffix(&tag)]);
+    a.confirm = vec![suffix(&tag)];
+    a.method = Method::Discard;
+    let o = Case::new(s, a, ScriptLink::new(vec![B::Done])).run();
+    assert_eq!(o.exit, Exit::Ok, "{}{}", o.stdout, o.stderr);
+    assert_eq!(o.history[0]["method"], "discard");
+    let planned = o.sent.iter().find_map(|m| match m {
+        ClientMsg::Plan { jobs, .. } => Some(jobs.clone()),
+        _ => None,
+    });
+    assert_eq!(planned.unwrap()[0].method, Method::Discard);
 }
 
 #[test]

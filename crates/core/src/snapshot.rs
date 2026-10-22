@@ -8,6 +8,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+/// 4 adds `discard_max_bytes` to a block device: what `queue/discard_max_bytes` says, 0 for a device (or a snapshot)
+/// that does not advertise discard. A device is offered hardware discard only when it is above 0.
+///
 /// 3 adds `btrfs`, the member devices of each mounted btrfs filesystem. A btrfs mount with no entry for it (every
 /// older snapshot, or an unreadable sysfs) cannot be traced to its disks, so under an essential mount it is
 /// untraceable and the gate refuses everything.
@@ -15,7 +18,7 @@ use serde::{Deserialize, Serialize};
 /// 2 adds `running_from`, `swap_devices`, and the dm and md details of a block device. A snapshot with no `version`
 /// is a version 1 one, which has none of that data: the refusals that need it (`RunningFrom`, holder kinds) are
 /// inactive for it, and the stack walk and swap rules still work from `slaves`, `holders` and `swaps`.
-pub const SNAPSHOT_VERSION: u32 = 3;
+pub const SNAPSHOT_VERSION: u32 = 4;
 
 /// Mount points whose backing disk is the running system (PRD §5.1, rule 2).
 pub const ESSENTIAL_MOUNTS: &[&str] = &["/", "/boot", "/boot/efi", "/usr", "/var", "/home"];
@@ -162,6 +165,9 @@ pub struct SnapBlock {
     pub logical_sector: u32,
     #[serde(default = "default_sector")]
     pub physical_sector: u32,
+    /// Version 4: `queue/discard_max_bytes` of the disk; 0 when the device does not advertise discard.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub discard_max_bytes: u64,
     /// sysfs `device/type` for MMC hosts: `SD` or `MMC`.
     #[serde(default)]
     pub device_type: Option<String>,
@@ -191,6 +197,11 @@ pub struct SnapBlock {
 
 fn default_sector() -> u32 {
     512
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // the signature serde's `skip_serializing_if` requires
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 fn default_true() -> bool {

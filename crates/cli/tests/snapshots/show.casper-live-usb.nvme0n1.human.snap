@@ -14,4 +14,5 @@ Disk 512 GB · ...BFC5
   Serial:      -
   Bus path:    -
   Sectors:     512 logical, 512 physical
+  Discard:     not supported
   Reason: not removable (NVMe)

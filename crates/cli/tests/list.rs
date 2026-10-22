@@ -59,6 +59,7 @@ fn entry_shape_is_the_device_plus_the_verdict() {
     // The verdict is flattened into the entry: a blocked one adds its blocks and warnings.
     let device_keys = [
         "blocks",
+        "discard_supported",
         "display_tag",
         "fingerprint",
         "media",

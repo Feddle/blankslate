@@ -31,7 +31,7 @@ use crate::resolve::resolve;
 pub const FLASH_NOTE: &str = "Overwriting a USB stick or SD card erases everything the device lets the computer address, but flash controllers keep spare and remapped blocks that no overwrite can reach. A verified full overwrite is the accepted standard for most uses (NIST SP 800-88 Clear). For media that held secrets that must never be recovered, physically destroy the device.";
 
 /// What `wipe --help` says about the methods, including the honest note on flash (PRD §6.1, §6.3).
-pub const METHOD_HELP: &str = "Methods:\n  zero       one pass of zeros (default; NIST SP 800-88 Clear for flash)\n  random     one pass of random data\n  quick      clears the first and last 64 MiB (partition tables and signatures); not a secure erase\n  multipass  three passes (random, random, zero); adds nothing on flash and wears it\n  discard    hardware discard (not available yet)\n\nOverwriting flash erases everything the device lets the computer address, but spare and remapped blocks are out of reach. For secrets that must never be recovered, destroy the device.";
+pub const METHOD_HELP: &str = "Methods:\n  zero       one pass of zeros (default; NIST SP 800-88 Clear for flash)\n  random     one pass of random data\n  quick      clears the first and last 64 MiB (partition tables and signatures); not a secure erase\n  multipass  three passes (random, random, zero); adds nothing on flash and wears it\n  discard    hardware discard (secure erase where the device has it), then the quick pass; only for devices that advertise it (see show)\n\nOverwriting flash erases everything the device lets the computer address, but spare and remapped blocks are out of reach. For secrets that must never be recovered, destroy the device.";
 
 pub const JSON_SCHEMA: u32 = 1;
 const TICK: Duration = Duration::from_millis(50);
@@ -478,7 +478,7 @@ pub fn run(env: &mut Env<'_>, args: &Args) -> Exit {
     let pairs: Vec<(&Device, &Verdict)> = picked.iter().map(|e| (&e.device, &e.verdict)).collect();
     let planned = match plan(&pairs, method, verify) {
         Ok(p) => p,
-        Err(e @ PlanError::DiscardUnsupported) => return env.fail(Exit::Usage, &e.to_string()),
+        Err(e @ PlanError::DiscardUnsupported { .. }) => return env.fail(Exit::Usage, &e.to_string()),
         Err(e @ PlanError::NotAdmitted { .. }) => return env.fail(Exit::Refused, &e.to_string()),
     };
 

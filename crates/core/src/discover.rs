@@ -213,6 +213,7 @@ fn device(snapshot: &SystemSnapshot, b: &SnapBlock) -> Device {
         media,
         removable_hint: b.removable,
         read_only: b.read_only,
+        discard_supported: b.discard_max_bytes > 0,
         partitions,
         mount_points,
         platform: detail(b),

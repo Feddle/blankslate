@@ -25,6 +25,7 @@ expression: "render_json(&list, false)"
       "media": "usb_stick",
       "removable_hint": true,
       "read_only": false,
+      "discard_supported": false,
       "partitions": [
         {
           "name": "sdb1",
@@ -63,6 +64,7 @@ expression: "render_json(&list, false)"
       "media": "disk",
       "removable_hint": false,
       "read_only": false,
+      "discard_supported": false,
       "partitions": [
         {
           "name": "sda1",

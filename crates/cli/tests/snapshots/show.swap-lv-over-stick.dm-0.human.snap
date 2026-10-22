@@ -12,4 +12,5 @@ Disk 4.0 GB · ...D3D1
   Serial:      -
   Bus path:    -
   Sectors:     512 logical, 512 physical
+  Discard:     not supported
   Reason: swap is on it

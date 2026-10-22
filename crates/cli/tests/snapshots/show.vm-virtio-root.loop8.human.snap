@@ -13,4 +13,5 @@ Disk 17 MB · ...D1D6
   Serial:      -
   Bus path:    -
   Sectors:     512 logical, 512 physical
+  Discard:     not supported
   Reason: virtual device (loop)

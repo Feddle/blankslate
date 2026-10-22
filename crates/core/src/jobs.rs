@@ -33,8 +33,8 @@ pub fn admission(verdict: &Verdict) -> Admission {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlanError {
-    /// No device advertises discard support yet (bs-a2g7).
-    DiscardUnsupported,
+    /// The device does not advertise hardware discard (`queue/discard_max_bytes` is 0).
+    DiscardUnsupported { display_tag: String },
     /// A device the gate does not admit was passed to [`plan`].
     NotAdmitted { display_tag: String },
 }
@@ -42,7 +42,9 @@ pub enum PlanError {
 impl std::fmt::Display for PlanError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::DiscardUnsupported => write!(f, "hardware discard is not supported on any device yet"),
+            Self::DiscardUnsupported { display_tag } => {
+                write!(f, "{display_tag} does not support hardware discard")
+            }
             Self::NotAdmitted { display_tag } => write!(f, "{display_tag} is not wipeable"),
         }
     }
@@ -84,12 +86,9 @@ pub struct Plan {
 /// Plans one job per device, numbered from 1 in the order given.
 ///
 /// # Errors
-/// [`PlanError::DiscardUnsupported`] for [`Method::Discard`]; [`PlanError::NotAdmitted`] for a device whose verdict
-/// is [`Admission::Refused`].
+/// [`PlanError::DiscardUnsupported`] for [`Method::Discard`] on a device that does not advertise it;
+/// [`PlanError::NotAdmitted`] for a device whose verdict is [`Admission::Refused`].
 pub fn plan(devices: &[(&Device, &Verdict)], method: Method, verify: Verify) -> Result<Plan, PlanError> {
-    if method == Method::Discard {
-        return Err(PlanError::DiscardUnsupported);
-    }
     let mut jobs = Vec::with_capacity(devices.len());
     for (i, (device, verdict)) in devices.iter().enumerate() {
         let large = match admission(verdict) {
@@ -101,6 +100,11 @@ pub fn plan(devices: &[(&Device, &Verdict)], method: Method, verify: Verify) -> 
                 });
             }
         };
+        if method == Method::Discard && !device.discard_supported {
+            return Err(PlanError::DiscardUnsupported {
+                display_tag: device.display_tag.clone(),
+            });
+        }
         jobs.push(Job {
             job_id: JobId::try_from(i + 1).unwrap_or(JobId::MAX),
             display_tag: device.display_tag.clone(),

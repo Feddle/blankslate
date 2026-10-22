@@ -24,6 +24,7 @@ expression: json
     "media": "virtual",
     "removable_hint": false,
     "read_only": false,
+    "discard_supported": false,
     "partitions": [],
     "mount_points": [
       "/"

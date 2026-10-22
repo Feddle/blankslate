@@ -121,6 +121,15 @@ pub fn render_show(e: &Entry) -> String {
         "  Sectors:     {} logical, {} physical",
         f.logical_sector, f.physical_sector
     );
+    let _ = writeln!(
+        out,
+        "  Discard:     {}",
+        if d.discard_supported {
+            "supported"
+        } else {
+            "not supported"
+        }
+    );
     match &e.verdict {
         Verdict::Wipeable { .. } => {}
         Verdict::Blocked { blocks, .. } => {

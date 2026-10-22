@@ -15,4 +15,5 @@ Kingston DataTraveler 3.0 64 GB · ...3456
   Serial:      0019E06B123456
   Bus path:    pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0
   Sectors:     512 logical, 512 physical
+  Discard:     not supported
   Reason: system disk (holds /cdrom)

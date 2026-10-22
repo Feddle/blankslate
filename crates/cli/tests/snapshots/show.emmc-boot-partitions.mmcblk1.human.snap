@@ -14,3 +14,4 @@ SD card 16 GB · ...6BDE
   Serial:      -
   Bus path:    -
   Sectors:     512 logical, 512 physical
+  Discard:     not supported

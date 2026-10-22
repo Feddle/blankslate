@@ -925,3 +925,22 @@ fn a_bcachefs_source_that_is_one_udev_link_with_a_colon_is_not_split() {
     assert_eq!(sdb(&s), system(&["/"]));
     assert_eq!(verdict_of(&s, "sdc"), wipeable());
 }
+
+#[test]
+fn discard_support_follows_the_disks_discard_max_bytes_and_round_trips() {
+    let mut s = load("sd-card-reader");
+    assert!(
+        discover(&s).iter().all(|d| !d.discard_supported),
+        "old snapshots advertise nothing"
+    );
+    let disk = s.block_devices.iter().position(|b| b.parent.is_none()).unwrap();
+    s.block_devices[disk].discard_max_bytes = 4 << 20;
+    let name = s.block_devices[disk].name.clone();
+    let devices = discover(&s);
+    assert!(find(&devices, &name).discard_supported);
+    let back: SystemSnapshot = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+    assert_eq!(back.block_devices[disk].discard_max_bytes, 4 << 20);
+    // Zero is not written, so old and new snapshots of a device without discard look the same.
+    s.block_devices[disk].discard_max_bytes = 0;
+    assert!(!serde_json::to_string(&s).unwrap().contains("discard_max_bytes"));
+}

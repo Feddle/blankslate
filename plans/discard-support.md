@@ -58,9 +58,9 @@ verify; delete that dir when the bead is closed.
 
 ## Progress
 
-- [ ] Snapshot field + version bump, Linux read, unit tests
-- [ ] Device.discard_supported in discover, fixtures and snapshots updated
-- [ ] jobs::plan per-device discard check and tests
-- [ ] CLI: enable --method discard, help text, show line, wipe tests
-- [ ] Regenerate app bindings and mock scenarios
-- [ ] scripts/verify green (per-bead target dir), then delete that dir
+- [x] Snapshot field + version bump, Linux read, unit tests
+- [x] Device.discard_supported in discover, fixtures and snapshots updated
+- [x] jobs::plan per-device discard check and tests
+- [x] CLI: enable --method discard, help text, show line, wipe tests
+- [x] Regenerate app bindings and mock scenarios
+- [x] scripts/verify green (per-bead target dir), then delete that dir

@@ -70,12 +70,35 @@ fn plan_refuses_a_mounted_device_and_a_large_one_that_is_also_mounted() {
 }
 
 #[test]
-fn discard_is_unsupported_until_the_snapshot_can_say_otherwise() {
-    let d = a_device();
+fn discard_is_planned_only_for_devices_that_advertise_it() {
+    let (mut with, without) = (a_device(), a_device());
+    with.discard_supported = true;
     let ok = Verdict::Wipeable { warnings: vec![] };
+    let p = plan(&[(&with, &ok)], Method::Discard, Verify::None).unwrap();
+    assert_eq!(p.jobs[0].method, Method::Discard);
+    let unsupported = Err(PlanError::DiscardUnsupported {
+        display_tag: without.display_tag.clone(),
+    });
+    assert_eq!(plan(&[(&without, &ok)], Method::Discard, Verify::None), unsupported);
+    // One device without support fails the whole plan, whatever its place in the selection.
     assert_eq!(
-        plan(&[(&d, &ok)], Method::Discard, Verify::None),
-        Err(PlanError::DiscardUnsupported)
+        plan(&[(&with, &ok), (&without, &ok)], Method::Discard, Verify::None),
+        unsupported
+    );
+    // Other methods do not care.
+    assert!(plan(&[(&without, &ok)], Method::Zero, Verify::None).is_ok());
+}
+
+#[test]
+fn a_device_that_is_not_admitted_is_refused_before_its_discard_support_is_considered() {
+    let mut d = a_device();
+    d.discard_supported = false;
+    let v = blocked(vec![mounted()]);
+    assert_eq!(
+        plan(&[(&d, &v)], Method::Discard, Verify::None),
+        Err(PlanError::NotAdmitted {
+            display_tag: d.display_tag.clone()
+        })
     );
 }
 
