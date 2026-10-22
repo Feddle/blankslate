@@ -10,8 +10,10 @@ pub enum Error {
     Incomplete(String),
     /// The hotplug monitor could not be set up.
     Monitor(String),
-    /// `pkexec` refused or could not authorise the helper (exit 126 or 127).
+    /// Polkit or `pkexec` refused: the helper could not be authorised (exit 126 or 127), or `UDisks2` would not unmount.
     NotAuthorised,
+    /// `UDisks2` could not unmount (busy, no session bus, an unexpected answer).
+    Unmount(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -22,7 +24,8 @@ impl fmt::Display for Error {
             Error::Io(m) => write!(f, "I/O error: {m}"),
             Error::Incomplete(m) => write!(f, "incomplete system state: {m}"),
             Error::Monitor(m) => write!(f, "device monitor: {m}"),
-            Error::NotAuthorised => write!(f, "not authorised to run the helper"),
+            Error::NotAuthorised => write!(f, "not authorised"),
+            Error::Unmount(m) => write!(f, "unmount: {m}"),
         }
     }
 }

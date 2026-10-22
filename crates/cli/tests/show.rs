@@ -18,6 +18,9 @@ impl Platform for One {
     fn watch(&self, _: Sender<PlatformEvent>) -> Result<WatchHandle, Error> {
         Err(Error::Io("no watch".into()))
     }
+    fn unmount(&self, _: &blankslate_core::Device) -> Result<Vec<String>, Error> {
+        unreachable!("show never unmounts")
+    }
 }
 
 fn run(name: &str, query: &str, json: bool) -> Result<String, CliError> {

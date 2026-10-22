@@ -123,6 +123,10 @@ impl Platform for FakePlatform {
     fn watch(&self, _tx: Sender<PlatformEvent>) -> blankslate_core::Result<WatchHandle> {
         Err(Error::Monitor("fake".into()))
     }
+
+    fn unmount(&self, _device: &blankslate_core::Device) -> blankslate_core::Result<Vec<String>> {
+        unreachable!("the helper never unmounts")
+    }
 }
 
 #[derive(Default)]

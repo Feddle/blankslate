@@ -11,6 +11,7 @@ pub mod platform;
 pub mod protocol;
 pub mod scrub;
 pub mod snapshot;
+pub mod unmount;
 mod walk;
 
 pub use classify::classify;

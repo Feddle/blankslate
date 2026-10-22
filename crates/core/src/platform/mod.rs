@@ -6,11 +6,14 @@ use std::sync::mpsc::Sender;
 use std::thread::JoinHandle;
 
 use crate::error::Result;
+use crate::model::Device;
 use crate::snapshot::SystemSnapshot;
 
 #[cfg(target_os = "linux")]
 mod linux;
 mod spawn;
+#[cfg(target_os = "linux")]
+mod udisks;
 #[cfg(target_os = "linux")]
 pub use linux::LinuxPlatform;
 pub use spawn::{HELPER_INSTALL_PATH, HelperConn, Launch, is_not_authorised, launch_plan, spawn_helper};
@@ -44,6 +47,10 @@ pub trait Platform {
 
     /// Starts a hotplug monitor that sends [`PlatformEvent::Changed`] (debounced) until the handle is dropped.
     fn watch(&self, tx: Sender<PlatformEvent>) -> Result<WatchHandle>;
+
+    /// Unmounts every mounted partition of the device, as the user, and returns the mount points released. It does
+    /// nothing else (no eject, no power-off) and knows no verdicts: callers go through `unmount::unmount_device`.
+    fn unmount(&self, device: &Device) -> Result<Vec<String>>;
 }
 
 /// Stops the monitor thread and joins it on drop (within about one poll interval).

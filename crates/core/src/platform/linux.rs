@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use super::{Debouncer, Platform, PlatformEvent, WatchHandle};
 use crate::error::{Error, Result};
+use crate::model::Device;
 use crate::snapshot::{
     BtrfsFs, DmInfo, DmKind, MdInfo, MountEntry, OpenBy, SNAPSHOT_VERSION, SnapBlock, SystemSnapshot, UDEV_ALLOWLIST,
 };
@@ -184,6 +185,10 @@ fn open_by_entries(pid: u32, comm: &str, mut numbers: Vec<String>) -> Vec<OpenBy
 }
 
 impl Platform for LinuxPlatform {
+    fn unmount(&self, device: &Device) -> Result<Vec<String>> {
+        super::udisks::unmount_on_session_bus(device)
+    }
+
     fn snapshot(&self) -> Result<SystemSnapshot> {
         let mountinfo = fs::read_to_string("/proc/self/mountinfo").map_err(|e| Error::Io(format!("mountinfo: {e}")))?;
         let mounts = parse_mountinfo(&mountinfo);

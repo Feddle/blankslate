@@ -74,11 +74,11 @@ Spec: PRD §3.2, §5.2, §8, §9.1, requirements story 3. Design: `plans/m1-safe
 
 ## Progress
 
-- [ ] `zbus` dependency in `crates/core/Cargo.toml`; lock diff checked
-- [ ] `Error::Unmount`, generic `NotAuthorised` text, `block_object_path`
-- [ ] `Platform::unmount` on the trait, `LinuxPlatform` over the session bus, `unmount_over` seam, fakes updated
-- [ ] `core::unmount::unmount_device` with the Protected refusal
-- [ ] core tests on the p2p fake bus (paths, only `Unmount`, error mapping, refusal)
+- [x] `zbus` 5 dependency in `crates/core/Cargo.toml` (6.0 has no blocking API; p2p feature as dev-dependency); lock diff checked
+- [x] `Error::Unmount`, generic `NotAuthorised` text, `block_object_path`
+- [x] `Platform::unmount` on the trait, `LinuxPlatform` over the session bus, `unmount_over` seam, fakes updated
+- [x] `core::unmount::unmount_device` with the Protected refusal
+- [x] core tests on the p2p fake bus (paths, only `Unmount`, error mapping, refusal)
 - [ ] `blankslate unmount` and exit codes 0/2/3/4/5, tests, PRD §8 line
 - [ ] Tauri command `unmount`, bindings regenerated, capability decision recorded
 - [ ] `Backend.unmount`, mock and Tauri backends, *Unmount* button, `display.ts` comment

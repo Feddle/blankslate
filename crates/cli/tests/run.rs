@@ -56,6 +56,10 @@ impl Platform for Fake {
             std::thread::spawn(|| {}),
         ))
     }
+
+    fn unmount(&self, _: &blankslate_core::Device) -> Result<Vec<String>, Error> {
+        unreachable!("list never unmounts")
+    }
 }
 
 fn go(p: &Fake, opts: Opts) -> (Result<(), CliError>, String, String) {
