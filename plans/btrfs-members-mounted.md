@@ -34,7 +34,7 @@ bs-7h8 snapshot v3 `btrfs` list already carries the members; this uses it for mo
 
 ## Progress
 
-- [ ] `SystemSnapshot::mounted_on` and its use in discover and classify
-- [ ] Tests: classify, discover, near misses
-- [ ] Update cli insta snapshots for btrfs-data-on-two-sticks and review the diff
+- [x] `SystemSnapshot::mounted_on` and its use in discover and classify
+- [x] Tests: classify, discover, near misses
+- [x] Update cli insta snapshots for btrfs-data-on-two-sticks and review the diff
 - [ ] `scripts/verify` green; rebase, push

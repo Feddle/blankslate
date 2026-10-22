@@ -185,7 +185,7 @@ fn device(snapshot: &SystemSnapshot, b: &SnapBlock) -> Device {
             let mut mount_points: Vec<String> = snapshot
                 .mounts
                 .iter()
-                .filter(|m| snapshot.resolve_mount(m).is_some_and(|r| r.name == p.name))
+                .filter(|m| snapshot.mounted_on(m).contains(&p.name.as_str()))
                 .map(|m| m.mount_point.clone())
                 .collect();
             mount_points.sort();

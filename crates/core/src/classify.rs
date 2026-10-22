@@ -122,11 +122,7 @@ fn blocks_of(snapshot: &SystemSnapshot, device: &Device) -> Vec<Block> {
     let mut mount_points: Vec<String> = snapshot
         .mounts
         .iter()
-        .filter(|m| {
-            snapshot
-                .resolve_mount(m)
-                .is_some_and(|r| names.contains(r.name.as_str()))
-        })
+        .filter(|m| snapshot.mounted_on(m).iter().any(|n| names.contains(n)))
         .map(|m| m.mount_point.clone())
         .collect();
     mount_points.sort();

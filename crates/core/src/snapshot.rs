@@ -258,6 +258,16 @@ impl SystemSnapshot {
             })
     }
 
+    /// Kernel names of the block devices a mount lies on: the one `resolve_mount` names, plus every member of a
+    /// btrfs mount's filesystem (mountinfo names only one member).
+    pub(crate) fn mounted_on<'a>(&'a self, m: &'a MountEntry) -> Vec<&'a str> {
+        let mut names: Vec<&str> = self.resolve_mount(m).map(|b| b.name.as_str()).into_iter().collect();
+        if m.fs_type == "btrfs" {
+            names.extend(self.btrfs_of(m).flat_map(|f| f.members.iter().map(String::as_str)));
+        }
+        names
+    }
+
     /// The btrfs filesystems a mount belongs to. One in any real snapshot; if a hand-made one lists several under the
     /// same `major:minor`, the walk takes all of them rather than pick one.
     pub(crate) fn btrfs_of<'a>(&'a self, m: &'a MountEntry) -> impl Iterator<Item = &'a BtrfsFs> {

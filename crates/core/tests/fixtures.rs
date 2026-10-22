@@ -756,13 +756,30 @@ fn btrfs_data_on_two_sticks_is_never_a_system_disk() {
         );
     }
     assert_eq!(sdb(&s), blocked_mount("/mnt"));
-    // Known gap, bs-dyz: the member mountinfo does not name is not attributed the mount yet, so it reads Wipeable.
-    // When bs-dyz lands this becomes blocked_mount("/mnt").
-    assert_eq!(verdict_of(&s, "sdc"), wipeable());
+    // bs-dyz: the member mountinfo does not name is attributed the mount too.
+    assert_eq!(verdict_of(&s, "sdc"), blocked_mount("/mnt"));
     // The same filesystem mounted at /home is essential, and then both sticks are system disks.
     s.mounts.last_mut().unwrap().mount_point = "/home".into();
     assert_eq!(sdb(&s), system(&["/home"]));
     assert_eq!(verdict_of(&s, "sdc"), system(&["/home"]));
+}
+
+#[test]
+fn a_btrfs_member_is_mounted_only_while_the_filesystem_lists_it() {
+    let mut s = load("btrfs-data-on-two-sticks");
+    let sdc1 = |s: &SystemSnapshot| {
+        let d = discover(s)
+            .into_iter()
+            .find(|d| d.platform.kernel_name == "sdc")
+            .unwrap();
+        d.partitions[0].mount_points.clone()
+    };
+    assert_eq!(sdc1(&s), vec!["/mnt".to_string()]);
+    // Near miss: sdc1 is not in the member list, so the mount is not on it.
+    s.btrfs[0].members.retain(|m| m != "sdc1");
+    assert_eq!(sdc1(&s), Vec::<String>::new());
+    assert_eq!(verdict_of(&s, "sdc"), wipeable());
+    assert_eq!(sdb(&s), blocked_mount("/mnt"));
 }
 
 #[test]

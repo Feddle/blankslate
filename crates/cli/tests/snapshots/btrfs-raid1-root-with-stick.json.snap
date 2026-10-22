@@ -84,7 +84,9 @@ expression: "render_json(&list, false)"
           "fs_type": "btrfs",
           "label": null,
           "capacity_bytes": 8000000000,
-          "mount_points": []
+          "mount_points": [
+            "/"
+          ]
         }
       ],
       "platform": {

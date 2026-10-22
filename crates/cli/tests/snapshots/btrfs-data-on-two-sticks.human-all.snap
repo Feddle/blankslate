@@ -15,8 +15,8 @@ Generic Flash Disk 8.0 GB · ...0069
   Capacity:   8.0 GB
   Media:      USB stick
   Partitions:
-    sdc1  -  btrfs  8.0 GB  not mounted
-  Status: Wipeable
+    sdc1  -  btrfs  8.0 GB  mounted at /mnt
+  Status: Blocked - mounted at /mnt
 
 ATA Samsung SSD 870 500 GB · ...456A
   Connection: SATA

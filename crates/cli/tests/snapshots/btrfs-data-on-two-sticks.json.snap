@@ -77,14 +77,24 @@ expression: "render_json(&list, false)"
           "fs_type": "btrfs",
           "label": null,
           "capacity_bytes": 8000000000,
-          "mount_points": []
+          "mount_points": [
+            "/mnt"
+          ]
         }
       ],
       "platform": {
         "kernel_name": "sdc",
         "major_minor": "8:32"
       },
-      "verdict": "wipeable",
+      "verdict": "blocked",
+      "blocks": [
+        {
+          "block": "mounted",
+          "mount_points": [
+            "/mnt"
+          ]
+        }
+      ],
       "warnings": []
     }
   ],
