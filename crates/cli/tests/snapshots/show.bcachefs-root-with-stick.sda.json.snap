@@ -38,7 +38,9 @@ expression: json
         "fs_type": "ext4",
         "label": null,
         "capacity_bytes": 499000000000,
-        "mount_points": []
+        "mount_points": [
+          "/"
+        ]
       }
     ],
     "mount_points": [],

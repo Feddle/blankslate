@@ -857,3 +857,28 @@ fn a_bcachefs_source_lists_every_member() {
         .push(common::mount("0:45", "/", "/", "bcachefs", "/dev/sda2:/dev/ghost"));
     assert_eq!(sdb(&s), untraceable(&["/"]));
 }
+
+#[test]
+fn every_member_of_a_non_essential_bcachefs_is_mounted() {
+    // bs-z5ey: a bcachefs at /mnt over two sticks; mountinfo names both joined with ':'.
+    let mut s = load("btrfs-data-on-two-sticks");
+    s.btrfs.clear();
+    s.mounts.retain(|m| m.mount_point != "/mnt");
+    s.mounts
+        .push(common::mount("0:45", "/", "/mnt", "bcachefs", "/dev/sdb1:/dev/sdc1"));
+    assert_eq!(sdb(&s), blocked_mount("/mnt"));
+    assert_eq!(verdict_of(&s, "sdc"), blocked_mount("/mnt"));
+    // Near miss: a source naming only sdb1 leaves sdc alone.
+    s.mounts.last_mut().unwrap().source = "/dev/sdb1".into();
+    assert_eq!(sdb(&s), blocked_mount("/mnt"));
+    assert_eq!(verdict_of(&s, "sdc"), wipeable());
+    // A member that is no known block device blocks nobody it does not name.
+    s.mounts.last_mut().unwrap().source = "/dev/sdb1:/dev/ghost".into();
+    assert_eq!(sdb(&s), blocked_mount("/mnt"));
+    assert_eq!(verdict_of(&s, "sdc"), wipeable());
+    // The same filesystem mounted at / is essential, and then both sticks are system disks.
+    s.mounts.last_mut().unwrap().source = "/dev/sdb1:/dev/sdc1".into();
+    s.mounts.last_mut().unwrap().mount_point = "/".into();
+    assert_eq!(sdb(&s), system(&["/"]));
+    assert_eq!(verdict_of(&s, "sdc"), system(&["/"]));
+}

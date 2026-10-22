@@ -259,13 +259,31 @@ impl SystemSnapshot {
     }
 
     /// Kernel names of the block devices a mount lies on: the one `resolve_mount` names, plus every member of a
-    /// btrfs mount's filesystem (mountinfo names only one member).
+    /// btrfs mount's filesystem (mountinfo names only one member) and each device of a bcachefs source.
     pub(crate) fn mounted_on<'a>(&'a self, m: &'a MountEntry) -> Vec<&'a str> {
         let mut names: Vec<&str> = self.resolve_mount(m).map(|b| b.name.as_str()).into_iter().collect();
         if m.fs_type == "btrfs" {
             names.extend(self.btrfs_of(m).flat_map(|f| f.members.iter().map(String::as_str)));
         }
+        names.extend(self.bcachefs_devices(m).into_iter().flatten().map(|b| b.name.as_str()));
         names
+    }
+
+    /// The devices a multi-device bcachefs mount lists in its source, joined with `:`, each with the block device it
+    /// names (`None`: not a known device). Empty for any other mount, including a one-device bcachefs. The one place
+    /// the `:` split lives; the walk and `mounted_on` both read it.
+    pub(crate) fn bcachefs_devices<'a>(&'a self, m: &'a MountEntry) -> Vec<Option<&'a SnapBlock>> {
+        if m.fs_type != "bcachefs" || !m.source.contains(':') {
+            return Vec::new();
+        }
+        m.source
+            .split(':')
+            .map(|part| {
+                self.block_devices
+                    .iter()
+                    .find(|b| b.dev_path() == part || b.has_link(part))
+            })
+            .collect()
     }
 
     /// The btrfs filesystems a mount belongs to. One in any real snapshot; if a hand-made one lists several under the

@@ -40,7 +40,9 @@ expression: "render_json(&list, false)"
           "fs_type": "ext4",
           "label": null,
           "capacity_bytes": 499000000000,
-          "mount_points": []
+          "mount_points": [
+            "/"
+          ]
         }
       ],
       "mount_points": [],
@@ -83,7 +85,9 @@ expression: "render_json(&list, false)"
           "fs_type": "bcachefs",
           "label": null,
           "capacity_bytes": 8000000000,
-          "mount_points": []
+          "mount_points": [
+            "/"
+          ]
         }
       ],
       "mount_points": [],

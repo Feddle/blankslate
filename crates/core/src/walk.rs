@@ -173,13 +173,11 @@ impl SystemSnapshot {
                 }
             }
             chain.unresolved |= !found;
-        } else if m.fs_type == "bcachefs" && m.source.contains(':') {
-            for part in m.source.split(':') {
-                match self
-                    .block_devices
-                    .iter()
-                    .find(|b| b.dev_path() == part || b.has_link(part))
-                {
+        }
+        let bcachefs = self.bcachefs_devices(m);
+        if !bcachefs.is_empty() {
+            for block in bcachefs {
+                match block {
                     Some(b) => self.walk_block(&b.name, &mut chain),
                     None => chain.unresolved = true,
                 }

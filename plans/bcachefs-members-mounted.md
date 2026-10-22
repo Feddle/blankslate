@@ -45,7 +45,7 @@ already splits the source for essential mounts.
 
 ## Progress
 
-- [ ] snapshot.rs: `bcachefs_devices` helper and `mounted_on` bcachefs branch
-- [ ] walk.rs: `chain_of_mount` uses the shared helper
-- [ ] tests in fixtures.rs (positive, near misses, essential case)
+- [x] snapshot.rs: `bcachefs_devices` helper and `mounted_on` bcachefs branch
+- [x] walk.rs: `chain_of_mount` uses the shared helper
+- [x] tests in fixtures.rs (positive, near misses, essential case)
 - [ ] scripts/verify green; rebase onto origin/main; push

@@ -30,7 +30,9 @@ expression: json
         "fs_type": "bcachefs",
         "label": null,
         "capacity_bytes": 8000000000,
-        "mount_points": []
+        "mount_points": [
+          "/"
+        ]
       }
     ],
     "mount_points": [],
