@@ -286,17 +286,28 @@ blankslate list [--all] [--json]                 # removable devices with safety
 blankslate show <device> [--json]                # full details and the gate's verdict with reasons
 blankslate wipe <device>... [--method zero|random|quick|multipass|discard]
                 [--verify full|sampled|none] [--format none|fat32|exfat] [--label NAME]
-                [--dry-run] [--yes --confirm <tag-suffix>...] [--json]
+                [--dry-run] [--yes --confirm <tag-suffix>...] [--ack-large <tag-suffix>...] [--json]
 blankslate unmount <device>
 blankslate history [--json] [--device <tag|serial>]
 blankslate record <job-id> [--html FILE | --json FILE]
 ```
 
 - `<device>` is a by-id path, a display-tag suffix or a serial. Kernel names (`/dev/sdb`) are accepted only to *look up*
-  a device, and the confirmation still uses the tag.
+  a device, and the confirmation still uses the tag. A name that matches nothing, or several devices, is a usage error
+  (exit 2); the several-devices message lists every match by display tag.
+- `list` shows removable devices (wipeable or blocked) and, greyed with their reason, removable-transport devices that
+  are only write-protected or have no medium; `--all` adds every protected device. `--json` prints schema 2:
+  `{ "schema": 2, "removable": [...], "protected": [...], "empty_slots": [...] }`. Each entry is the device's fields plus
+  the gate's verdict: `verdict` (`wipeable`, `blocked` or `protected`), with `blocks` and `warnings` for the first two
+  and `reason` for `protected`. Greyed devices stay in `protected` in the JSON.
+- `show <device>` prints the same block as `list` plus a line per block or reason; each warning is in the block.
+  `show --json` prints `{ "schema": 2, "device": <entry> }`.
+- `--ack-large <tag-suffix>` acknowledges, per device, that it is over 512 GB; it is separate from `--confirm`.
 - Several devices in one `wipe` run in parallel; human output is one live line per device, `--json` is a stream of
   progress events.
-- Exit codes: 0 all succeeded, 1 any failed or cancelled, 2 usage error, 3 refused by the safety gate, 4 not authorised.
+- Exit codes, printed by `--help` for every command: 0 ok (all succeeded), 1 failed or cancelled, 2 usage error,
+  3 refused by the safety gate, 4 not authorised, 5 discovery or system error (the snapshot or hotplug monitor could not
+  be had).
 
 ---
 
