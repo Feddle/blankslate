@@ -47,6 +47,8 @@ fn list_devices(state: tauri::State<'_, MonitorState>) -> Result<DeviceList, Str
 
 /// Unmounts every mounted partition of the device with this by-id path, through the core (which refuses a protected
 /// device). The list refreshes from the udev event the unmount causes. Returns the mount points released.
+// An async command cannot borrow its arguments, so `by_id` is owned.
+#[allow(clippy::needless_pass_by_value)]
 #[tauri::command(async)]
 #[specta::specta]
 fn unmount(by_id: String) -> Result<Vec<String>, String> {
