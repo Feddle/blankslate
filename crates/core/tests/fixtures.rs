@@ -882,3 +882,46 @@ fn every_member_of_a_non_essential_bcachefs_is_mounted() {
     assert_eq!(sdb(&s), system(&["/"]));
     assert_eq!(verdict_of(&s, "sdc"), system(&["/"]));
 }
+
+#[test]
+fn a_non_essential_bcachefs_lists_its_mount_on_every_member() {
+    // bs-z5ey: the internal-disk member's partition lists the mount too, not only the stick.
+    let mut s = load("bcachefs-root-with-stick");
+    for m in s.mounts.iter_mut().filter(|m| m.fs_type == "bcachefs") {
+        m.mount_point = "/mnt".into();
+    }
+    let mounts_of = |s: &SystemSnapshot, disk: &str, part: usize| {
+        discover(s)
+            .into_iter()
+            .find(|d| d.platform.kernel_name == disk)
+            .unwrap()
+            .partitions[part]
+            .mount_points
+            .clone()
+    };
+    assert_eq!(mounts_of(&s, "sda", 1), vec!["/mnt".to_string()]);
+    assert_eq!(mounts_of(&s, "sdb", 0), vec!["/mnt".to_string()]);
+    assert_eq!(sdb(&s), blocked_mount("/mnt"));
+    // Near miss: a source naming only sda2 leaves the stick alone.
+    s.mounts.iter_mut().find(|m| m.fs_type == "bcachefs").unwrap().source = "/dev/sda2".into();
+    assert_eq!(mounts_of(&s, "sdb", 0), Vec::<String>::new());
+    assert_eq!(sdb(&s), wipeable());
+}
+
+#[test]
+fn a_bcachefs_source_that_is_one_udev_link_with_a_colon_is_not_split() {
+    // bs-z5ey: by-id links end in `-0:0`; the whole source names one device.
+    let mut s = load("btrfs-data-on-two-sticks");
+    s.btrfs.clear();
+    let link = "/dev/disk/by-id/usb-Vendor_Stick-0:0-part1";
+    let b = s.block_devices.iter_mut().find(|b| b.name == "sdb1").unwrap();
+    b.udev.insert("DEVLINKS".into(), link.into());
+    s.mounts.retain(|m| m.mount_point != "/mnt");
+    s.mounts.push(common::mount("0:45", "/", "/mnt", "bcachefs", link));
+    assert_eq!(sdb(&s), blocked_mount("/mnt"));
+    assert_eq!(verdict_of(&s, "sdc"), wipeable());
+    // The same mount at / is essential and still resolves instead of refusing every device as untraceable.
+    s.mounts.last_mut().unwrap().mount_point = "/".into();
+    assert_eq!(sdb(&s), system(&["/"]));
+    assert_eq!(verdict_of(&s, "sdc"), wipeable());
+}

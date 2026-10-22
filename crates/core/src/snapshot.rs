@@ -273,7 +273,8 @@ impl SystemSnapshot {
     /// names (`None`: not a known device). Empty for any other mount, including a one-device bcachefs. The one place
     /// the `:` split lives; the walk and `mounted_on` both read it.
     pub(crate) fn bcachefs_devices<'a>(&'a self, m: &'a MountEntry) -> Vec<Option<&'a SnapBlock>> {
-        if m.fs_type != "bcachefs" || !m.source.contains(':') {
+        // A udev link can itself contain `:` (usb-...-0:0): a source that names one device whole is not a list.
+        if m.fs_type != "bcachefs" || !m.source.contains(':') || self.resolve_mount(m).is_some() {
             return Vec::new();
         }
         m.source
