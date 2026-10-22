@@ -149,3 +149,6 @@ through). The review against requirements stories 1–5 in the bead notes; anyth
 3. ~~Shared cargo target.~~ **Kept by the operator at approval, 2026-10-16**: one target dir at
    `~/.cache/blankslate-target`, set as `[build] target-dir` in the user-level `~/.cargo/config.toml` that S1 writes
    with the rustup install, so every cargo run on the machine (all worktrees) shares it; CLAUDE.md says so.
+   **Superseded 2026-10-23 by bs-6ly3:** the shared dir let cargo reuse a test binary built from another worktree's
+   sources, so `scripts/verify` now uses a target dir per checkout (`~/.cache/blankslate-targets/`); the shared dir
+   remains only as the `~/.cargo/config.toml` default for ad-hoc runs.

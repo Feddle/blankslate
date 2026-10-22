@@ -22,11 +22,15 @@ GPL-3.0-or-later.
 
 - rustup lives in `~/.cargo` and is installed with `--no-modify-path`: put `~/.cargo/bin` on `PATH` in your shell
   (`scripts/verify` does it for itself). The toolchain is pinned in `rust-toolchain.toml`.
-- **Shared cargo target dir:** `~/.cargo/config.toml` sets `[build] target-dir = "/home/noble-four/.cache/blankslate-target"`,
-  so no worktree has a `target/` of its own (verify fails if one appears). Cargo may reuse a test binary built in
-  another worktree, so tests must read `CARGO_MANIFEST_DIR` at run time (`std::env::var`), never `env!()`, which bakes in
-  the first worktree's path. Concurrent cargo runs wait on the dir's build lock.
-  Nothing prunes it: remove the dir when disk is tight.
+- **One cargo target dir per checkout:** `scripts/verify` sets `CARGO_TARGET_DIR` to
+  `~/.cache/blankslate-targets/<checkout name>-<hash of its path>`, prints it, and fails if the dir is inside the
+  checkout, is the shared one below, or is marked as another checkout's (`scripts/target-dir`, tested by
+  `crates/core/tests/target_dir.rs`). A shared dir once handed a worktree test binaries built from another's sources.
+  Verify also prunes dirs whose checkout is gone (`scripts/prune-targets [--dry-run]`). For a manual check or an ad-hoc
+  cargo run, `export CARGO_TARGET_DIR=$(scripts/target-dir resolve)` (binaries are then in `$CARGO_TARGET_DIR/debug/`,
+  e.g. the `test-devices` build for a loop check). `~/.cargo/config.toml` may still set `[build] target-dir =
+  "~/.cache/blankslate-target"` as the default for runs outside verify; verify refuses it. Tests still read
+  `CARGO_MANIFEST_DIR` at run time (`std::env::var`), never `env!()`, which bakes in the first checkout's path.
 - Playwright's Chromium is a one-time download (`cd app && bunx playwright install chromium`); verify fails with that
   hint rather than downloading. The e2e server uses a free port per run (`BLANKSLATE_E2E_PORT` overrides).
 

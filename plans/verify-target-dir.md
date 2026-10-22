@@ -50,9 +50,9 @@ run with `CARGO_TARGET_DIR` pointing at a dir marked by another checkout, expect
 
 ## Progress
 
-- [ ] scripts/target-dir (resolve, guard, prune) and scripts/prune-targets
-- [ ] scripts/verify uses it: export, print, early guard, prune, post-run no-target/ check on the resolved dir
-- [ ] crates/core/tests/target_dir.rs
-- [ ] CLAUDE.md and README
-- [ ] M0 plan Open Question 3 superseded line
-- [ ] scripts/verify green; report result and wall time
+- [x] scripts/target-dir (resolve, guard, prune) and scripts/prune-targets
+- [x] scripts/verify uses it: export, print, early guard, prune, post-run no-target/ check on the resolved dir
+- [x] crates/core/tests/target_dir.rs
+- [x] CLAUDE.md and README
+- [x] M0 plan Open Question 3 superseded line
+- [x] scripts/verify green (9m03s wall, bs-6ly3 target dir)

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Removes per-checkout cargo target dirs whose checkout no longer exists (bs-6ly3). --dry-run only lists them.
+exec "$(dirname "${BASH_SOURCE[0]}")/target-dir" prune "$@"

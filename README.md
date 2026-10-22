@@ -16,7 +16,7 @@ Toolchains (no root):
 ```
 curl -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal -c rustfmt -c clippy --no-modify-path
 export PATH="$HOME/.cargo/bin:$PATH"
-# shared cargo target dir, so worktrees do not each build their own
+# optional: a default target dir for cargo runs outside scripts/verify (verify gives each checkout its own, see Check)
 printf '[build]\ntarget-dir = "%s/.cache/blankslate-target"\n' "$HOME" >> ~/.cargo/config.toml
 cd app && bun install && bunx playwright install chromium
 ```
@@ -36,17 +36,25 @@ The app window (needs a desktop session; `cargo` embeds `app/dist`, so build the
 ```
 cd app && bun run build && cd ..
 cargo build -p blankslate-app --features custom-protocol
-~/.cache/blankslate-target/debug/blankslate-app
+"$(scripts/target-dir resolve)"/debug/blankslate-app
 ```
 
 A plain `cargo build -p blankslate-app` (no `custom-protocol`) loads `http://localhost:1420` instead of the embedded
 frontend, so the window is blank unless `cd app && bun run dev` is running.
 
-The binary lands in the shared cargo target dir (see Setup). Without a desktop, `xvfb-run` gives it a virtual display
+The binary lands in the checkout's own cargo target dir, `scripts/target-dir resolve` (see Check); `export
+CARGO_TARGET_DIR=$(scripts/target-dir resolve)` first so the `cargo build` above uses it. Without a desktop, `xvfb-run` gives it a virtual display
 (Mesa prints EGL/ZINK warnings there; they are harmless).
 Plugging a USB stick or SD card in or out updates the window live.
 
 ## Check
 
 `scripts/verify` runs formatting, lints, type checks, builds and tests, and stops at the first failure.
+Each checkout builds into its own cargo target dir, `~/.cache/blankslate-targets/<checkout name>-<hash>` (verify prints
+it), so a worktree never runs test binaries built from another's sources. A dir takes roughly 12-24 GB (the Tauri app
+dominates; check with `du -sh ~/.cache/blankslate-targets/*`), and the first verify in a new checkout is a cold build.
+Verify removes dirs whose checkout no longer exists; `scripts/prune-targets --dry-run` lists them, `scripts/prune-targets`
+removes them. The old shared `~/.cache/blankslate-target` and any `blankslate-target-<bead>` dirs are not pruned: delete
+them by hand once nothing uses them.
+
 See `CLAUDE.md` for the individual commands and `docs/invariants.md` for the rules the code keeps.

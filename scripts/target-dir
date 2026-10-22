@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Every checkout gets its own cargo target dir (bs-6ly3). A target dir shared by worktrees lets cargo hand one
+# worktree a test binary compiled from another's sources, so a verify result could be about a different tree.
+#
+#   target-dir resolve [CHECKOUT]       print the target dir for CHECKOUT (default: this one)
+#   target-dir guard DIR [CHECKOUT]     fail unless DIR may be CHECKOUT's target dir; claim it with a marker
+#   target-dir prune [--dry-run]        remove per-checkout dirs whose checkout no longer exists
+#
+# A per-checkout dir is $HOME/.cache/blankslate-targets/<checkout name>-<8 hex of sha256 of its path>, holding a
+# marker file with the checkout's absolute path. CARGO_TARGET_DIR, when set, wins but must pass the same guard.
+set -euo pipefail
+
+parent="$HOME/.cache/blankslate-targets"
+marker=".blankslate-checkout"
+
+die() { printf 'target-dir: %s\n' "$*" >&2; exit 1; }
+
+default_checkout() { cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P; }
+
+resolve() {
+  local checkout="${1:-$(default_checkout)}"
+  if [ -n "${CARGO_TARGET_DIR:-}" ]; then
+    printf '%s\n' "$CARGO_TARGET_DIR"
+    return
+  fi
+  local hash
+  hash="$(printf '%s' "$checkout" | sha256sum | cut -c1-8)"
+  printf '%s/%s-%s\n' "$parent" "$(basename "$checkout")" "$hash"
+}
+
+# The dir [build] target-dir in ~/.cargo/config.toml names: the default for ad-hoc runs, never for verify.
+config_shared() {
+  local config="$HOME/.cargo/config.toml"
+  [ -f "$config" ] || return 0
+  sed -n 's/^[[:space:]]*target-dir[[:space:]]*=[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' "$config" | head -n 1
+}
+
+guard() {
+  local dir="${1:-}" checkout="${2:-$(default_checkout)}"
+  [ -n "$dir" ] || die "guard needs a directory"
+  case "$dir" in /*) ;; *) die "target dir $dir is not absolute" ;; esac
+  case "$dir/" in
+    "$checkout"/*) die "target dir $dir is inside the checkout $checkout; builds must not put a target/ in the worktree" ;;
+  esac
+  local shared
+  shared="$(config_shared)"
+  for s in "$HOME/.cache/blankslate-target" "$shared"; do
+    [ -n "$s" ] && [ "${dir%/}" = "${s%/}" ] && die "target dir $dir is the shared one for ad-hoc cargo runs; verify needs its own per checkout (unset CARGO_TARGET_DIR)"
+  done
+  if [ -f "$dir/$marker" ]; then
+    local owner
+    owner="$(cat "$dir/$marker")"
+    [ "$owner" = "$checkout" ] || die "target dir $dir belongs to $owner, not $checkout; two checkouts must not share one (cargo would reuse the other's binaries)"
+  elif [ -d "$dir" ] && [ -n "$(ls -A "$dir")" ]; then
+    die "target dir $dir is not empty and has no $marker; it may be shared with another checkout (remove it or pick another)"
+  else
+    mkdir -p "$dir"
+    printf '%s\n' "$checkout" >"$dir/$marker"
+  fi
+}
+
+prune() {
+  local dry=0
+  [ "${1:-}" = "--dry-run" ] && dry=1
+  [ -d "$parent" ] || return 0
+  local dir owner
+  for dir in "$parent"/*/; do
+    dir="${dir%/}"
+    [ -f "$dir/$marker" ] || continue
+    owner="$(cat "$dir/$marker")"
+    [ -e "$owner/.git" ] && continue
+    if [ "$dry" = 1 ]; then
+      printf 'would remove %s (checkout %s is gone)\n' "$dir" "$owner"
+    else
+      printf 'removing %s (checkout %s is gone)\n' "$dir" "$owner"
+      rm -rf -- "$dir"
+    fi
+  done
+}
+
+case "${1:-}" in
+  resolve) shift; resolve "$@" ;;
+  guard) shift; guard "$@" ;;
+  prune) shift; prune "$@" ;;
+  *) die "usage: target-dir resolve [CHECKOUT] | guard DIR [CHECKOUT] | prune [--dry-run]" ;;
+esac
