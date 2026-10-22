@@ -33,7 +33,7 @@ at ad48fab). Spec: PRD §11 ("Done means verify is green"), CLAUDE.md Environmen
   manual check finds its binary (`scripts/target-dir resolve` prints the dir, binaries are in `<dir>/debug/`; export
   `CARGO_TARGET_DIR=$(scripts/target-dir resolve)` for ad-hoc cargo). README: Setup (drop "shared target" as the
   mechanism, keep config.toml line as ad-hoc default, say it's optional), Run section path, disk per checkout (measured
-  with `du`; ~12-24 GB each today with the app and Tauri, 77 GB free on /), pruning. M0 plan Open Question 3: add a
+  with `du`; about 9 GB each (8.8 GB measured after a full verify), 77 GB free on /), pruning. M0 plan Open Question 3: add a
   line, not a rewrite: superseded by bs-6ly3.
 - **Out of scope.** `scripts/host/` (operator's), crates other than the one new test file.
 

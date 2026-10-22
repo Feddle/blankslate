@@ -3,7 +3,7 @@
 # Frontend steps run before cargo ones because app/src-tauri embeds app/dist at compile time.
 set -euo pipefail
 
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$root"
 
 # rustup is installed with --no-modify-path, so make cargo visible here and in the bun scripts.

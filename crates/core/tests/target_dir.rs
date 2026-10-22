@@ -10,11 +10,27 @@ fn script() -> PathBuf {
         .join("../../scripts/target-dir")
 }
 
-fn temp_home(name: &str) -> PathBuf {
+/// A temporary HOME, removed when the test ends (also when it panics).
+struct Home(PathBuf);
+
+impl std::ops::Deref for Home {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn temp_home(name: &str) -> Home {
     let home = std::env::temp_dir().join(format!("blankslate-target-dir-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(&home).unwrap();
-    home
+    Home(home)
 }
 
 fn run(home: &Path, env_target: Option<&Path>, args: &[&str]) -> Output {

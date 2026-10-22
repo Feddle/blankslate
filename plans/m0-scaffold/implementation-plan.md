@@ -71,7 +71,8 @@ CLAUDE.md
   `bun run test:e2e`, stopping at the first failure. A full `cargo tauri build` is **not** in verify (slow, needs the
   WebKit libraries); `cargo check -p blankslate-app` is.
 - **Disk:** `~/.cargo/config.toml` sets `[build] target-dir = "/home/noble-four/.cache/blankslate-target"` (Open
-  Question 3), documented in CLAUDE.md, so worktrees do not each build a multi-GB `target/`.
+  Question 3), documented in CLAUDE.md, so worktrees do not each build a multi-GB `target/`. (Superseded by bs-6ly3:
+  verify uses a target dir per checkout; this stays the default for ad-hoc runs.)
 - `CLAUDE.md`, `docs/invariants.md`, a README with build steps and the system packages.
 
 ### C1. Core: Platform trait, Linux discovery, classification

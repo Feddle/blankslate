@@ -28,8 +28,8 @@ GPL-3.0-or-later.
   `crates/core/tests/target_dir.rs`). A shared dir once handed a worktree test binaries built from another's sources.
   Verify also prunes dirs whose checkout is gone (`scripts/prune-targets [--dry-run]`). For a manual check or an ad-hoc
   cargo run, `export CARGO_TARGET_DIR=$(scripts/target-dir resolve)` (binaries are then in `$CARGO_TARGET_DIR/debug/`,
-  e.g. the `test-devices` build for a loop check). `~/.cargo/config.toml` may still set `[build] target-dir =
-  "~/.cache/blankslate-target"` as the default for runs outside verify; verify refuses it. Tests still read
+  e.g. the `test-devices` build for a loop check). `~/.cargo/config.toml` may still set `[build] target-dir` to
+  the absolute path of `~/.cache/blankslate-target` (cargo does not expand `~`) as the default for runs outside verify; verify refuses it. Tests still read
   `CARGO_MANIFEST_DIR` at run time (`std::env::var`), never `env!()`, which bakes in the first checkout's path.
 - Playwright's Chromium is a one-time download (`cd app && bunx playwright install chromium`); verify fails with that
   hint rather than downloading. The e2e server uses a free port per run (`BLANKSLATE_E2E_PORT` overrides).

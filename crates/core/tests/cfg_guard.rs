@@ -300,8 +300,8 @@ fn scan_manifests(root: &Path) -> Vec<String> {
 }
 
 fn workspace_root() -> PathBuf {
-    // Read at run time: env!() would bake in the path of whichever worktree first built this binary, and the
-    // shared target dir lets cargo reuse that binary in another worktree.
+    // Read at run time: env!() would bake in the path of whichever worktree first built this binary, and a
+    // target dir shared between checkouts (ad-hoc runs) lets cargo reuse that binary in another worktree.
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR for tests");
     Path::new(&manifest_dir)
         .join("../..")
