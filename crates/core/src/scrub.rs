@@ -193,6 +193,8 @@ pub fn scrub(snapshot: &SystemSnapshot) -> SystemSnapshot {
         // Major:minor numbers say nothing about their owner.
         swap_devices: snapshot.swap_devices.clone(),
         running_from: snapshot.running_from.clone(),
+        // Process names and pids belong to the capturing session, not to the device: a fixture does not keep them.
+        open_by: Vec::new(),
     }
 }
 
@@ -291,6 +293,7 @@ mod tests {
             swaps: vec!["/home/ana/swapfile".into(), "/dev/zram0".into()],
             swap_devices: vec![],
             running_from: vec![],
+            open_by: vec![],
         }
     }
 

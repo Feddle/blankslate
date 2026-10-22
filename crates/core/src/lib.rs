@@ -17,7 +17,7 @@ pub use classify::classify;
 pub use discover::{discover, empty_slots};
 pub use error::{Error, Result};
 pub use model::{
-    Device, EmptySlot, Fingerprint, FingerprintDiff, Holder, HolderKind, Media, Partition, PlatformDetail, Reason,
-    Transport, Verdict, VirtualKind, display_tag, size_label,
+    Block, Device, EmptySlot, Fingerprint, FingerprintDiff, Holder, HolderKind, Media, OpenProcess, Partition,
+    PlatformDetail, Reason, Transport, Verdict, VirtualKind, Warning, display_tag, size_label,
 };
-pub use snapshot::{DmInfo, DmKind, MdInfo, MountEntry, SnapBlock, SystemSnapshot};
+pub use snapshot::{DmInfo, DmKind, MdInfo, MountEntry, OpenBy, SnapBlock, SystemSnapshot};

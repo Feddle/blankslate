@@ -202,14 +202,61 @@ pub enum Reason {
     InUse {
         holders: Vec<Holder>,
     },
-    /// Defensive: a device with no capacity is never a candidate. `discover` never yields one.
+    /// Defensive: a device with no capacity is never wipeable. `discover` never yields one.
     NoMedium,
+    /// Some essential mount's chain could not be traced, so no device can be ruled out. Not the stick's own fault:
+    /// the mount points say which chain broke.
+    SystemUntraceable {
+        mounts: Vec<String>,
+    },
+    /// Over 4 TB (PRD §5.2): bigger than any removable medium blankslate is meant for.
+    TooLarge {
+        #[specta(type = f64)]
+        capacity_bytes: u64,
+    },
+    /// An optical drive (PRD §5.2). Not a `Virtual` device: it is a real drive, just not one blankslate wipes.
+    Optical,
+}
+
+/// A process holding a device open, as far as the user running the tool can see (`/proc/<pid>/fd`).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Type)]
+pub struct OpenProcess {
+    pub pid: u32,
+    pub comm: String,
+}
+
+/// Something the user can fix, or confirm, before the device is wipeable (PRD §5.2). Sorted and without repeats.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Type)]
+#[serde(tag = "block", rename_all = "snake_case")]
+pub enum Block {
+    /// The disk or a partition is mounted (not at an essential mount point, which would be `Protected`).
+    Mounted { mount_points: Vec<String> },
+    /// A process the user can see has the disk or a partition open.
+    OpenBy { processes: Vec<OpenProcess> },
+    /// Over 512 GB: needs the explicit acknowledgement of PRD §5.2.
+    LargeNeedsAck {
+        #[specta(type = f64)]
+        capacity_bytes: u64,
+    },
+}
+
+/// Worth showing before the wipe, never a reason to refuse (PRD §5.2). Sorted and without repeats.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Type)]
+#[serde(tag = "warning", rename_all = "snake_case")]
+pub enum Warning {
+    EfiSystemPartition,
+    IsoHybrid,
+    LinuxRoot { fs: Option<String> },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "verdict", rename_all = "snake_case")]
 pub enum Verdict {
-    Candidate,
+    /// Positive evidence it is a removable medium and nothing stands in the way.
+    Wipeable { warnings: Vec<Warning> },
+    /// Would be wipeable once the blocks are resolved (unmount, close, acknowledge).
+    Blocked { blocks: Vec<Block>, warnings: Vec<Warning> },
+    /// Never, whatever the user says.
     Protected { reason: Reason },
 }
 
@@ -231,11 +278,23 @@ pub fn display_tag(fp: &Fingerprint, media: Media) -> String {
     format!("{name} {} · ...{}", size_label(fp.capacity_bytes), suffix(fp))
 }
 
-/// Decimal size as the display tag prints it (`32 GB`, `1 TB`, `4.04 TB`); the unit is picked after rounding.
+/// Decimal size as the display tag prints it (`512 MB`, `32 GB`, `1 TB`, `4.04 TB`); the unit is picked after
+/// rounding, and a size under 1 GB reads in MB so a tiny device is not `0.0 GB`.
 #[must_use]
 pub fn size_label(bytes: u64) -> String {
     #[allow(clippy::cast_precision_loss)]
     let gb = bytes as f64 / 1e9;
+    if gb < 0.9995 {
+        #[allow(clippy::cast_precision_loss)]
+        let mb = bytes as f64 / 1e6;
+        // 999.6 MB rounds up to 1000, which reads "1 GB" below instead.
+        if mb < 9.95 {
+            return format!("{mb:.1} MB");
+        }
+        if mb.round() < 1000.0 {
+            return format!("{} MB", mb.round());
+        }
+    }
     // Pick the unit from the rounded value, so 999.6 GB reads "1 TB" and 9.96 GB reads "10 GB", never "1000 GB".
     if gb < 9.95 {
         format!("{gb:.1} GB")
@@ -348,6 +407,23 @@ mod tests {
         assert_eq!(size_label(4_000_000_000_000), "4 TB");
         assert_eq!(size_label(4_040_000_000_000), "4.04 TB");
         assert_eq!(size_label(1_500_000_000_000), "1.5 TB");
+    }
+
+    #[test]
+    fn size_label_reads_mb_below_one_gb() {
+        assert_eq!(size_label(4096), "0.0 MB");
+        assert_eq!(size_label(512_000_000), "512 MB");
+        assert_eq!(size_label(9_940_000), "9.9 MB");
+        assert_eq!(size_label(9_960_000), "10 MB");
+        assert_eq!(size_label(999_400_000), "999 MB");
+        assert_eq!(size_label(999_600_000), "1.0 GB");
+        assert_eq!(size_label(1_000_000_000), "1.0 GB");
+    }
+
+    #[test]
+    fn a_tiny_device_tag_reads_in_mb() {
+        let f = fp(Some("A"), Some("B"), Some("1111"), 4096);
+        assert_eq!(display_tag(&f, Media::UsbStick), "A B 0.0 MB · ...1111");
     }
 
     #[test]

@@ -1,7 +1,7 @@
 mod common;
 
 use blankslate_core::{
-    Device, Reason, SystemSnapshot, Transport, Verdict, VirtualKind, classify, discover, empty_slots,
+    Block, Device, Reason, SystemSnapshot, Transport, Verdict, VirtualKind, classify, discover, empty_slots,
 };
 use common::{generated, load};
 
@@ -17,6 +17,30 @@ fn find<'a>(devices: &'a [Device], name: &str) -> &'a Device {
         .iter()
         .find(|d| d.platform.kernel_name == name)
         .unwrap_or_else(|| panic!("no device {name}"))
+}
+
+fn wipeable() -> Verdict {
+    Verdict::Wipeable { warnings: vec![] }
+}
+
+fn blocked_mount(point: &str) -> Verdict {
+    Verdict::Blocked {
+        blocks: vec![Block::Mounted {
+            mount_points: vec![point.into()],
+        }],
+        warnings: vec![],
+    }
+}
+
+/// The stick of the mounted-stick fixtures: nothing protects it, but it is mounted.
+fn photos() -> Verdict {
+    blocked_mount("/media/ana/PHOTOS")
+}
+
+fn untraceable(mounts: &[&str]) -> Verdict {
+    protected(Reason::SystemUntraceable {
+        mounts: mounts.iter().map(|m| (*m).to_string()).collect(),
+    })
 }
 
 fn protected(reason: Reason) -> Verdict {
@@ -57,12 +81,12 @@ fn vm_virtio_root_protects_the_system_disk() {
     let devices = discover(&s);
     let v = verdicts(&s);
     assert!(v.contains(&("vda".to_string(), system(&["/", "/boot/efi"]))), "{v:?}");
-    assert!(v.contains(&("sr0".to_string(), virt(VirtualKind::Optical))));
+    assert!(v.contains(&("sr0".to_string(), protected(Reason::Optical))));
     for (name, verdict) in &v {
         if name.starts_with("loop") {
             assert_eq!(verdict, &virt(VirtualKind::Loop), "{name}");
         }
-        assert_ne!(verdict, &Verdict::Candidate, "{name}");
+        assert_ne!(verdict, &wipeable(), "{name}");
     }
     let vda = find(&devices, "vda");
     assert_eq!(vda.fingerprint.transport, Transport::Virtio);
@@ -102,7 +126,7 @@ fn usb_stick_mounted() {
         verdicts(&s),
         [
             ("sda".to_string(), system(&["/", "/boot/efi"])),
-            ("sdb".to_string(), Verdict::Candidate)
+            ("sdb".to_string(), photos())
         ]
     );
     let d = discover(&s);
@@ -122,7 +146,7 @@ fn usb_stick_mounted() {
 fn sd_card_in_builtin_reader() {
     let s = load("sd-card-reader");
     let v = verdicts(&s);
-    assert_eq!(v[1], ("mmcblk0".to_string(), Verdict::Candidate));
+    assert_eq!(v[1], ("mmcblk0".to_string(), wipeable()));
     let d = discover(&s);
     assert_eq!(find(&d, "mmcblk0").fingerprint.transport, Transport::SdMmc);
     assert_eq!(find(&d, "mmcblk0").partitions[0].label.as_deref(), Some("CAMERA"));
@@ -144,7 +168,7 @@ fn casper_live_session_protects_the_boot_stick() {
     let v = verdicts(&s);
     // The stick that holds / (through the overlay's medium) is protected with the mount that names it.
     assert!(v.contains(&("sda".to_string(), system(&["/cdrom"]))), "{v:?}");
-    assert!(v.contains(&("sdb".to_string(), Verdict::Candidate)), "{v:?}");
+    assert!(v.contains(&("sdb".to_string(), wipeable())), "{v:?}");
     assert!(v.contains(&("loop0".to_string(), virt(VirtualKind::Loop))));
     assert!(v.contains(&(
         "nvme0n1".to_string(),
@@ -178,7 +202,7 @@ fn live_medium_at_an_unlisted_mount_point_is_still_protected() {
             )),
         "{v:?}"
     );
-    assert!(v.contains(&("sdb".to_string(), Verdict::Candidate)), "{v:?}");
+    assert!(v.contains(&("sdb".to_string(), wipeable())), "{v:?}");
 }
 
 #[test]
@@ -193,17 +217,25 @@ fn emmc_boot_pseudo_devices_are_not_listed_and_emmc_is_not_removable() {
                     transport: Transport::Emmc
                 })
             ),
-            ("mmcblk1".to_string(), Verdict::Candidate),
+            ("mmcblk1".to_string(), wipeable()),
             ("nvme0n1".to_string(), system(&["/"])),
         ]
     );
 }
 
 #[test]
-fn six_terabyte_usb_disk_is_still_a_candidate() {
+fn six_terabyte_usb_disk_is_too_large() {
     let s = load("usb-hdd-6tb");
     let v = verdicts(&s);
-    assert_eq!(v[1], ("sdb".to_string(), Verdict::Candidate));
+    assert_eq!(
+        v[1],
+        (
+            "sdb".to_string(),
+            protected(Reason::TooLarge {
+                capacity_bytes: 6_001_175_035_904
+            })
+        )
+    );
     assert!(find(&discover(&s), "sdb").display_tag.contains("6 TB"));
 }
 
@@ -244,7 +276,7 @@ fn usb_optical_drive_is_optical_before_usb() {
     let mut s = load("usb-stick-mounted");
     let stick = s.block_devices.iter_mut().find(|b| b.name == "sdb").unwrap();
     stick.udev.insert("ID_CDROM".into(), "1".into());
-    assert!(verdicts(&s).contains(&("sdb".to_string(), virt(VirtualKind::Optical))));
+    assert!(verdicts(&s).contains(&("sdb".to_string(), protected(Reason::Optical))));
 }
 
 #[test]
@@ -295,7 +327,7 @@ fn md_member_stick_is_in_use_until_the_array_stops() {
     assert_eq!(sdb(&s), in_use(HolderKind::Md, "md0"));
     clear_holders(&mut s);
     drop_block(&mut s, "md0");
-    assert_eq!(sdb(&s), Verdict::Candidate);
+    assert_eq!(sdb(&s), wipeable());
 }
 
 #[test]
@@ -311,7 +343,7 @@ fn swap_on_stick_is_refused_wherever_the_swap_is_named() {
     assert_eq!(sdb(&only_numbers), protected(Reason::Swap));
     // Near miss: the swap is on the system disk's ESP partition, not the stick.
     set_swaps(&mut s, &["/dev/sda1"], &["8:1"]);
-    assert_eq!(sdb(&s), Verdict::Candidate);
+    assert_eq!(sdb(&s), wipeable());
 }
 
 #[test]
@@ -321,7 +353,7 @@ fn swap_file_on_a_stick_filesystem_is_refused() {
     assert_eq!(sdb(&s), protected(Reason::Swap));
     // Near miss: a swap file on the root filesystem.
     set_swaps(&mut s, &["/swapfile"], &[]);
-    assert_eq!(sdb(&s), Verdict::Candidate);
+    assert_eq!(sdb(&s), photos());
 }
 
 #[test]
@@ -335,7 +367,7 @@ fn unresolvable_swap_refuses_every_device() {
         if entry.starts_with("/dev/") {
             assert_eq!(v, protected(Reason::Swap), "{entry}");
         } else {
-            assert_eq!(v, Verdict::Candidate, "{entry}");
+            assert_eq!(v, photos(), "{entry}");
         }
     }
     set_swaps(&mut s, &[], &["99:99"]);
@@ -362,7 +394,7 @@ fn swap_logical_volume_over_a_stick_is_swap() {
     set_swaps(&mut s, &["/dev/sda1"], &["8:1"]);
     clear_holders(&mut s);
     drop_block(&mut s, "dm-0");
-    assert_eq!(sdb(&s), Verdict::Candidate);
+    assert_eq!(sdb(&s), wipeable());
 }
 
 #[test]
@@ -372,7 +404,7 @@ fn lvm_pv_in_an_active_volume_group_is_in_use() {
     // Near miss: volume group deactivated.
     clear_holders(&mut s);
     drop_block(&mut s, "dm-0");
-    assert_eq!(sdb(&s), Verdict::Candidate);
+    assert_eq!(sdb(&s), wipeable());
 }
 
 #[test]
@@ -383,7 +415,7 @@ fn open_non_essential_luks_mapping_is_in_use() {
     clear_holders(&mut s);
     drop_block(&mut s, "dm-0");
     s.mounts.retain(|m| m.mount_point != "/media/ana/SECRET");
-    assert_eq!(sdb(&s), Verdict::Candidate);
+    assert_eq!(sdb(&s), wipeable());
 }
 
 #[test]
@@ -392,7 +424,7 @@ fn running_from_a_stick_is_refused() {
     assert_eq!(sdb(&s), protected(Reason::RunningFrom));
     // Near miss: running from the root filesystem.
     s.running_from = vec!["8:2".into()];
-    assert_eq!(sdb(&s), Verdict::Candidate);
+    assert_eq!(sdb(&s), blocked_mount("/media/ana/APP"));
 }
 
 #[test]
@@ -404,7 +436,7 @@ fn running_from_luks_over_a_stick_is_refused() {
     clear_holders(&mut s);
     drop_block(&mut s, "dm-0");
     s.mounts.retain(|m| m.mount_point != "/opt/tools");
-    assert_eq!(sdb(&s), Verdict::Candidate);
+    assert_eq!(sdb(&s), wipeable());
 }
 
 #[test]
@@ -432,7 +464,7 @@ fn running_from_an_anonymous_device_resolves_through_its_mount_source() {
 fn a_version_1_snapshot_has_no_running_from_data_so_that_refusal_is_inactive() {
     let s = load("usb-stick-mounted");
     assert_eq!((s.version, s.running_from.len(), s.swap_devices.len()), (1, 0, 0));
-    assert_eq!(sdb(&s), Verdict::Candidate);
+    assert_eq!(sdb(&s), photos());
 }
 
 #[test]
@@ -455,7 +487,7 @@ fn the_new_fixtures_are_version_2() {
 fn an_essential_mount_with_a_device_source_no_block_device_carries_refuses_everything() {
     let mut s = load("usb-stick-mounted");
     s.mounts.push(common::mount("9:9", "/", "/home", "ext4", "/dev/ghost"));
-    assert_eq!(sdb(&s), system(&["/home"]));
+    assert_eq!(sdb(&s), untraceable(&["/home"]));
 }
 
 #[test]
@@ -470,7 +502,7 @@ fn a_slave_missing_from_the_snapshot_refuses_everything() {
     s.block_devices.push(dm);
     s.mounts
         .push(common::mount("252:9", "/", "/var", "ext4", "/dev/mapper/x"));
-    assert_eq!(sdb(&s), system(&["/var"]));
+    assert_eq!(sdb(&s), untraceable(&["/var"]));
 }
 
 #[test]
@@ -491,7 +523,7 @@ fn a_cyclic_stack_ends_and_stays_system() {
     assert!(v.contains(&("dm-9".to_string(), system(&["/var"]))), "{v:?}");
     assert_eq!(
         sdb(&s),
-        Verdict::Candidate,
+        photos(),
         "a cycle that does not reach the stick leaves it wipeable"
     );
 }
@@ -542,7 +574,7 @@ fn serialless_sticks_on_one_bus_path_do_not_match_each_other() {
     assert_eq!(diff.field, "capacity_bytes");
     // Each matches itself, and is still a candidate.
     assert_eq!(b.fingerprint.matches(&b.fingerprint.clone()), Ok(()));
-    assert_eq!(classify(&s, b), Verdict::Candidate);
+    assert_eq!(classify(&s, b), wipeable());
     // Sticks that differ only in sysfs path (the same model and size on one port) are told apart by it.
     let mut other = b.fingerprint.clone();
     other.sysfs_path = c.fingerprint.sysfs_path.clone();
@@ -577,7 +609,7 @@ mod test_devices {
     fn a_wrapper_loop_is_a_candidate_and_every_other_loop_stays_virtual() {
         let v = verdicts(&with_loops());
         let get = |n: &str| v.iter().find(|(x, _)| x == n).unwrap().1.clone();
-        assert_eq!(get("loop7"), Verdict::Candidate);
+        assert_eq!(get("loop7"), wipeable());
         assert_eq!(get("loop8"), virt(VirtualKind::Loop));
         assert_eq!(get("loop9"), virt(VirtualKind::Loop));
     }
@@ -608,12 +640,12 @@ fn root_on_a_filesystem_without_a_block_source_refuses_every_device() {
     assert!(matches!(
         sdb(&s),
         Verdict::Protected {
-            reason: Reason::SystemDisk { .. }
+            reason: Reason::SystemUntraceable { .. }
         }
     ));
     // Near miss: an overlay root is the live-medium shape and keeps its own handling.
     let root = s.mounts.iter_mut().find(|m| m.mount_point == "/").unwrap();
     root.fs_type = "overlay".into();
     root.source = "overlay".into();
-    assert_eq!(sdb(&s), Verdict::Candidate);
+    assert_eq!(sdb(&s), photos());
 }

@@ -1,5 +1,5 @@
 //! Property test for the system-disk rule: whichever form `/` (and the other essential mounts) take, the disks that
-//! hold them are never `Candidate`, and a stick with no essential mount stays `Candidate`.
+//! hold them are never `Wipeable` or `Blocked`, and a stick with no essential mount is never `Protected`.
 //!
 //! The generator describes a machine and emits both the snapshot and the ground truth (which disks hold essential
 //! mounts) from that description, without calling anything from `classify`. Between an essential mount and its disk
@@ -10,7 +10,7 @@
 
 mod common;
 
-use blankslate_core::{DmKind, Reason, SnapBlock, SystemSnapshot, Verdict, classify, discover};
+use blankslate_core::{Block, DmKind, Reason, SnapBlock, SystemSnapshot, Verdict, classify, discover};
 use common::{B, disk, mount, part};
 
 const SEED: u64 = 0xB1A2_C3D4;
@@ -257,6 +257,7 @@ fn generate(rng: &mut Rng) -> Generated {
             swaps: vec![],
             swap_devices: vec![],
             running_from: vec![],
+            open_by: vec![],
         },
         system,
         candidates,
@@ -264,7 +265,7 @@ fn generate(rng: &mut Rng) -> Generated {
 }
 
 #[test]
-fn no_disk_holding_an_essential_mount_is_ever_a_candidate() {
+fn no_disk_holding_an_essential_mount_is_ever_wipeable_or_blocked() {
     let mut rng = Rng(SEED);
     for case in 0..ITERATIONS {
         let g = generate(&mut rng);
@@ -290,12 +291,17 @@ fn no_disk_holding_an_essential_mount_is_ever_a_candidate() {
                     g.snapshot.mounts
                 );
             } else if g.candidates.contains(name) {
-                // Near miss: a stick that holds nothing essential, even with /media mounts, stays a candidate.
-                assert_eq!(
-                    v,
-                    Verdict::Candidate,
-                    "case {case} (seed {SEED:#x}): {name} should be a candidate"
-                );
+                // Near miss: a stick that holds nothing essential is never protected. With a /media mount it is
+                // Blocked (not wipeable until unmounted), without one it is Wipeable.
+                let mounted = d.partitions.iter().any(|p| !p.mount_points.is_empty());
+                match &v {
+                    Verdict::Wipeable { .. } => assert!(!mounted, "case {case} (seed {SEED:#x}): {name} is mounted"),
+                    Verdict::Blocked { blocks, .. } => assert!(
+                        mounted && blocks.iter().any(|b| matches!(b, Block::Mounted { .. })),
+                        "case {case} (seed {SEED:#x}): {name} blocked for {blocks:?}"
+                    ),
+                    Verdict::Protected { .. } => panic!("case {case} (seed {SEED:#x}): {name} should not be protected"),
+                }
                 candidates_seen += 1;
             }
         }

@@ -42,6 +42,7 @@ fn the_disk_holding_root_is_protected_as_the_system_disk() {
     assert!(
         devices
             .iter()
-            .all(|d| !(d.platform.kernel_name == disk.name && classify(&snapshot, d) == Verdict::Candidate))
+            .all(|d| !(d.platform.kernel_name == disk.name
+                && matches!(classify(&snapshot, d), Verdict::Wipeable { .. })))
     );
 }

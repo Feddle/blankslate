@@ -39,6 +39,8 @@ pub const UDEV_ALLOWLIST: &[&str] = &[
     "ID_FS_UUID",
     "ID_DRIVE_FLASH_SD",
     "ID_CDROM",
+    "ID_PART_ENTRY_TYPE",
+    "ID_PART_TABLE_TYPE",
     "DEVLINKS",
 ];
 
@@ -63,6 +65,19 @@ pub struct SystemSnapshot {
     /// Version 2: `major:minor` of the filesystems holding the running executable, the helper and `$APPIMAGE`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub running_from: Vec<String>,
+    /// Version 2: processes with a block device open, from the `/proc/*/fd` links the user can read. What is not
+    /// visible is not listed; `O_EXCL` in the helper is the backstop.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub open_by: Vec<OpenBy>,
+}
+
+/// One process holding one block device open.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenBy {
+    /// `major:minor` of the block device (a partition's own number, not its disk's).
+    pub major_minor: String,
+    pub pid: u32,
+    pub comm: String,
 }
 
 /// A snapshot written before `version` existed is version 1.

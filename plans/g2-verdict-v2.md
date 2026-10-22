@@ -56,12 +56,12 @@ No new dependencies.
 
 ## Progress
 
-- [ ] Model: Verdict, Block, Warning, OpenProcess, new Reasons; rename Candidate to Wipeable in core
-- [ ] Snapshot: `open_by`, udev allowlist additions, scrub check
-- [ ] Linux capture of `open_by` from `/proc/*/fd` (stat only) with a unit test
-- [ ] Classify: new rule order, SystemUntraceable, non-removable-before-InUse, TooLarge, Optical, blocks, warnings
-- [ ] `size_label` MB and display tag tests
-- [ ] Builders and table tests for every new block, reason and warning; protected-wins table
-- [ ] Property test counts Blocked as not wipeable
+- [x] Model: Verdict, Block, Warning, OpenProcess, new Reasons; rename Candidate to Wipeable in core
+- [x] Snapshot: `open_by`, udev allowlist additions, scrub check
+- [x] Linux capture of `open_by` from `/proc/*/fd` (stat only) with a unit test
+- [x] Classify: new rule order, SystemUntraceable, non-removable-before-InUse, TooLarge, Optical, blocks, warnings
+- [x] `size_label` MB and display tag tests
+- [x] Builders and table tests for every new block, reason and warning; protected-wins table
+- [x] Property test counts Blocked as not wipeable
 - [ ] CLI and app rename (bindings, TS, insta snapshots)
 - [ ] `scripts/verify` green; rebase, push to main

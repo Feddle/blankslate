@@ -139,6 +139,7 @@ pub fn snapshot(note: &str, blocks: Vec<B>, mounts: Vec<MountEntry>) -> SystemSn
         swaps: vec![],
         swap_devices: vec![],
         running_from: vec![],
+        open_by: vec![],
     }
 }
 
@@ -147,7 +148,7 @@ const SATA_SYSFS: &str = "/sys/devices/pci0000:00/0000:00:17.0/ata1/host0/target
 const NVME_SYSFS: &str = "/sys/devices/pci0000:00/0000:00:1d.0/0000:3d:00.0/nvme/nvme0/nvme0n1";
 
 /// A laptop-style SATA system disk: ESP at `/boot/efi`, ext4 root at `/`.
-fn sata_system_disk() -> (Vec<B>, Vec<MountEntry>) {
+pub fn sata_system_disk() -> (Vec<B>, Vec<MountEntry>) {
     let id = [
         ("ID_BUS", "ata"),
         ("ID_VENDOR", "ATA"),
@@ -173,7 +174,16 @@ fn sata_system_disk() -> (Vec<B>, Vec<MountEntry>) {
     )
 }
 
-fn usb_stick(name: &str, mm: &str, sysfs: &str, vendor: &str, model: &str, serial: &str, bytes: u64, mbps: u32) -> B {
+pub fn usb_stick(
+    name: &str,
+    mm: &str,
+    sysfs: &str,
+    vendor: &str,
+    model: &str,
+    serial: &str,
+    bytes: u64,
+    mbps: u32,
+) -> B {
     disk(name, mm, bytes, sysfs).removable().usb(mbps).udev(&[
         ("ID_BUS", "usb"),
         ("ID_VENDOR", vendor),
@@ -185,7 +195,7 @@ fn usb_stick(name: &str, mm: &str, sysfs: &str, vendor: &str, model: &str, seria
 }
 
 /// A snapshot with the version 2 data (`running_from`, swap and the dm/md details).
-fn v2(mut s: SystemSnapshot, swaps: &[&str], swap_devices: &[&str], running_from: &[&str]) -> SystemSnapshot {
+pub fn v2(mut s: SystemSnapshot, swaps: &[&str], swap_devices: &[&str], running_from: &[&str]) -> SystemSnapshot {
     s.version = 2;
     s.swaps = swaps.iter().map(|x| (*x).to_string()).collect();
     s.swap_devices = swap_devices.iter().map(|x| (*x).to_string()).collect();
@@ -196,7 +206,7 @@ fn v2(mut s: SystemSnapshot, swaps: &[&str], swap_devices: &[&str], running_from
 const STICK_SYSFS: &str = "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdb";
 
 /// The SATA system disk and a Cruzer Blade stick `sdb` with the given partitions and extra devices.
-fn sata_and_stick(extra: Vec<B>, mounts: Vec<MountEntry>) -> (Vec<B>, Vec<MountEntry>) {
+pub fn sata_and_stick(extra: Vec<B>, mounts: Vec<MountEntry>) -> (Vec<B>, Vec<MountEntry>) {
     let (mut blocks, mut base) = sata_system_disk();
     blocks.push(usb_stick(
         "sdb",
@@ -213,7 +223,7 @@ fn sata_and_stick(extra: Vec<B>, mounts: Vec<MountEntry>) -> (Vec<B>, Vec<MountE
     (blocks, base)
 }
 
-fn stick_part(n: u32, fs_type: &str, uuid: &str) -> B {
+pub fn stick_part(n: u32, fs_type: &str, uuid: &str) -> B {
     part(
         "sdb",
         &format!("sdb{n}"),

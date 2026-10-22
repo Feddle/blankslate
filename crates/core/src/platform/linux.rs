@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use super::{Debouncer, Platform, PlatformEvent, WatchHandle};
 use crate::error::{Error, Result};
 use crate::snapshot::{
-    DmInfo, DmKind, MdInfo, MountEntry, SNAPSHOT_VERSION, SnapBlock, SystemSnapshot, UDEV_ALLOWLIST,
+    DmInfo, DmKind, MdInfo, MountEntry, OpenBy, SNAPSHOT_VERSION, SnapBlock, SystemSnapshot, UDEV_ALLOWLIST,
 };
 
 const POLL_INTERVAL: Duration = Duration::from_millis(50);
@@ -102,6 +102,36 @@ fn swap_devices(swaps: &[String]) -> Vec<String> {
     out
 }
 
+/// Processes with a block device open, from `<proc>/<pid>/fd/*`. Only `stat`s the links (`metadata` follows them and
+/// reads `st_rdev`), never opens a device. A process whose `fd` directory the user cannot read is skipped: not
+/// visible means not listed, and `O_EXCL` in the helper is the backstop.
+fn open_by(proc: &Path) -> Vec<OpenBy> {
+    let mut out = Vec::new();
+    for pid in list_names(proc).iter().filter_map(|n| n.parse::<u32>().ok()) {
+        let Ok(fds) = fs::read_dir(proc.join(pid.to_string()).join("fd")) else {
+            continue;
+        };
+        let mut numbers: Vec<String> = fds
+            .filter_map(|e| {
+                let m = fs::metadata(e.ok()?.path()).ok()?;
+                m.file_type().is_block_device().then(|| split_dev(m.rdev()))
+            })
+            .collect();
+        numbers.sort();
+        numbers.dedup();
+        if numbers.is_empty() {
+            continue;
+        }
+        let comm = read_trim(&proc.join(pid.to_string()).join("comm")).unwrap_or_default();
+        out.extend(numbers.into_iter().map(|major_minor| OpenBy {
+            major_minor,
+            pid,
+            comm: comm.clone(),
+        }));
+    }
+    out
+}
+
 impl Platform for LinuxPlatform {
     fn snapshot(&self) -> Result<SystemSnapshot> {
         let mountinfo = fs::read_to_string("/proc/self/mountinfo").map_err(|e| Error::Io(format!("mountinfo: {e}")))?;
@@ -121,6 +151,7 @@ impl Platform for LinuxPlatform {
             swap_devices: swap_devices(&swaps),
             swaps,
             running_from,
+            open_by: open_by(Path::new("/proc")),
         })
     }
 
@@ -335,6 +366,24 @@ pub(crate) fn parse_swaps(text: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn open_by_lists_only_block_device_links_and_skips_what_it_cannot_read() {
+        let root = std::env::temp_dir().join(format!("blankslate-openby-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let file = root.join("plain-file");
+        fs::create_dir_all(root.join("42/fd")).unwrap();
+        fs::create_dir_all(root.join("self/fd")).unwrap();
+        fs::write(&file, "x").unwrap();
+        // A link to a regular file is not a block device; a dangling one cannot be statted; neither is listed.
+        std::os::unix::fs::symlink(&file, root.join("42/fd/3")).unwrap();
+        std::os::unix::fs::symlink(root.join("missing"), root.join("42/fd/4")).unwrap();
+        fs::write(root.join("42/comm"), "tool\n").unwrap();
+        // A process without a readable fd directory, and a non-numeric entry, are skipped.
+        fs::create_dir_all(root.join("43")).unwrap();
+        assert_eq!(open_by(&root), vec![]);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
     use super::*;
 
     #[test]
