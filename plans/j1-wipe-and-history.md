@@ -124,12 +124,12 @@ fake helper binary under `test-devices`.
 
 - [x] core: `jobs::admission`/`plan` (no `Device.discard`, see review answer 3) and tests; `HelperConn` split + process group
 - [x] core: `history` (record, RFC 3339, append, read, filter), tests
-- [ ] cli: `confirm` parser and tests
-- [ ] cli: `cancel` token (`ctrlc`) and test hook
-- [ ] cli: `wipe` steps 1-3 (resolve, gate exit 3, confirmation, dry run)
-- [ ] cli: helper session (Hello, Plan, refusals recorded, grace, Start, Cancel all, Finished)
-- [ ] cli: live, non-TTY and `--json` output, summary with the §6.3 note
-- [ ] cli: `history` subcommand
-- [ ] tests: outcome matrix, Ctrl-C, golden JSON, history lines, insta snapshots, spawn test
+- [x] cli: `confirm` parser and tests
+- [x] cli: `cancel` token (`ctrlc`) and test hook
+- [x] cli: `wipe` steps 1-3 (resolve, gate exit 3, confirmation, dry run)
+- [x] cli: helper session (Hello, Plan, refusals recorded, grace, Start, Cancel all, Finished)
+- [x] cli: live, non-TTY and `--json` output, summary with the §6.3 note
+- [x] cli: `history` subcommand
+- [x] tests: outcome matrix, Ctrl-C, golden JSON, history lines, insta snapshots, spawn test
 - [x] file follow-up bead: sysfs discard support in `platform/linux.rs`: bs-a2g7, a dependency of bs-g81
 - [ ] `scripts/verify` green; report ctrlc and verify wall time

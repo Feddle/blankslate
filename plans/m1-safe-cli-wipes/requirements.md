@@ -135,9 +135,9 @@ Six beads from M0 are folded in: bs-702, bs-5nl, bs-ae7, bs-eeb, bs-6nq and bs-y
      | Code | Meaning |
      | :--- | :--- |
      | 0 | all succeeded |
-     | 1 | any failed or cancelled |
+     | 1 | any failed or cancelled (also bad ranges, a failed verify, a device removed or unresponsive) |
      | 2 | usage error |
-     | 3 | refused by the safety gate |
+     | 3 | refused by the safety gate (for a run: every job refused) |
      | 4 | not authorised |
      | 5 | discovery or system error (was 4 in M0's `list`) |
 

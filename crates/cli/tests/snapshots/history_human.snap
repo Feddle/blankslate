@@ -1,0 +1,6 @@
+---
+source: crates/cli/tests/history.rs
+expression: out
+---
+2027-01-15T08:00:00Z  SanDisk Ultra 32 GB · ...4F2A  completed, zero 32 GB
+2027-01-15T08:16:40Z  Kingston 16 GB · ...9C1B  cancelled, zero 32 GB

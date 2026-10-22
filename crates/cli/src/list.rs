@@ -200,7 +200,8 @@ fn reason_kind(r: &Reason) -> String {
     .to_string()
 }
 
-fn block(e: &Entry) -> String {
+#[must_use]
+pub fn block(e: &Entry) -> String {
     let d = &e.device;
     let mut out = String::new();
     let _ = writeln!(out, "{}", d.display_tag);
@@ -299,7 +300,8 @@ fn virtual_name(k: &VirtualKind) -> &'static str {
     }
 }
 
-pub(crate) fn reason_text(r: &Reason) -> String {
+#[must_use]
+pub fn reason_text(r: &Reason) -> String {
     match r {
         Reason::SystemDisk { mounts } if mounts.is_empty() => "system disk".to_string(),
         Reason::SystemDisk { mounts } => format!("system disk (holds {})", mounts.join(", ")),
@@ -325,7 +327,8 @@ pub(crate) fn reason_text(r: &Reason) -> String {
     }
 }
 
-fn block_text(blocks: &[Block]) -> String {
+#[must_use]
+pub fn block_text(blocks: &[Block]) -> String {
     blocks
         .iter()
         .map(|b| match b {

@@ -40,6 +40,8 @@ cargo test --workspace
 step "cargo clippy and test, test-devices"
 cargo clippy -p blankslate-core -p blankslate --all-targets --features blankslate-core/test-devices,blankslate/test-devices -- -D warnings
 cargo test -p blankslate-core --features test-devices
+# The wipe tests that spawn the scripted fake helper (crates/cli, required-features = ["test-devices"]).
+cargo test -p blankslate --features test-devices
 
 step "cargo check -p blankslate-app"
 cargo check -p blankslate-app

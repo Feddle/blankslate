@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/wipe.rs
+expression: o.stdout
+---
+{"dry_run":false,"event":"plan","jobs":[{"capacity_bytes":8000000000,"display_tag":"Generic Flash Disk 8.0 GB · ...0069","job_id":1,"large":false}],"method":"zero","schema":1,"verify":"full"}
+{"event":"countdown","schema":1,"seconds_left":2}
+{"event":"countdown","schema":1,"seconds_left":1}
+{"event":"start","schema":1}
+{"bytes_done":500,"display_tag":"Generic Flash Disk 8.0 GB · ...0069","eta_s":65,"event":"progress","job_id":1,"phase":{"kind":"pass","n":1,"of":1},"schema":1,"speed_bps":2000000,"total":1000}
+{"bytes_written":1000,"display_tag":"Generic Flash Disk 8.0 GB · ...0069","event":"finished","job_id":1,"outcome":"completed","reason":null,"schema":1}
+{"event":"summary","exit":0,"flash_note":"Overwriting a USB stick or SD card erases everything the device lets the computer address, but flash controllers keep spare and remapped blocks that no overwrite can reach. A verified full overwrite is the accepted standard for most uses (NIST SP 800-88 Clear). For media that held secrets that must never be recovered, physically destroy the device.","jobs":[{"bad_ranges":[],"bytes_written":1000,"display_tag":"Generic Flash Disk 8.0 GB · ...0069","job_id":1,"outcome":"completed","reason":null,"verify":{"result":"passed"}}],"schema":1}

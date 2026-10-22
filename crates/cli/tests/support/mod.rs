@@ -1,6 +1,8 @@
 #![allow(dead_code)]
 //! Shared by the CLI tests: fixture loading and a snapshot helper pinned to this worktree.
 
+pub mod harness;
+
 use std::path::PathBuf;
 
 use blankslate_core::SystemSnapshot;

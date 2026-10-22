@@ -1,11 +1,19 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use std::io::IsTerminal;
+
+use blankslate::cancel::CancelToken;
 use blankslate::exit::{self, Exit};
+use blankslate::link::{HelperLink, Threaded};
 use blankslate::run::{CliError, Opts, run, show, unmount};
+use blankslate::wipe::{self, Args as WipeArgs, Format, SystemClock};
+use blankslate_core::history::history_path;
+use blankslate_core::platform::spawn_helper;
 use blankslate_core::platform::{self, Platform};
+use blankslate_core::protocol::{Method, Verify};
 use blankslate_core::scrub::scrub;
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 
 #[derive(Parser)]
 #[command(name = "blankslate", version, after_help = exit::HELP)]
@@ -44,6 +52,49 @@ enum Command {
         /// A by-id path, a display-tag suffix, a serial or a kernel name (kernel names only look a device up).
         device: String,
     },
+    /// Erase one or more devices: confirm, count down 5 s, wipe in parallel, verify, record each job.
+    #[command(after_help = format!("{}\n\n{}", wipe::METHOD_HELP, exit::HELP))]
+    Wipe {
+        /// One or more devices: a by-id path, a display-tag suffix, a serial or a kernel name.
+        #[arg(required = true)]
+        devices: Vec<String>,
+        #[arg(long, value_enum, default_value = "zero")]
+        method: MethodArg,
+        /// Default: full for zero and random, sampled for the others.
+        #[arg(long, value_enum)]
+        verify: Option<VerifyArg>,
+        /// Not available until M2.
+        #[arg(long, value_enum, default_value = "none")]
+        format: FormatArg,
+        /// Not available until M2.
+        #[arg(long)]
+        label: Option<String>,
+        /// Show the plan and the confirmation, then stop before opening any device.
+        #[arg(long)]
+        dry_run: bool,
+        /// Do not ask: needs a --confirm for each device.
+        #[arg(long)]
+        yes: bool,
+        /// The last four characters of a device's tag; once per device.
+        #[arg(long = "confirm", value_name = "TAG_SUFFIX")]
+        confirm: Vec<String>,
+        /// Acknowledges a device over 512 GB; once per such device.
+        #[arg(long = "ack-large", value_name = "TAG_SUFFIX")]
+        ack_large: Vec<String>,
+        /// Print one JSON event per line instead of text.
+        #[arg(long)]
+        json: bool,
+    },
+    /// List past wipes from the history log.
+    #[command(after_help = exit::HELP)]
+    History {
+        /// Print JSON (schema 1) instead of text.
+        #[arg(long)]
+        json: bool,
+        /// Only this device: a display-tag suffix, a serial or a by-id path.
+        #[arg(long)]
+        device: Option<String>,
+    },
     /// Dev only: write this machine's system snapshot as a test fixture.
     #[command(hide = true)]
     CaptureSnapshot {
@@ -57,6 +108,69 @@ enum Command {
         #[arg(long)]
         note: Option<String>,
     },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum MethodArg {
+    Zero,
+    Random,
+    Quick,
+    Multipass,
+    Discard,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum VerifyArg {
+    Full,
+    Sampled,
+    None,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum FormatArg {
+    None,
+    Fat32,
+    Exfat,
+}
+
+fn history_file() -> Option<PathBuf> {
+    history_path(
+        std::env::var("XDG_DATA_HOME").ok().as_deref(),
+        std::env::var("HOME").ok().as_deref(),
+    )
+}
+
+fn hostname() -> String {
+    std::fs::read_to_string("/proc/sys/kernel/hostname")
+        .map(|s| s.trim().to_string())
+        .ok()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "unknown".into())
+}
+
+fn wipe_command(args: &WipeArgs) -> ExitCode {
+    let cancel = CancelToken::new();
+    if let Err(e) = cancel.install() {
+        eprintln!("blankslate: cannot handle Ctrl-C: {e}");
+        return ExitCode::from(Exit::Discovery.code());
+    }
+    let platform = platform::current();
+    let stdin = std::io::stdin();
+    let mut env = wipe::Env {
+        platform: &platform,
+        spawn: &|| spawn_helper().map(|c| Box::new(Threaded::new(c)) as Box<dyn HelperLink>),
+        cancel: &cancel,
+        clock: &SystemClock::new(),
+        interactive: stdin.is_terminal(),
+        input: &mut stdin.lock(),
+        out_tty: std::io::stdout().is_terminal(),
+        out: &mut std::io::stdout().lock(),
+        err: &mut std::io::stderr().lock(),
+        history: history_file(),
+        hostname: hostname(),
+        grace_secs: 5,
+    };
+    ExitCode::from(wipe::run(&mut env, args).code())
 }
 
 fn capture_snapshot(out: Option<PathBuf>, raw: bool, note: Option<String>) -> Result<(), String> {
@@ -107,6 +221,53 @@ fn main() -> ExitCode {
         Some(Command::Unmount { device }) => {
             finish(unmount(&platform::current(), &device, &mut std::io::stdout().lock()))
         }
+        Some(Command::Wipe {
+            devices,
+            method,
+            verify,
+            format,
+            label,
+            dry_run,
+            yes,
+            confirm,
+            ack_large,
+            json,
+        }) => wipe_command(&WipeArgs {
+            devices,
+            method: match method {
+                MethodArg::Zero => Method::Zero,
+                MethodArg::Random => Method::Random,
+                MethodArg::Quick => Method::Quick,
+                MethodArg::Multipass => Method::Multipass,
+                MethodArg::Discard => Method::Discard,
+            },
+            verify: verify.map(|v| match v {
+                VerifyArg::Full => Verify::Full,
+                VerifyArg::Sampled => Verify::Sampled,
+                VerifyArg::None => Verify::None,
+            }),
+            format: match format {
+                FormatArg::None => Format::None,
+                FormatArg::Fat32 => Format::Fat32,
+                FormatArg::Exfat => Format::Exfat,
+            },
+            label,
+            dry_run,
+            yes,
+            confirm,
+            ack_large,
+            json,
+        }),
+        Some(Command::History { json, device }) => ExitCode::from(
+            blankslate::history_cmd::run(
+                history_file().as_deref(),
+                json,
+                device.as_deref(),
+                &mut std::io::stdout().lock(),
+                &mut std::io::stderr().lock(),
+            )
+            .code(),
+        ),
         Some(Command::CaptureSnapshot { out, raw, note }) => match capture_snapshot(out, raw, note) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {

@@ -307,7 +307,15 @@ blankslate record <job-id> [--html FILE | --json FILE]
   device, 3 for a protected device (nothing is unmounted), 4 when polkit or UDisks2 refuses, 5 for any other failure.
 - `--ack-large <tag-suffix>` acknowledges, per device, that it is over 512 GB; it is separate from `--confirm`.
 - Several devices in one `wipe` run in parallel; human output is one live line per device, `--json` is a stream of
-  progress events.
+  progress events: `{"schema":1,"event":...}` per line (`plan`, `refused`, `countdown`, `start`, `progress`, `finished`,
+  `summary`). Prompts and the countdown go to stderr under `--json`, so stdout is only events.
+- `wipe` records every job in the history log as it ends (a dry run is not recorded). A job's outcome is `completed`,
+  `completed_bad_ranges`, `verify_failed`, `failed`, `cancelled`, `removed`, `unresponsive`, `refused_by_helper` or
+  `refused_before_helper`. The run exits 3 only when every job was refused by the gate, 5 if the helper could not read
+  the system, 4 if it could not be authorised, else 1 for any job that did not complete cleanly.
+- A `--confirm` or `--ack-large` value is the tag suffix, at least four characters; it never matches a serial or a
+  kernel name. `--format` and `--label` are accepted and refused (exit 2) until the post-wipe format exists.
+- `history --json` prints `{ "schema": 1, "jobs": [...] }`, one record per job.
 - Exit codes, printed by `--help` for every command: 0 ok (all succeeded), 1 failed or cancelled, 2 usage error,
   3 refused by the safety gate, 4 not authorised, 5 discovery or system error (the snapshot or hotplug monitor could not
   be had).

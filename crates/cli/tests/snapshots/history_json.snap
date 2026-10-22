@@ -1,0 +1,75 @@
+---
+source: crates/cli/tests/history.rs
+expression: out
+---
+{
+  "schema": 1,
+  "jobs": [
+    {
+      "schema": 1,
+      "job_id": 1,
+      "started": "2027-01-15T08:00:00Z",
+      "ended": "2027-01-15T08:01:00Z",
+      "display_tag": "SanDisk Ultra 32 GB · ...4F2A",
+      "fingerprint": {
+        "transport": {
+          "kind": "sata"
+        },
+        "bus_path": "pci-0000:00:17.0-ata-1.0",
+        "vendor": "ATA",
+        "model": "Samsung SSD 870",
+        "serial": "S1",
+        "capacity_bytes": 500000000000,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/pci0000:00/0000:00:17.0/ata1/host0/target0:0:0/0:0:0:0/block/sda"
+      },
+      "method": "zero",
+      "verify": "full",
+      "verify_result": {
+        "result": "passed"
+      },
+      "outcome": "completed",
+      "reason": null,
+      "bytes_written": 32000000000,
+      "bad_ranges": [],
+      "discard_secure": null,
+      "app_version": "0.0.0",
+      "hostname": "host"
+    },
+    {
+      "schema": 1,
+      "job_id": 1,
+      "started": "2027-01-15T08:16:40Z",
+      "ended": "2027-01-15T08:17:40Z",
+      "display_tag": "Kingston 16 GB · ...9C1B",
+      "fingerprint": {
+        "transport": {
+          "kind": "sata"
+        },
+        "bus_path": "pci-0000:00:17.0-ata-1.0",
+        "vendor": "ATA",
+        "model": "Samsung SSD 870",
+        "serial": null,
+        "capacity_bytes": 500000000000,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": null,
+        "sysfs_path": "/sys/devices/pci0000:00/0000:00:17.0/ata1/host0/target0:0:0/0:0:0:0/block/sda"
+      },
+      "method": "zero",
+      "verify": "full",
+      "verify_result": {
+        "result": "passed"
+      },
+      "outcome": "cancelled",
+      "reason": null,
+      "bytes_written": 32000000000,
+      "bad_ranges": [],
+      "discard_secure": null,
+      "app_version": "0.0.0",
+      "hostname": "host"
+    }
+  ]
+}

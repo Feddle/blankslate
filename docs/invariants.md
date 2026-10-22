@@ -12,6 +12,9 @@ These hold from M0 on. A change that breaks one needs the PRD changed first.
    `crates/helper/src/raw/linux.rs` (for `ioctl`, with a `// SAFETY:` comment per block); the same test fails on
    `unsafe` anywhere else, on any `allow`/`expect` of `unsafe_code`, and on a crate manifest that does not use
    `[lints] workspace = true`.
+   One deliberate exception: the CLI reads `/proc/sys/kernel/hostname` with `std::fs` (falling back to `unknown`) for the
+   history log, which is the only thing that wants a host name. It is a plain file read, not a device, and it needs no
+   `cfg`; if a second reader of the host appears, it moves into `core::platform`.
    *Why:* a second platform must mean one new module, not a hunt through the code; the guard keeps the boundary honest.
 3. **The UI never decides safety.** It renders the core's verdicts and sends commands.
    *Why:* a safety rule living in two places drifts apart. The core's `classify` is the only gate, and it is testable

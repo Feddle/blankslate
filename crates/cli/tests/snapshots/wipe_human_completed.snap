@@ -1,0 +1,20 @@
+---
+source: crates/cli/tests/wipe.rs
+expression: o.stdout
+---
+About to erase 1 device(s) - method zero, verify full:
+
+Generic Flash Disk 8.0 GB · ...0069
+  Connection: USB 2 (480 Mbit/s)
+  Capacity:   8.0 GB
+  Media:      USB stick
+  Status: Wipeable
+
+Starting in 1 s - Ctrl-C cancels
+Generic Flash Disk 8.0 GB · ...0069  pass 1/1  50%  2.0 MB/s  ETA 1:05
+Generic Flash Disk 8.0 GB · ...0069  completed
+
+Summary:
+  Generic Flash Disk 8.0 GB · ...0069: completed, verified, 0 s
+
+Overwriting a USB stick or SD card erases everything the device lets the computer address, but flash controllers keep spare and remapped blocks that no overwrite can reach. A verified full overwrite is the accepted standard for most uses (NIST SP 800-88 Clear). For media that held secrets that must never be recovered, physically destroy the device.
