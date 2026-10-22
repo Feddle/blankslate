@@ -10,7 +10,7 @@
 
 mod common;
 
-use blankslate_core::{Block, DmKind, Reason, SnapBlock, SystemSnapshot, Verdict, classify, discover};
+use blankslate_core::{Block, BtrfsFs, DmKind, Reason, SnapBlock, SystemSnapshot, Verdict, classify, discover};
 use common::{B, disk, mount, part};
 
 const SEED: u64 = 0xB1A2_C3D4;
@@ -95,6 +95,7 @@ fn generate(rng: &mut Rng) -> Generated {
         }
     }
 
+    let mut btrfs: Vec<BtrfsFs> = Vec::new();
     let mut anon = 20;
     let mut layer = 0;
     // Disks below the layers of an essential mount, beyond its own disk (a second md member).
@@ -182,6 +183,24 @@ fn generate(rng: &mut Rng) -> Generated {
             // Bind mount or subvolume: the root inside the filesystem is not "/".
             _ => mount(&dev_mm, "/@subvol", mp, "btrfs", &format!("/dev/{dev_name}")),
         };
+        if m.fs_type == "btrfs" {
+            // mountinfo names one member; sysfs lists all of them. Sometimes another disk is a member too, and
+            // then it holds the essential mount as much as the named one does.
+            let mut members = vec![dev_name.clone()];
+            if rng.chance(50) {
+                let (oname, _, oparts, _) = &disks[rng.below(n_disks)];
+                let member = oparts.first().map_or_else(|| oname.clone(), |p| p.0.clone());
+                if oname != &disks[*di].0 && !members.contains(&member) {
+                    extra_disks.push(oname.clone());
+                    members.push(member);
+                }
+            }
+            btrfs.push(BtrfsFs {
+                major_minor: m.major_minor.clone(),
+                fsid: format!("fsid-{}", btrfs.len()),
+                members,
+            });
+        }
         mounts.push(m);
         layered.extend(extra_disks.iter().cloned());
         for d in std::iter::once(&disks[*di].0).chain(&extra_disks) {
@@ -258,6 +277,7 @@ fn generate(rng: &mut Rng) -> Generated {
             swap_devices: vec![],
             running_from: vec![],
             open_by: vec![],
+            btrfs,
         },
         system,
         candidates,
@@ -317,7 +337,7 @@ fn no_disk_holding_an_essential_mount_is_ever_wipeable_or_blocked() {
 fn the_generator_covers_the_awkward_forms() {
     let mut rng = Rng(SEED);
     let (mut anon, mut bind, mut link, mut whole, mut looped, mut stick_media) = (0, 0, 0, 0, 0, 0);
-    let (mut stacked, mut md_two, mut deep) = (0, 0, 0);
+    let (mut stacked, mut md_two, mut deep, mut btrfs_two) = (0, 0, 0, 0);
     for _ in 0..ITERATIONS {
         let g = generate(&mut rng);
         let s = &g.snapshot;
@@ -338,6 +358,7 @@ fn the_generator_covers_the_awkward_forms() {
                 .iter()
                 .any(|b| b.dm.is_some() && b.slaves.iter().any(|n| s.block(n).is_some_and(|x| x.dm.is_some()))),
         );
+        btrfs_two += usize::from(s.btrfs.iter().any(|f| f.members.len() == 2));
         looped += usize::from(s.block_devices.iter().any(|b| b.loop_backing_file.is_some()));
         stick_media +=
             usize::from(s.mounts.iter().any(|m| m.mount_point.starts_with("/media/user/")) && !g.candidates.is_empty());
@@ -351,6 +372,7 @@ fn the_generator_covers_the_awkward_forms() {
         ("dm/md layers", stacked),
         ("md with two members", md_two),
         ("stacked dm layers", deep),
+        ("btrfs with two members", btrfs_two),
         ("near miss", stick_media),
     ] {
         assert!(n > 50, "{what} appears in only {n} of {ITERATIONS} cases");

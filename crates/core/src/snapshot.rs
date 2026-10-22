@@ -8,10 +8,14 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+/// 3 adds `btrfs`, the member devices of each mounted btrfs filesystem. A btrfs mount with no entry for it (every
+/// older snapshot, or an unreadable sysfs) cannot be traced to its disks, so under an essential mount it is
+/// untraceable and the gate refuses everything.
+///
 /// 2 adds `running_from`, `swap_devices`, and the dm and md details of a block device. A snapshot with no `version`
 /// is a version 1 one, which has none of that data: the refusals that need it (`RunningFrom`, holder kinds) are
 /// inactive for it, and the stack walk and swap rules still work from `slaves`, `holders` and `swaps`.
-pub const SNAPSHOT_VERSION: u32 = 2;
+pub const SNAPSHOT_VERSION: u32 = 3;
 
 /// Mount points whose backing disk is the running system (PRD §5.1, rule 2).
 pub const ESSENTIAL_MOUNTS: &[&str] = &["/", "/boot", "/boot/efi", "/usr", "/var", "/home"];
@@ -69,6 +73,21 @@ pub struct SystemSnapshot {
     /// visible is not listed; `O_EXCL` in the helper is the backstop.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub open_by: Vec<OpenBy>,
+    /// Version 3: the member devices of each mounted btrfs filesystem (`/sys/fs/btrfs/<fsid>/devices/`). mountinfo
+    /// names only one member, so the walk needs this to reach the others.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub btrfs: Vec<BtrfsFs>,
+}
+
+/// One mounted btrfs filesystem, keyed by the (anonymous) `major:minor` its mounts carry.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BtrfsFs {
+    /// `major:minor` of the mount, as in `MountEntry::major_minor`. Every subvolume mount has its own.
+    pub major_minor: String,
+    /// The filesystem uuid (`/sys/fs/btrfs/<fsid>`). Scrubbed in fixtures.
+    pub fsid: String,
+    /// Kernel names of every member block device, partitions included.
+    pub members: Vec<String>,
 }
 
 /// One process holding one block device open.
@@ -237,6 +256,12 @@ impl SystemSnapshot {
                     .iter()
                     .find(|b| b.dev_path() == m.source || b.has_link(&m.source))
             })
+    }
+
+    /// The btrfs filesystems a mount belongs to. One in any real snapshot; if a hand-made one lists several under the
+    /// same `major:minor`, the walk takes all of them rather than pick one.
+    pub(crate) fn btrfs_of<'a>(&'a self, m: &'a MountEntry) -> impl Iterator<Item = &'a BtrfsFs> {
+        self.btrfs.iter().filter(move |f| f.major_minor == m.major_minor)
     }
 
     /// Mount point of the longest mount that contains `path`, for following a loop backing file to its medium.

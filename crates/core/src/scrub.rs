@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use crate::snapshot::{
-    DmInfo, ESSENTIAL_MOUNTS, LIVE_MEDIUM_MOUNTS, MountEntry, SnapBlock, SystemSnapshot, UDEV_ALLOWLIST,
+    BtrfsFs, DmInfo, ESSENTIAL_MOUNTS, LIVE_MEDIUM_MOUNTS, MountEntry, SnapBlock, SystemSnapshot, UDEV_ALLOWLIST,
 };
 
 /// Properties whose values identify a device or its owner; every occurrence in any string is replaced.
@@ -195,6 +195,24 @@ pub fn scrub(snapshot: &SystemSnapshot) -> SystemSnapshot {
         running_from: snapshot.running_from.clone(),
         // Process names and pids belong to the capturing session, not to the device: a fixture does not keep them.
         open_by: Vec::new(),
+        // The fsid is a filesystem uuid: it gets the same placeholder as every other uuid. Members are kernel names.
+        btrfs: snapshot
+            .btrfs
+            .iter()
+            .map(|f| {
+                // Usually the members' `ID_FS_UUID`, which already has a placeholder; else a path-style one.
+                let known = p.sub(&f.fsid);
+                BtrfsFs {
+                    major_minor: f.major_minor.clone(),
+                    fsid: if known == f.fsid {
+                        p.path("FSID", &f.fsid)
+                    } else {
+                        known
+                    },
+                    members: f.members.clone(),
+                }
+            })
+            .collect(),
     }
 }
 
@@ -294,6 +312,11 @@ mod tests {
             swap_devices: vec![],
             running_from: vec![],
             open_by: vec![],
+            btrfs: vec![BtrfsFs {
+                major_minor: "0:30".into(),
+                fsid: "deadbeef-0000-4000-8000-ana-laptop".into(),
+                members: vec!["sda1".into(), "sdb1".into()],
+            }],
         }
     }
 
@@ -314,6 +337,14 @@ mod tests {
         ] {
             assert!(!out.contains(secret), "{secret} leaked in {out}");
         }
+    }
+
+    #[test]
+    fn the_btrfs_fsid_does_not_leak_and_the_members_stay() {
+        let s = scrub(&sensitive());
+        assert_eq!(s.btrfs.len(), 1);
+        assert_eq!((s.btrfs[0].major_minor.as_str(), s.btrfs[0].members.len()), ("0:30", 2));
+        assert!(!s.btrfs[0].fsid.contains("deadbeef") && !s.btrfs[0].fsid.contains("ana"));
     }
 
     #[test]

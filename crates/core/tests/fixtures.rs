@@ -649,3 +649,94 @@ fn root_on_a_filesystem_without_a_block_source_refuses_every_device() {
     root.source = "overlay".into();
     assert_eq!(sdb(&s), photos());
 }
+
+fn verdict_of(s: &SystemSnapshot, name: &str) -> Verdict {
+    verdicts(s)
+        .into_iter()
+        .find(|(n, _)| n == name)
+        .unwrap_or_else(|| panic!("no {name} in {s:?}"))
+        .1
+}
+
+#[test]
+fn the_btrfs_fixtures_are_version_3() {
+    for name in [
+        "btrfs-raid1-root-with-stick",
+        "btrfs-single-root",
+        "btrfs-data-on-two-sticks",
+        "bcachefs-root-with-stick",
+    ] {
+        assert_eq!(load(name).version, 3, "{name}");
+    }
+}
+
+#[test]
+fn a_stick_that_is_a_btrfs_raid1_member_of_root_is_a_system_disk() {
+    let mut s = load("btrfs-raid1-root-with-stick");
+    assert_eq!(sdb(&s), system(&["/"]));
+    assert_eq!(verdict_of(&s, "sda"), system(&["/boot/efi", "/"]));
+    // Near miss: the stick is not in the member list (the single-device shape), so it is a plain stick.
+    s.btrfs[0].members = vec!["sda2".into()];
+    assert_eq!(sdb(&s), wipeable());
+}
+
+#[test]
+fn a_btrfs_root_without_a_member_list_refuses_everything() {
+    // A snapshot from before version 3, or one whose sysfs could not be read: fail closed.
+    for name in ["btrfs-raid1-root-with-stick", "btrfs-single-root"] {
+        let mut s = load(name);
+        s.btrfs.clear();
+        assert_eq!(sdb(&s), untraceable(&["/"]), "{name}");
+    }
+}
+
+#[test]
+fn a_btrfs_member_missing_from_the_snapshot_refuses_everything() {
+    let mut s = load("btrfs-raid1-root-with-stick");
+    s.btrfs[0].members = vec!["sda2".into(), "sdz9".into()];
+    assert_eq!(sdb(&s), untraceable(&["/"]));
+}
+
+#[test]
+fn a_single_device_btrfs_root_is_unchanged() {
+    let s = load("btrfs-single-root");
+    assert_eq!(sdb(&s), wipeable());
+    assert_eq!(verdict_of(&s, "sda"), system(&["/boot/efi", "/"]));
+}
+
+#[test]
+fn btrfs_data_on_two_sticks_is_never_a_system_disk() {
+    let mut s = load("btrfs-data-on-two-sticks");
+    for name in ["sdb", "sdc"] {
+        let v = verdict_of(&s, name);
+        assert!(
+            !matches!(
+                v,
+                Verdict::Protected {
+                    reason: Reason::SystemDisk { .. } | Reason::SystemUntraceable { .. }
+                }
+            ),
+            "{name}: {v:?}"
+        );
+    }
+    assert_eq!(sdb(&s), blocked_mount("/mnt"));
+    // The same filesystem mounted at /home is essential, and then both sticks are system disks.
+    s.mounts.last_mut().unwrap().mount_point = "/home".into();
+    assert_eq!(sdb(&s), system(&["/home"]));
+    assert_eq!(verdict_of(&s, "sdc"), system(&["/home"]));
+}
+
+#[test]
+fn a_bcachefs_source_lists_every_member() {
+    let mut s = load("bcachefs-root-with-stick");
+    assert_eq!(sdb(&s), system(&["/"]));
+    // Near miss: a source that names only the internal disk leaves the stick alone.
+    s.mounts.retain(|m| m.mount_point != "/");
+    s.mounts.push(common::mount("0:45", "/", "/", "bcachefs", "/dev/sda2"));
+    assert_eq!(sdb(&s), wipeable());
+    // A member that is no known block device cannot be traced.
+    s.mounts.retain(|m| m.mount_point != "/");
+    s.mounts
+        .push(common::mount("0:45", "/", "/", "bcachefs", "/dev/sda2:/dev/ghost"));
+    assert_eq!(sdb(&s), untraceable(&["/"]));
+}

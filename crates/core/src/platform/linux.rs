@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use super::{Debouncer, Platform, PlatformEvent, WatchHandle};
 use crate::error::{Error, Result};
 use crate::snapshot::{
-    DmInfo, DmKind, MdInfo, MountEntry, OpenBy, SNAPSHOT_VERSION, SnapBlock, SystemSnapshot, UDEV_ALLOWLIST,
+    BtrfsFs, DmInfo, DmKind, MdInfo, MountEntry, OpenBy, SNAPSHOT_VERSION, SnapBlock, SystemSnapshot, UDEV_ALLOWLIST,
 };
 
 const POLL_INTERVAL: Duration = Duration::from_millis(50);
@@ -156,6 +156,7 @@ impl Platform for LinuxPlatform {
             .unwrap_or_default();
         let block_devices = read_block_devices(Path::new("/sys/class/block"))?;
         let running_from = self.running_from(&mounts, &block_devices)?;
+        let btrfs = read_btrfs(Path::new("/sys/fs/btrfs"), &mounts, &block_devices);
         Ok(SystemSnapshot {
             version: SNAPSHOT_VERSION,
             note: None,
@@ -165,6 +166,7 @@ impl Platform for LinuxPlatform {
             swaps,
             running_from,
             open_by: open_by(Path::new("/proc")),
+            btrfs,
         })
     }
 
@@ -299,6 +301,38 @@ fn read_block(class_block: &Path, name: &str) -> Option<SnapBlock> {
     })
 }
 
+/// The member devices of every mounted btrfs filesystem. mountinfo gives each btrfs mount an anonymous `major:minor`
+/// and the path of one member as its source; `<sysfs>/<fsid>/devices/` lists all members, so the filesystem of a
+/// mount is the one whose member list holds that source's device. A mount whose source is not a known block device,
+/// or whose filesystem is not found, gets no entry: the walk then treats an essential one as untraceable.
+fn read_btrfs(sysfs_btrfs: &Path, mounts: &[MountEntry], blocks: &[SnapBlock]) -> Vec<BtrfsFs> {
+    let filesystems: Vec<(String, Vec<String>)> = list_names(sysfs_btrfs)
+        .into_iter()
+        .map(|fsid| {
+            let members = list_names(&sysfs_btrfs.join(&fsid).join("devices"));
+            (fsid, members)
+        })
+        .filter(|(_, members)| !members.is_empty())
+        .collect();
+    let mut out = Vec::new();
+    for m in mounts.iter().filter(|m| m.fs_type == "btrfs") {
+        let source = blocks
+            .iter()
+            .find(|b| b.dev_path() == m.source || b.has_link(&m.source));
+        let Some(source) = source else { continue };
+        if let Some((fsid, members)) = filesystems.iter().find(|(_, members)| members.contains(&source.name)) {
+            out.push(BtrfsFs {
+                major_minor: m.major_minor.clone(),
+                fsid: fsid.clone(),
+                members: members.clone(),
+            });
+        }
+    }
+    out.sort_by(|a, b| a.major_minor.cmp(&b.major_minor));
+    out.dedup_by(|a, b| a.major_minor == b.major_minor);
+    out
+}
+
 fn read_dm(sys: &Path) -> Option<DmInfo> {
     let name = read_trim(&sys.join("dm/name"))?;
     let uuid = read_trim(&sys.join("dm/uuid")).unwrap_or_default();
@@ -380,6 +414,57 @@ pub(crate) fn parse_swaps(text: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn btrfs_members_come_from_the_filesystem_that_holds_the_mount_source() {
+        let root = std::env::temp_dir().join(format!("blankslate-btrfs-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        for (fsid, members) in [("aaaa-1", &["sda2", "sdb1"][..]), ("bbbb-2", &["sdc1"][..])] {
+            for m in members {
+                fs::create_dir_all(root.join(fsid).join("devices")).unwrap();
+                fs::write(root.join(fsid).join("devices").join(m), "").unwrap();
+            }
+        }
+        // sysfs also holds entries that are not filesystems.
+        fs::create_dir_all(root.join("features")).unwrap();
+        let block = |name: &str| SnapBlock {
+            name: name.into(),
+            parent: None,
+            sysfs_path: String::new(),
+            major_minor: String::new(),
+            size_sectors: 0,
+            removable: false,
+            read_only: false,
+            logical_sector: 512,
+            physical_sector: 512,
+            device_type: None,
+            usb_speed_mbps: None,
+            loop_backing_file: None,
+            holders: vec![],
+            slaves: vec![],
+            dm: None,
+            md: None,
+            udev_initialized: true,
+            udev: BTreeMap::new(),
+        };
+        let blocks = [block("sda2"), block("sdb1"), block("sdc1")];
+        let mounts = parse_mountinfo(
+            "22 1 0:45 /@ / rw - btrfs /dev/sda2 rw\n23 1 0:46 /@home /home rw - btrfs /dev/sda2 rw\n\
+             24 1 0:47 / /mnt rw - btrfs /dev/sdc1 rw\n25 1 0:48 / /gone rw - btrfs /dev/sdz9 rw\n\
+             26 1 8:17 / /data rw - ext4 /dev/sdb1 rw",
+        );
+        let got = read_btrfs(&root, &mounts, &blocks);
+        let _ = fs::remove_dir_all(&root);
+        let summary: Vec<_> = got
+            .iter()
+            .map(|f| (f.major_minor.as_str(), f.fsid.as_str(), f.members.len()))
+            .collect();
+        // Both subvolume mounts of the first filesystem list both members; the unknown source and the ext4 mount get none.
+        assert_eq!(
+            summary,
+            [("0:45", "aaaa-1", 2), ("0:46", "aaaa-1", 2), ("0:47", "bbbb-2", 1)]
+        );
+    }
 
     #[test]
     fn open_by_lists_only_block_device_links_and_skips_what_it_cannot_read() {

@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use blankslate_core::{DmInfo, DmKind, MdInfo, MountEntry, SnapBlock, SystemSnapshot};
+use blankslate_core::{BtrfsFs, DmInfo, DmKind, MdInfo, MountEntry, SnapBlock, SystemSnapshot};
 
 pub fn fixtures_dir() -> PathBuf {
     // Read at run time: the test binary may be reused from another worktree (CLAUDE.md).
@@ -140,6 +140,7 @@ pub fn snapshot(note: &str, blocks: Vec<B>, mounts: Vec<MountEntry>) -> SystemSn
         swap_devices: vec![],
         running_from: vec![],
         open_by: vec![],
+        btrfs: vec![],
     }
 }
 
@@ -591,5 +592,94 @@ pub fn generated() -> Vec<(&'static str, SystemSnapshot)> {
     ));
 
     out.extend(gate_fixtures());
+    out.extend(btrfs_fixtures());
+    out
+}
+
+/// A version 3 snapshot with one btrfs filesystem: the mount's anonymous number, its fsid and every member.
+pub fn with_btrfs(mut s: SystemSnapshot, major_minor: &str, fsid: &str, members: &[&str]) -> SystemSnapshot {
+    s.version = 3;
+    s.btrfs.push(BtrfsFs {
+        major_minor: major_minor.into(),
+        fsid: fsid.into(),
+        members: members.iter().map(|m| (*m).to_string()).collect(),
+    });
+    s
+}
+
+/// The SATA disk's `/` replaced by a multi-device filesystem (`fs_type`, `source`) with the anonymous number `0:45`.
+fn root_on(mut mounts: Vec<MountEntry>, fs_type: &str, source: &str) -> Vec<MountEntry> {
+    mounts.retain(|m| m.mount_point != "/");
+    mounts.push(mount("0:45", "/", "/", fs_type, source));
+    mounts
+}
+
+/// The version 3 fixtures of the multi-device gate (bs-7h8), each with a near miss in `tests/fixtures.rs`.
+fn btrfs_fixtures() -> Vec<(&'static str, SystemSnapshot)> {
+    let mut out = Vec::new();
+    let fsid = "dddddddd-1111-2222-3333-444444444444";
+    let sda2 = ("sda2", "ext4", "11111111-2222-3333-4444-555555555555");
+
+    // btrfs RAID1 `/` over the internal disk's sda2 and the stick's sdb1; mountinfo names only sda2.
+    let (blocks, mounts) = sata_and_stick(vec![stick_part(1, "btrfs", fsid)], vec![]);
+    let s = snapshot(
+        "btrfs RAID1 root over the internal disk's sda2 and a USB stick's sdb1. mountinfo names only /dev/sda2 and the sdb1 member appears in no mount, holders or slaves: sysfs /sys/fs/btrfs/<fsid>/devices is the only place that lists it.",
+        blocks,
+        root_on(mounts, "btrfs", "/dev/sda2"),
+    );
+    out.push((
+        "btrfs-raid1-root-with-stick",
+        with_btrfs(s, "0:45", fsid, &[sda2.0, "sdb1"]),
+    ));
+
+    // The same disk with a single-device btrfs root: the stick is not a member.
+    let (blocks, mounts) = sata_and_stick(vec![stick_part(1, "vfat", "5555-AAAA")], vec![]);
+    let s = snapshot(
+        "Single-device btrfs root on the internal disk's sda2, and an unrelated stick.",
+        blocks,
+        root_on(mounts, "btrfs", "/dev/sda2"),
+    );
+    out.push(("btrfs-single-root", with_btrfs(s, "0:45", fsid, &[sda2.0])));
+
+    // A btrfs data filesystem over two sticks, mounted at /mnt: not essential.
+    let (blocks, mounts) = sata_and_stick(
+        vec![
+            stick_part(1, "btrfs", "eeeeeeee-1111-2222-3333-444444444444"),
+            serialless_stick(
+                "sdc",
+                "8:32",
+                "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-3/1-3:1.0/host7/target7:0:0/7:0:0:0/block/sdc",
+                8_000_000_000,
+            ),
+            part(
+                "sdc",
+                "sdc1",
+                "8:33",
+                8_000_000_000,
+                "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-3/1-3:1.0/host7/target7:0:0/7:0:0:0/block/sdc",
+            )
+            .fs("btrfs", None, "eeeeeeee-1111-2222-3333-444444444444"),
+        ],
+        vec![mount("0:50", "/", "/mnt", "btrfs", "/dev/sdb1")],
+    );
+    let s = snapshot(
+        "A btrfs data filesystem over two sticks (sdb1 and sdc1) mounted at /mnt: not an essential mount, so neither stick is a system disk.",
+        blocks,
+        mounts,
+    );
+    out.push((
+        "btrfs-data-on-two-sticks",
+        with_btrfs(s, "0:50", "eeeeeeee-1111-2222-3333-444444444444", &["sdb1", "sdc1"]),
+    ));
+
+    // bcachefs lists every member in the mount source, joined with ':'.
+    let (blocks, mounts) = sata_and_stick(vec![stick_part(1, "bcachefs", fsid)], vec![]);
+    let mut s = snapshot(
+        "bcachefs root over the internal disk's sda2 and a USB stick's sdb1: the mount source names both, joined with ':'.",
+        blocks,
+        root_on(mounts, "bcachefs", "/dev/sda2:/dev/sdb1"),
+    );
+    s.version = 3;
+    out.push(("bcachefs-root-with-stick", s));
     out
 }

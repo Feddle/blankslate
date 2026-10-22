@@ -69,14 +69,21 @@ mountinfo names one device for a btrfs mount. The other members appear in no mou
 - Existing fixtures with a btrfs essential mount flip to untraceable until regenerated; `BLANKSLATE_UPDATE_FIXTURES=1`.
 - Wire/JSON schema 1 of the CLI is untouched (the new field is core-only); the bead's CLI/app neighbours stay out of it.
 
+## Notes from implementation
+
+- `btrfs_of` returns every entry for a mount's `major:minor` and the walk takes the union (a hand-made snapshot with two
+  filesystems under one number must not pick one).
+- The property generator covers essential multi-device btrfs only; the non-essential two-stick case is a fixture test.
+  It showed that the other member of a mounted non-essential btrfs is Wipeable: filed as a follow-up bead.
+
 ## Progress
 
-- [ ] Snapshot: `BtrfsFs`, `btrfs` field, `SNAPSHOT_VERSION` 3, docs
-- [ ] Platform: read `/sys/fs/btrfs/<fsid>/devices/` per btrfs mount, fake-sysfs test
-- [ ] Walk: start from every member of an essential btrfs, fail closed without an entry
-- [ ] Walk: bcachefs `:`-joined sources
-- [ ] Scrub the fsid, with a test
-- [ ] Builders and fixtures (raid1 root with stick, single root, data on two sticks, bcachefs root)
-- [ ] Unit tests for the fail-closed cases
-- [ ] Property test: multi-device btrfs essential and non-essential mounts
-- [ ] `scripts/verify` green; commit citing bs-7h8 and PRD §5.1; rebase and push
+- [x] Snapshot: `BtrfsFs`, `btrfs` field, `SNAPSHOT_VERSION` 3, docs
+- [x] Platform: read `/sys/fs/btrfs/<fsid>/devices/` per btrfs mount, fake-sysfs test
+- [x] Walk: start from every member of an essential btrfs, fail closed without an entry
+- [x] Walk: bcachefs `:`-joined sources
+- [x] Scrub the fsid, with a test
+- [x] Builders and fixtures (raid1 root with stick, single root, data on two sticks, bcachefs root)
+- [x] Unit tests for the fail-closed cases
+- [x] Property test: multi-device btrfs essential and non-essential mounts
+- [x] `scripts/verify` green (49 s); commit citing bs-7h8 and PRD §5.1 (the land step rebases and pushes)

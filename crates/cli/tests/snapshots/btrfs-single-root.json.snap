@@ -1,0 +1,100 @@
+---
+source: crates/cli/tests/list.rs
+expression: "render_json(&list, false)"
+---
+{
+  "schema": 1,
+  "removable": [
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "usb",
+          "speed_mbps": 480
+        },
+        "bus_path": "pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0",
+        "vendor": "SanDisk",
+        "model": "Cruzer Blade",
+        "serial": "20043512291234",
+        "capacity_bytes": 16008609792,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": "/dev/disk/by-id/usb-SanDisk_Cruzer_Blade_20043512291234-0:0",
+        "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdb"
+      },
+      "display_tag": "SanDisk Cruzer Blade 16 GB · ...1234",
+      "media": "usb_stick",
+      "removable_hint": true,
+      "read_only": false,
+      "partitions": [
+        {
+          "name": "sdb1",
+          "fs_type": "vfat",
+          "label": null,
+          "capacity_bytes": 8000000000,
+          "mount_points": []
+        }
+      ],
+      "platform": {
+        "kernel_name": "sdb",
+        "major_minor": "8:16"
+      },
+      "verdict": "wipeable",
+      "warnings": []
+    }
+  ],
+  "protected": [
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "sata"
+        },
+        "bus_path": "pci-0000:00:17.0-ata-1.0",
+        "vendor": "ATA",
+        "model": "Samsung SSD 870",
+        "serial": "S5Y1NX0T123456A",
+        "capacity_bytes": 500000000000,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": "/dev/disk/by-id/ata-Samsung_SSD_870_S5Y1NX0T123456A",
+        "sysfs_path": "/sys/devices/pci0000:00/0000:00:17.0/ata1/host0/target0:0:0/0:0:0:0/block/sda"
+      },
+      "display_tag": "ATA Samsung SSD 870 500 GB · ...456A",
+      "media": "disk",
+      "removable_hint": false,
+      "read_only": false,
+      "partitions": [
+        {
+          "name": "sda1",
+          "fs_type": "vfat",
+          "label": null,
+          "capacity_bytes": 1000000000,
+          "mount_points": [
+            "/boot/efi"
+          ]
+        },
+        {
+          "name": "sda2",
+          "fs_type": "ext4",
+          "label": null,
+          "capacity_bytes": 499000000000,
+          "mount_points": [
+            "/"
+          ]
+        }
+      ],
+      "platform": {
+        "kernel_name": "sda",
+        "major_minor": "8:0"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "system_disk",
+        "mounts": [
+          "/boot/efi",
+          "/"
+        ]
+      }
+    }
+  ],
+  "empty_slots": []
+}

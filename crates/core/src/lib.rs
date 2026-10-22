@@ -20,4 +20,4 @@ pub use model::{
     Block, Device, EmptySlot, Fingerprint, FingerprintDiff, Holder, HolderKind, Media, OpenProcess, Partition,
     PlatformDetail, Reason, Transport, Verdict, VirtualKind, Warning, display_tag, size_label,
 };
-pub use snapshot::{DmInfo, DmKind, MdInfo, MountEntry, OpenBy, SnapBlock, SystemSnapshot};
+pub use snapshot::{BtrfsFs, DmInfo, DmKind, MdInfo, MountEntry, OpenBy, SnapBlock, SystemSnapshot};

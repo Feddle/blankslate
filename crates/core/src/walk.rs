@@ -5,6 +5,10 @@
 //! keeps a visited set, so it ends on any snapshot, cyclic or not, and it has no depth bound that could cut a chain
 //! short.
 //!
+//! A multi-device filesystem lies on every member although mountinfo names at most one: the snapshot's `btrfs` lists
+//! the members of each mounted btrfs, and a bcachefs mount source joins its devices with `:`. Other multi-device
+//! filesystems already reach every disk through `slaves` (LVM, md, dm) or fail closed below (zfs).
+//!
 //! **Fail closed.** A name the walk cannot find in the snapshot (a `slaves` entry, or a `/dev/...` mount source,
 //! swap entry or `major:minor` that no block device carries) leaves the chain `unresolved`. The gate then refuses
 //! every device, because it cannot tell which disk lies under it.
@@ -147,8 +151,34 @@ impl SystemSnapshot {
     }
 
     /// `failsafe`: a mount that names no block device (overlay, tmpfs) stands for every loop-backed medium.
+    ///
+    /// A multi-device filesystem lies on every member, though mountinfo names at most one: a btrfs mount starts the
+    /// walk from each member in the snapshot's `btrfs` list (no entry: unresolved), and a bcachefs source lists its
+    /// devices joined with `:`, each walked (one that is not a known block device: unresolved).
     fn chain_of_mount(&self, m: &MountEntry, failsafe: bool) -> Chain {
         let mut chain = Chain::default();
+        if m.fs_type == "btrfs" {
+            let mut found = false;
+            for fs in self.btrfs_of(m) {
+                found = true;
+                for member in &fs.members {
+                    self.walk_block(member, &mut chain);
+                }
+            }
+            chain.unresolved |= !found;
+        } else if m.fs_type == "bcachefs" && m.source.contains(':') {
+            for part in m.source.split(':') {
+                match self
+                    .block_devices
+                    .iter()
+                    .find(|b| b.dev_path() == part || b.has_link(part))
+                {
+                    Some(b) => self.walk_block(&b.name, &mut chain),
+                    None => chain.unresolved = true,
+                }
+            }
+            return chain;
+        }
         match self.resolve_mount(m) {
             Some(b) => self.walk_block(&b.name, &mut chain),
             None if m.source.starts_with("/dev/") => chain.unresolved = true,
