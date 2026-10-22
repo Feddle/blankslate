@@ -67,7 +67,10 @@ test.describe("content", () => {
     const toggle = page.getByRole("button", { name: "Protected (1)" });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByText("Protected: System disk")).toBeHidden();
-    await toggle.focus();
+    // Reach the toggle with Tab alone: it must be in the tab order, within a bounded number of stops.
+    for (let i = 0; i < 20 && !(await toggle.evaluate((el) => el === document.activeElement)); i++) {
+      await page.keyboard.press("Tab");
+    }
     await expect(toggle).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
