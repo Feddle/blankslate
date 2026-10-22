@@ -139,6 +139,9 @@ pub struct Report {
     /// Bytes processed in the phase the job was in when it ended (the last phase for `Done`).
     pub bytes_done: u64,
     pub phase: Option<Phase>,
+    /// Bytes written or discarded over the whole job, summed across passes (so a multipass wipe can exceed the
+    /// device size). Zero means nothing was touched; `bytes_done` cannot say that, it resets at each phase.
+    pub bytes_written: u64,
     /// Sectors that could not be written, merged. Non-empty means the wipe is not clean.
     pub bad_ranges: Vec<BadRange>,
     /// Set for the discard method: which discard ran. A plain discard is not a secure erase.
@@ -203,6 +206,10 @@ pub(crate) struct Job<'a> {
     pub prog: Tracker,
     pub discard: Option<DiscardResult>,
     pub verify: VerifyOutcome,
+    /// Findings of the verify phase so far; they survive a stop in the middle of it.
+    pub vtally: verify::Tally,
+    pub vunread: RangeSet,
+    pub bytes_written: u64,
     pub budget: BufBudget,
 }
 
@@ -242,6 +249,7 @@ pub fn run_job_with(
         report: Report {
             bytes_done: 0,
             phase: None,
+            bytes_written: 0,
             bad_ranges: Vec::new(),
             discard: None,
             verify: VerifyOutcome::Skipped,
@@ -284,12 +292,16 @@ pub fn run_job_with(
         prog: Tracker::new(progress.clone(), clock),
         discard: None,
         verify: VerifyOutcome::Skipped,
+        vtally: verify::Tally::default(),
+        vunread: RangeSet::new(sector),
+        bytes_written: 0,
         budget,
     };
     let outcome = job.run();
     let report = Report {
         bytes_done: job.prog.bytes_done,
         phase: job.prog.phase,
+        bytes_written: job.bytes_written,
         bad_ranges: job.bad.as_slice().to_vec(),
         discard: job.discard,
         verify: std::mem::replace(&mut job.verify, VerifyOutcome::Skipped),

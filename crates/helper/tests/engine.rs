@@ -433,9 +433,69 @@ fn cancel_mid_pass_stops_between_blocks() {
     };
     // The block holding 500 KiB finishes; nothing after it is written.
     assert_eq!(report.bytes_done, 512 * KIB);
+    assert_eq!(report.bytes_written, 512 * KIB);
     let data = handle.data();
     assert!(data[..512 * 1024].iter().all(|&b| b == 0));
     assert!(data[512 * 1024..].iter().all(|&b| b == 0xA5));
+}
+
+#[test]
+fn bytes_written_counts_the_whole_job_not_the_last_phase() {
+    for (method, passes) in [(Method::Zero, 1), (Method::Random, 1), (Method::Multipass, 3)] {
+        let (dev, _) = mem(256 * KIB, 512, Script::default());
+        let (result, _) = run(dev, &spec(method, Verify::None));
+        let report = done(&result);
+        assert_eq!(report.phase, Some(Phase::Flush), "{method:?}");
+        assert_eq!(
+            report.bytes_done, 0,
+            "{method:?}: the flush phase has no bytes of its own"
+        );
+        assert_eq!(report.bytes_written, passes * 256 * KIB, "{method:?}");
+    }
+}
+
+#[test]
+fn a_cancel_between_passes_still_reports_the_finished_pass_as_written() {
+    let cancel = Arc::new(AtomicBool::new(false));
+    let script = Script {
+        // The last block of pass 1; the flag is seen before the first block of pass 2.
+        cancel_on_write: Some((cancel.clone(), 256 * KIB - 512)),
+        ..Script::default()
+    };
+    let (dev, _) = mem(256 * KIB, 512, script);
+    let (result, _) = run_with_cancel(dev, &spec(Method::Multipass, Verify::None), &cancel);
+    let JobResult::Cancelled { report } = result else {
+        panic!("{result:?}")
+    };
+    assert_eq!(report.bytes_done, 0);
+    assert_eq!(report.bytes_written, 256 * KIB);
+}
+
+#[test]
+fn findings_survive_a_verify_that_stops_early() {
+    // One flipped byte in the first block, then so many isolated unreadable sectors that the cap ends the job.
+    let size = 4 * MIB;
+    let script = Script {
+        flip_on_read: vec![17],
+        fail_reads: (0..2000).map(|i| (MIB + 2 * i * 512, u32::MAX)).collect(),
+        ..Script::default()
+    };
+    let (dev, _) = mem(size, 512, script);
+    let (result, _) = run(dev, &spec(Method::Zero, Verify::Full));
+    let JobResult::Failed { report, .. } = result else {
+        panic!("{result:?}")
+    };
+    assert_eq!(report.bytes_written, size);
+    let VerifyOutcome::Failed {
+        mismatched_bytes,
+        first_offsets,
+        unreadable,
+    } = report.verify
+    else {
+        panic!("{:?}", report.verify)
+    };
+    assert_eq!((mismatched_bytes, first_offsets), (1, vec![17]));
+    assert!(unreadable.len() > 1000, "{}", unreadable.len());
 }
 
 #[test]
@@ -608,11 +668,16 @@ fn parallel_case(trouble: &str, script: &Script) {
             3 => mem(size, 512, script.clone()),
             _ => mem(size, 512, Script::default()),
         };
-        let own_cancel = Arc::new(AtomicBool::new(false));
-        let cancel = if i == 5 {
-            Arc::new(AtomicBool::new(true))
+        let cancel = Arc::new(AtomicBool::new(false));
+        // Job 5 is cancelled by its own device partway through its pass, while the others keep running.
+        let (dev, handle) = if i == 5 {
+            let script = Script {
+                cancel_on_write: Some((cancel.clone(), 200 * KIB)),
+                ..Script::default()
+            };
+            mem(size, 512, script)
         } else {
-            own_cancel
+            (dev, handle)
         };
         threads.push(std::thread::spawn(move || {
             let (r, _) = run_with_cancel(dev, &s, &cancel);
@@ -629,13 +694,18 @@ fn parallel_case(trouble: &str, script: &Script) {
                 _ => assert!(matches!(result, JobResult::Unresponsive { .. }), "{result:?}"),
             },
             5 => {
-                assert!(matches!(result, JobResult::Cancelled { .. }));
-                assert!(
-                    handle.data().iter().all(|&b| b == 0xA5),
-                    "cancelled before writing: partially written at most"
-                );
+                // The block holding 200 KiB finishes (256 KiB written); the rest of the device is untouched.
+                let JobResult::Cancelled { report } = result else {
+                    panic!("{result:?}")
+                };
+                assert_eq!(report.bytes_written, 256 * KIB);
+                let data = handle.data();
+                assert!(data[..256 * 1024].iter().any(|&b| b != 0xA5), "partially written");
+                assert!(data[256 * 1024..].iter().all(|&b| b == 0xA5), "and no further");
             }
             _ => {
+                // Each job owns its device, so byte equality with the alone run is also the check that no
+                // write from another job landed here.
                 assert_eq!(result, alone, "job {i} differs from running alone");
                 assert_eq!(handle.data(), alone_data, "job {i} bytes differ");
             }

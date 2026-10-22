@@ -32,6 +32,7 @@ impl Job<'_> {
             };
             self.discard = Some(DiscardResult { secure: done.secure });
             off += len;
+            self.bytes_written += len;
             self.prog.advance(len);
         }
         self.prog.end();
@@ -54,6 +55,7 @@ impl Job<'_> {
                 source.fill(off, &mut buf.as_mut_slice()[..n_bytes]);
                 self.write_block(off, n_bytes)?;
                 off += n;
+                self.bytes_written += n;
                 self.prog.advance(n);
             }
         }

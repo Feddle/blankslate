@@ -21,10 +21,6 @@ impl RangeSet {
         &self.ranges
     }
 
-    pub fn into_vec(self) -> Vec<BadRange> {
-        self.ranges
-    }
-
     pub fn is_empty(&self) -> bool {
         self.ranges.is_empty()
     }

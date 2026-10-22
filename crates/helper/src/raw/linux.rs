@@ -1,6 +1,6 @@
 //! The Linux block device (PRD §6.1). The only file in the workspace allowed `unsafe`: it is confined to the
 //! `ioctl` calls. Reads, writes and `fdatasync` go through safe `std` APIs (`FileExt`, `sync_data`), so the same
-//! code path is exercised on a regular file in tests; `from_file` picks ioctls only for real block devices.
+//! code path is exercised on a regular file in tests; the test-only `from_file` picks ioctls only for real block devices.
 
 #![allow(unsafe_code)]
 
@@ -35,18 +35,26 @@ pub struct LinuxDevice {
 }
 
 impl LinuxDevice {
+    /// Opens a block device. Anything else is refused before it is opened for writing, and checked again on the
+    /// open file, so the production helper never writes to a regular file or a path swapped in after the check.
     pub fn open(path: &Path) -> io::Result<Self> {
+        if !std::fs::metadata(path)?.file_type().is_block_device() {
+            return Err(not_a_block_device());
+        }
         let file = OpenOptions::new()
             .read(true)
             .write(true)
             .custom_flags(open_flags())
             .open(path)?;
+        if !file.metadata()?.file_type().is_block_device() {
+            return Err(not_a_block_device());
+        }
         Self::from_file(file)
     }
 
     /// Wraps an already open file. A block device is sized and probed with ioctls; a regular file uses its
-    /// length and 512-byte sectors (this is what the unit tests exercise).
-    pub fn from_file(file: File) -> io::Result<Self> {
+    /// length and 512-byte sectors. Only the unit tests use the regular-file path; `open` never reaches it.
+    fn from_file(file: File) -> io::Result<Self> {
         let meta = file.metadata()?;
         if meta.file_type().is_block_device() {
             let size = ioctl_u64(&file, BLKGETSIZE64)?;
@@ -78,6 +86,10 @@ impl LinuxDevice {
     pub fn physical_sector(&self) -> u32 {
         self.physical
     }
+}
+
+fn not_a_block_device() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, "not a block device")
 }
 
 fn ioctl_u64(file: &File, request: u64) -> io::Result<u64> {
@@ -244,6 +256,21 @@ mod tests {
         assert_eq!(dev.classify(&io::Error::from_raw_os_error(libc::ENXIO)), IoFault::Gone);
         assert_eq!(dev.classify(&intr), IoFault::Transient);
         assert_eq!(dev.classify(&eio), IoFault::Bad);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn open_refuses_regular_files_and_other_non_block_paths() {
+        let (_file, path) = temp_file(1024);
+        for p in [path.as_path(), Path::new("/dev/null"), Path::new("/")] {
+            let err = LinuxDevice::open(p).err().expect("refused");
+            assert_eq!(err.kind(), io::ErrorKind::InvalidInput, "{}", p.display());
+        }
+        let after = std::fs::read(&path).unwrap();
+        assert!(
+            after.iter().all(|&b| b == 0xAB),
+            "a refused open leaves the file untouched"
+        );
         let _ = std::fs::remove_file(path);
     }
 

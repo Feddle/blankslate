@@ -9,19 +9,38 @@ use rand_chacha::ChaCha20Rng;
 use rand_core::{Rng, SeedableRng};
 
 use super::pass::Step;
-use super::ranges::{RangeSet, edge_regions};
+use super::ranges::edge_regions;
 use super::source::{Source, derive};
 use super::{Job, MAX_MISMATCH_OFFSETS, PassPlan, Phase, RETRIES, SAMPLE_BLOCK, Stop, Verify, VerifyOutcome};
 use crate::raw::IoFault;
 
 #[derive(Default)]
-struct Tally {
+pub(crate) struct Tally {
     mismatched: u64,
     first: Vec<u64>,
 }
 
 impl Job<'_> {
+    /// Runs verify and leaves its findings in `self.verify`, also when it stops early: mismatches and unreadable
+    /// ranges found before a cancel, a removal, a stall or the unreadable-sector cap are not dropped.
     pub(super) fn verify_phase(&mut self, plan: &PassPlan) -> Result<(), Stop> {
+        let result = self.verify_scan(plan);
+        let found = self.vtally.mismatched > 0 || !self.vunread.is_empty();
+        if result.is_ok() || found {
+            self.verify = if found {
+                VerifyOutcome::Failed {
+                    mismatched_bytes: self.vtally.mismatched,
+                    first_offsets: std::mem::take(&mut self.vtally.first),
+                    unreadable: self.vunread.as_slice().to_vec(),
+                }
+            } else {
+                VerifyOutcome::Passed
+            };
+        }
+        result
+    }
+
+    fn verify_scan(&mut self, plan: &PassPlan) -> Result<(), Stop> {
         match self.io.drop_cache()? {
             Ok(()) => {}
             Err(e) if e.fault == IoFault::Gone => return Err(Stop::Removed),
@@ -49,19 +68,11 @@ impl Job<'_> {
         let total = regions.iter().map(|r| r.1).sum::<u64>() + samples * sample_block;
         self.prog.begin(Phase::Verify, total);
         let mut source = Source::new(plan.source);
-        let mut tally = Tally::default();
-        let mut unreadable = RangeSet::new(self.sector);
         for (start, len) in regions.drain(..) {
             let mut off = start;
             while off < start + len {
                 let n = block.min(start + len - off);
-                self.verify_block(
-                    &mut source,
-                    off,
-                    usize::try_from(n).expect("a block fits in memory"),
-                    &mut tally,
-                    &mut unreadable,
-                )?;
+                self.verify_block(&mut source, off, usize::try_from(n).expect("a block fits in memory"))?;
                 off += n;
             }
         }
@@ -74,38 +85,20 @@ impl Job<'_> {
                     &mut source,
                     off,
                     usize::try_from(sample_block).expect("a block fits in memory"),
-                    &mut tally,
-                    &mut unreadable,
                 )?;
             }
         }
         self.prog.end();
-        self.verify = if tally.mismatched == 0 && unreadable.is_empty() {
-            VerifyOutcome::Passed
-        } else {
-            VerifyOutcome::Failed {
-                mismatched_bytes: tally.mismatched,
-                first_offsets: tally.first,
-                unreadable: unreadable.into_vec(),
-            }
-        };
         Ok(())
     }
 
-    fn verify_block(
-        &mut self,
-        source: &mut Source,
-        off: u64,
-        len: usize,
-        tally: &mut Tally,
-        unreadable: &mut RangeSet,
-    ) -> Result<(), Stop> {
+    fn verify_block(&mut self, source: &mut Source, off: u64, len: usize) -> Result<(), Stop> {
         self.check_cancel()?;
         // Expected content goes in the write buffer, which is idle during verify.
         let want = self.wbuf.as_mut().expect("write buffer is home");
         source.fill(off, &mut want.as_mut_slice()[..len]);
         if self.read_with_retries(off, 0, len)? {
-            self.compare(off, 0, len, tally);
+            self.compare(off, 0, len);
         } else {
             if self.io.is_gone()? {
                 return Err(Stop::Removed);
@@ -117,8 +110,8 @@ impl Job<'_> {
                     continue;
                 }
                 if self.read_with_retries(off + s as u64, s, sector)? {
-                    self.compare(off + s as u64, s, sector, tally);
-                } else if unreadable.add(off + s as u64, sector as u64).is_err() {
+                    self.compare(off + s as u64, s, sector);
+                } else if self.vunread.add(off + s as u64, sector as u64).is_err() {
                     return Err(Stop::Failed("too many unreadable sectors".into()));
                 }
                 self.prog.tick();
@@ -129,9 +122,10 @@ impl Job<'_> {
     }
 
     /// Compares `vbuf[start..start+len]` with `wbuf[start..start+len]`, skipping sectors known to be bad.
-    fn compare(&self, off: u64, start: usize, len: usize, tally: &mut Tally) {
+    fn compare(&mut self, off: u64, start: usize, len: usize) {
         let got = &self.vbuf.as_ref().expect("verify buffer is home").as_slice()[start..start + len];
         let want = &self.wbuf.as_ref().expect("write buffer is home").as_slice()[start..start + len];
+        let tally = &mut self.vtally;
         if got == want {
             return;
         }
