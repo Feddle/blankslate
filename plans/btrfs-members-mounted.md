@@ -30,6 +30,7 @@ bs-7h8 snapshot v3 `btrfs` list already carries the members; this uses it for mo
 ## Risks
 
 - Insta snapshots of other fixtures must not change; any other diff means the attribution is too broad.
+  The `btrfs-raid1-root-with-stick` snapshots do change: sdb1 is now "mounted at /", correct since the root mount is on both members.
 - `names` vs member naming: sysfs member names are kernel names (`sdc1`), same as `SnapBlock.name`.
 
 ## Progress

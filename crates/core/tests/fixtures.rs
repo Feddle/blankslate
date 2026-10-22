@@ -783,6 +783,18 @@ fn a_btrfs_member_is_mounted_only_while_the_filesystem_lists_it() {
 }
 
 #[test]
+fn a_btrfs_member_that_is_a_whole_disk_is_mounted_too() {
+    let mut s = load("btrfs-data-on-two-sticks");
+    // A member with no partition table is the disk itself; it lands in the same family match as a partition.
+    s.btrfs[0].members = vec!["sdb1".into(), "sdc".into()];
+    assert_eq!(verdict_of(&s, "sdc"), blocked_mount("/mnt"));
+    assert_eq!(sdb(&s), blocked_mount("/mnt"));
+    // Near miss: a member list naming neither sdc nor sdc1 leaves it alone.
+    s.btrfs[0].members = vec!["sdb1".into()];
+    assert_eq!(verdict_of(&s, "sdc"), wipeable());
+}
+
+#[test]
 fn a_bcachefs_source_lists_every_member() {
     let mut s = load("bcachefs-root-with-stick");
     assert_eq!(sdb(&s), system(&["/"]));
