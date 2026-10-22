@@ -27,9 +27,10 @@ the bead comment.
 ## Failure modes of the caller's filesystem
 
 A caller whose filesystem has no block source goes through `chain_of_major_minor`:
-- tmpfs, FUSE, overlay (a CLI copied to /tmp): the mount is in mountinfo, so `chain_of_mount(.., failsafe)` merges the
+- tmpfs, overlay (a CLI copied to /tmp): the mount is in mountinfo, so `chain_of_mount(.., failsafe)` merges the
   loop media's chains (live USB) or nothing. No new refuse-everything; tested in `fixtures.rs`
   (`a_caller_on_tmpfs_adds_no_refusal`).
+- FUSE with a `/dev/fuse` source: unresolved, so refuses everything. Stated by a test and filed as bs-4x7e.
 - btrfs nested subvolume (bs-1v7): unresolved if the mount has no btrfs entry, which refuses every device. This change
   can newly cause that only when the caller is on such a subvolume and the helper is not; it does not change the
   bs-1v7 cases themselves, which it leaves to that bead.

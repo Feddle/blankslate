@@ -633,10 +633,14 @@ garbage line
     fn the_caller_counts_only_when_asked_and_only_for_a_readable_real_parent() {
         let dir = std::env::temp_dir().join(format!("bs-6ef-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(dir.join("4242")).unwrap();
         let cli = dir.join("cli");
+        fs::create_dir_all(&dir).unwrap();
         fs::write(&cli, b"").unwrap();
-        std::os::unix::fs::symlink(&cli, dir.join("4242/exe")).unwrap();
+        // Pids 0 and 1 have a readable exe too, so only the guard keeps them out.
+        for pid in ["0", "1", "4242"] {
+            fs::create_dir_all(dir.join(pid)).unwrap();
+            std::os::unix::fs::symlink(&cli, dir.join(pid).join("exe")).unwrap();
+        }
         // Neither the file's device number nor a block device is known, so `locate` resolves the caller through
         // the mount containing its path: a mount nothing else in `running_from` can come from.
         let mounts = [MountEntry {

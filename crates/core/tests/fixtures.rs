@@ -465,6 +465,24 @@ fn a_caller_on_tmpfs_adds_no_refusal() {
 }
 
 #[test]
+fn a_caller_on_a_dev_fuse_mount_refuses_everything_until_bs_4x7e_is_fixed() {
+    // Known limit (bs-6ef review 1; bs-4x7e): a mount whose source looks like a device node but matches no block device is
+    // "unresolved" in the walk, so a caller whose exe sits on a libfuse mount with the default fsname refuses every
+    // device. Stating it here keeps the verdict visible; the follow-up bead decides the fix.
+    let mut s = load("usb-stick-mounted");
+    s.mounts.push(MountEntry {
+        major_minor: "0:51".into(),
+        root: "/".into(),
+        mount_point: "/mnt/fuse".into(),
+        fs_type: "fuse".into(),
+        source: "/dev/fuse".into(),
+        super_options: String::new(),
+    });
+    s.running_from.push("0:51".into());
+    assert_eq!(sdb(&s), protected(Reason::RunningFrom));
+}
+
+#[test]
 fn running_from_an_anonymous_device_resolves_through_its_mount_source() {
     let mut s = load("usb-stick-mounted");
     // A btrfs-like mount on the stick: only the source names the device.

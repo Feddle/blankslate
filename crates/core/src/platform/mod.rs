@@ -22,7 +22,8 @@ pub fn current() -> impl Platform {
     LinuxPlatform::default()
 }
 
-/// Like [`current`], with the helper binary's real path for the `running_from` rule (the helper passes its own). Also counts the caller's executable, which only the helper has.
+/// Like [`current`], with the helper binary's real path for the `running_from` rule (the helper passes its own).
+/// Also counts the caller's executable, which only the helper has.
 #[cfg(target_os = "linux")]
 #[must_use]
 pub fn current_with_helper(helper: impl Into<std::path::PathBuf>) -> impl Platform {
