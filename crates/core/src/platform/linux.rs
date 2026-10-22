@@ -35,22 +35,46 @@ impl LinuxPlatform {
 
     /// `major:minor` of the filesystems holding what the system is running from. A file that cannot be read is
     /// skipped, except `/proc/self/exe`: without it the snapshot is too incomplete to classify safely.
-    fn running_from(&self) -> Result<Vec<String>> {
+    fn running_from(&self, mounts: &[MountEntry], blocks: &[SnapBlock]) -> Result<Vec<String>> {
         let exe = fs::metadata("/proc/self/exe").map_err(|e| Error::Io(format!("/proc/self/exe: {e}")))?;
-        let mut out = vec![split_dev(exe.dev())];
+        let exe_path = fs::read_link("/proc/self/exe").ok();
+        let mut out = vec![locate(exe.dev(), exe_path.as_deref(), mounts, blocks)];
         let helper = self
             .helper_path
             .clone()
             .or_else(|| Some(std::env::current_exe().ok()?.parent()?.join("blankslate-helper")));
-        out.extend(helper.and_then(|h| fs::metadata(h).ok()).map(|m| split_dev(m.dev())));
+        out.extend(
+            helper
+                .and_then(|h| Some((fs::metadata(&h).ok()?, h)))
+                .map(|(m, h)| locate(m.dev(), Some(&h), mounts, blocks)),
+        );
         if let Some(image) = std::env::var_os("APPIMAGE") {
-            let m = fs::metadata(&image).map_err(|e| Error::Io(format!("$APPIMAGE: {e}")))?;
-            out.push(split_dev(m.dev()));
+            // An unreadable image is skipped like the helper: it only means we cannot say where it lives.
+            if let Ok(m) = fs::metadata(&image) {
+                out.push(locate(m.dev(), Some(Path::new(&image)), mounts, blocks));
+            }
         }
         out.sort();
         out.dedup();
         Ok(out)
     }
+}
+
+/// The `major:minor` to walk for a file on device `dev`. A filesystem with an anonymous device number (a nested
+/// btrfs subvolume) is in neither the block devices nor mountinfo; then the mount containing the path stands for it.
+fn locate(dev: u64, path: Option<&Path>, mounts: &[MountEntry], blocks: &[SnapBlock]) -> String {
+    let mm = split_dev(dev);
+    let known = blocks.iter().any(|b| b.major_minor == mm) || mounts.iter().any(|m| m.major_minor == mm);
+    if known {
+        return mm;
+    }
+    path.and_then(|p| {
+        mounts
+            .iter()
+            .filter(|m| p.starts_with(&m.mount_point))
+            .max_by_key(|m| m.mount_point.len())
+    })
+    .map_or(mm, |m| m.major_minor.clone())
 }
 
 /// glibc's `major()` and `minor()` for a `st_dev` / `st_rdev`, as `major:minor`.
@@ -87,14 +111,16 @@ impl Platform for LinuxPlatform {
         let swaps = fs::read_to_string("/proc/swaps")
             .map(|s| parse_swaps(&s))
             .unwrap_or_default();
+        let block_devices = read_block_devices(Path::new("/sys/class/block"))?;
+        let running_from = self.running_from(&mounts, &block_devices)?;
         Ok(SystemSnapshot {
             version: SNAPSHOT_VERSION,
             note: None,
-            block_devices: read_block_devices(Path::new("/sys/class/block"))?,
+            block_devices,
             mounts,
             swap_devices: swap_devices(&swaps),
             swaps,
-            running_from: self.running_from()?,
+            running_from,
         })
     }
 
@@ -358,8 +384,26 @@ garbage line
 
     #[test]
     fn running_from_names_this_binarys_filesystem() {
-        let mm = LinuxPlatform::default().running_from().unwrap();
+        let mm = LinuxPlatform::default().running_from(&[], &[]).unwrap();
         assert!(!mm.is_empty() && mm.iter().all(|m| m.contains(':')), "{mm:?}");
+    }
+
+    #[test]
+    fn anonymous_device_falls_back_to_the_containing_mount() {
+        let mount = |mm: &str, point: &str| MountEntry {
+            major_minor: mm.into(),
+            root: "/".into(),
+            mount_point: point.into(),
+            fs_type: "ext4".into(),
+            source: "/dev/sda1".into(),
+            super_options: String::new(),
+        };
+        let mounts = [mount("8:1", "/"), mount("8:17", "/media/usb")];
+        let anon = makedev(0, 77);
+        assert_eq!(locate(anon, Some(Path::new("/media/usb/app/x")), &mounts, &[]), "8:17");
+        assert_eq!(locate(anon, Some(Path::new("/opt/x")), &mounts, &[]), "8:1");
+        assert_eq!(locate(anon, None, &mounts, &[]), "0:77");
+        assert_eq!(locate(makedev(8, 17), Some(Path::new("/opt/x")), &mounts, &[]), "8:17");
     }
 
     #[test]

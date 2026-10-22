@@ -340,6 +340,11 @@ fn unresolvable_swap_refuses_every_device() {
     }
     set_swaps(&mut s, &[], &["99:99"]);
     assert_eq!(sdb(&s), protected(Reason::Swap));
+    // A swap file that no mount contains (the snapshot has no `/` entry to catch it) is unresolved too.
+    let mut no_mounts = load("usb-stick-mounted");
+    no_mounts.mounts.retain(|m| m.mount_point != "/");
+    set_swaps(&mut no_mounts, &["/nowhere/at/all"], &[]);
+    assert_eq!(sdb(&no_mounts), protected(Reason::Swap));
 }
 
 #[test]
@@ -591,4 +596,24 @@ fn without_test_devices_every_loop_is_virtual() {
     s.block_devices.push(l);
     let v = verdicts(&s);
     assert!(v.contains(&("loop7".to_string(), virt(VirtualKind::Loop))), "{v:?}");
+}
+
+#[test]
+fn root_on_a_filesystem_without_a_block_source_refuses_every_device() {
+    let mut s = load("usb-stick-mounted");
+    let root = s.mounts.iter_mut().find(|m| m.mount_point == "/").unwrap();
+    root.fs_type = "zfs".into();
+    root.source = "rpool/ROOT/ubuntu".into();
+    root.major_minor = "0:50".into();
+    assert!(matches!(
+        sdb(&s),
+        Verdict::Protected {
+            reason: Reason::SystemDisk { .. }
+        }
+    ));
+    // Near miss: an overlay root is the live-medium shape and keeps its own handling.
+    let root = s.mounts.iter_mut().find(|m| m.mount_point == "/").unwrap();
+    root.fs_type = "overlay".into();
+    root.source = "overlay".into();
+    assert_eq!(sdb(&s), Verdict::Candidate);
 }

@@ -11,6 +11,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Filesystems whose root names no block device because they sit on other mounts or in memory.
+const LAYERED_FS: [&str; 5] = ["overlay", "overlayfs", "aufs", "tmpfs", "squashfs"];
+
 use crate::snapshot::{ESSENTIAL_MOUNTS, LIVE_MEDIUM_MOUNTS, MountEntry, SnapBlock, SystemSnapshot};
 
 /// Every device a walk reached: the start, each dm/md/LUKS/LVM layer, partitions, whole disks and loop media.
@@ -82,6 +85,15 @@ impl SystemSnapshot {
             let essential = ESSENTIAL_MOUNTS.contains(&m.mount_point.as_str())
                 || LIVE_MEDIUM_MOUNTS.contains(&m.mount_point.as_str());
             if !essential {
+                continue;
+            }
+            if self.resolve_mount(m).is_none()
+                && !m.source.starts_with("/dev/")
+                && !LAYERED_FS.contains(&m.fs_type.as_str())
+            {
+                // A filesystem that names no block device and is not an overlay (zfs, bcachefs, nfs) cannot be traced
+                // to its disks: refuse everything.
+                unresolved.push(m.mount_point.clone());
                 continue;
             }
             if self.resolve_mount(m).is_none() && !m.source.starts_with("/dev/") {
