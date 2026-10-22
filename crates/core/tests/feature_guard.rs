@@ -69,12 +69,12 @@ fn only_the_crates_that_define_it_mention_it_and_the_app_never_does() {
             allowed.iter().any(|a| rel.ends_with(a)),
             "{rel} mentions test-devices: {lines:?}"
         );
-        // Each mention is the feature's own definition, never a dependency's `features = [..]` list.
+        // Each mention is the feature's own definition, never a dependency's `features = [..]` list. The CLI's
+        // `fake-helper` test binary may also name it in its `required-features`, so it is not built without it.
         for l in lines {
-            assert!(
-                l.starts_with("test-devices") && !l.contains("features"),
-                "{rel}: unexpected mention {l:?}"
-            );
+            let definition = l.starts_with("test-devices") && !l.contains("features");
+            let bin_gate = rel.ends_with("crates/cli/Cargo.toml") && l.starts_with("required-features");
+            assert!(definition || bin_gate, "{rel}: unexpected mention {l:?}");
         }
     }
 }

@@ -133,7 +133,7 @@ fn history_appends_one_line_per_record_with_private_permissions_and_reads_back()
     assert_eq!(loaded.records.len(), 2);
     assert_eq!(loaded.skipped, 2);
     assert_eq!(loaded.records[1].outcome, Outcome::Cancelled);
-    assert!(history::read(&dir.join("none.jsonl")).unwrap().records.is_empty());
+    assert_eq!(history::read(&dir.join("none.jsonl")).unwrap().records.len(), 0);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

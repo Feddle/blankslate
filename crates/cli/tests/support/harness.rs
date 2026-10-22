@@ -4,7 +4,6 @@
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::io::Cursor;
-use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -31,10 +30,12 @@ impl Platform for FixturePlatform {
     }
 }
 
+type SleepHook = Box<dyn FnMut(u64)>;
+
 pub struct FakeClock {
     pub sleeps: Cell<u64>,
     mono: Cell<u64>,
-    pub on_sleep: RefCell<Option<Box<dyn FnMut(u64)>>>,
+    pub on_sleep: RefCell<Option<SleepHook>>,
 }
 
 impl FakeClock {
@@ -94,12 +95,15 @@ pub fn report(bytes: u64, verify: VerifyOutcome, bad: Vec<BadRange>) -> Report {
     }
 }
 
+type Queued = Result<HelperMsg, Recv2>;
+type Responder = Box<dyn FnMut(&HelperMsg)>;
+
 pub struct ScriptLink {
     pub sent: Rc<RefCell<Vec<ClientMsg>>>,
     behaviours: Vec<B>,
     jobs: Vec<JobRequest>,
-    queue: VecDeque<Result<HelperMsg, Recv2>>,
-    pub on_recv: Option<Box<dyn FnMut(&HelperMsg)>>,
+    queue: VecDeque<Queued>,
+    pub on_recv: Option<Responder>,
     idle: usize,
     finished: Vec<JobId>,
 }

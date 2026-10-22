@@ -1,3 +1,4 @@
+#![allow(clippy::many_single_char_names)]
 //! `blankslate wipe` end to end in-process: a fixture snapshot, a scripted helper, a temp history file.
 //! Nothing here opens a device or raises a signal.
 
@@ -149,7 +150,7 @@ fn a_wrong_confirm_is_exit_2_before_the_helper_and_records_nothing() {
     let o = Case::new(s, a, ScriptLink::new(vec![B::Done])).run();
     assert_eq!(o.exit, Exit::Usage);
     assert_eq!(o.spawned, 0);
-    assert!(o.history.is_empty());
+    assert_eq!(o.history.len(), 0);
     assert!(o.stderr.contains("matches none"), "{}", o.stderr);
 }
 
@@ -164,15 +165,15 @@ fn a_run_that_is_not_interactive_needs_yes() {
 
 #[test]
 fn format_label_and_discard_are_usage_errors() {
-    let (mut c, _) = one_stick_case(B::Done);
-    c.args.format = blankslate::wipe::Format::Fat32;
-    assert_eq!(c.run().exit, Exit::Usage);
-    let (mut c, _) = one_stick_case(B::Done);
-    c.args.label = Some("X".into());
-    assert_eq!(c.run().exit, Exit::Usage);
-    let (mut c, _) = one_stick_case(B::Done);
-    c.args.method = Method::Discard;
-    let o = c.run();
+    let (mut case, _) = one_stick_case(B::Done);
+    case.args.format = blankslate::wipe::Format::Fat32;
+    assert_eq!(case.run().exit, Exit::Usage);
+    let (mut case, _) = one_stick_case(B::Done);
+    case.args.label = Some("X".into());
+    assert_eq!(case.run().exit, Exit::Usage);
+    let (mut case, _) = one_stick_case(B::Done);
+    case.args.method = Method::Discard;
+    let o = case.run();
     assert_eq!(o.exit, Exit::Usage);
     assert_eq!(o.spawned, 0);
 }
@@ -195,7 +196,7 @@ fn a_mounted_device_is_exit_3_before_confirmation_and_recorded() {
     d.dry_run = true;
     let o = Case::new(s, d, ScriptLink::new(vec![])).run();
     assert_eq!(o.exit, Exit::Refused);
-    assert!(o.history.is_empty());
+    assert_eq!(o.history.len(), 0);
 }
 
 #[test]
@@ -230,7 +231,7 @@ fn a_dry_run_stops_after_the_confirmation() {
     let o = case.run();
     assert_eq!(o.exit, Exit::Ok);
     assert_eq!(o.spawned, 0);
-    assert!(o.history.is_empty());
+    assert_eq!(o.history.len(), 0);
     assert!(o.stdout.contains("Dry run"));
 }
 
@@ -264,7 +265,7 @@ fn a_large_device_without_ack_large_is_exit_2_before_the_helper() {
     assert_eq!(o.exit, Exit::Usage);
     assert_eq!(o.spawned, 0);
     assert!(o.stderr.contains("--ack-large"), "{}", o.stderr);
-    assert!(o.history.is_empty());
+    assert_eq!(o.history.len(), 0);
 }
 
 #[test]

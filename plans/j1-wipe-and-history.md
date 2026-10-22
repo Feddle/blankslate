@@ -132,4 +132,4 @@ fake helper binary under `test-devices`.
 - [x] cli: `history` subcommand
 - [x] tests: outcome matrix, Ctrl-C, golden JSON, history lines, insta snapshots, spawn test
 - [x] file follow-up bead: sysfs discard support in `platform/linux.rs`: bs-a2g7, a dependency of bs-g81
-- [ ] `scripts/verify` green; report ctrlc and verify wall time
+- [x] `scripts/verify` green (2m49s); ctrlc 3.x with the termination feature
