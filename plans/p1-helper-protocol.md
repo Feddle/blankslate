@@ -152,10 +152,10 @@ here. This file holds what that design leaves open, the decisions, and the Progr
 
 ## Progress
 
-- [ ] `protocol.rs`: messages, `Version`, parse/encode, bounded `read_line`, unit tests
-- [ ] goldens under `crates/core/tests/protocol/`, round trips, mutation fuzz test
-- [ ] `Error::NotAuthorised`, `platform/spawn.rs` (`launch_plan`, `map_exit`, `HelperConn`), release-has-no-direct-path tests
-- [ ] `packaging/polkit/org.blankslate.wipe.policy` and its test
+- [x] `protocol.rs`: messages, `Version`, parse/encode, bounded `read_line`, unit tests
+- [x] goldens under `crates/core/tests/protocol/`, round trips, mutation fuzz test
+- [x] `Error::NotAuthorised`, `platform/spawn.rs` (`launch_plan`, `map_exit`, `HelperConn`), release-has-no-direct-path tests
+- [x] `packaging/polkit/org.blankslate.wipe.policy` and its test
 - [ ] helper manifest (core dep, serde_json, `test-devices`), `gate.rs` (`admit`), `wire.rs`
 - [ ] helper `session.rs` and `main.rs` (Plan, Start with second snapshot, Cancel, Bye, no paths)
 - [ ] `tests/session.rs` cases listed above, plus review 2, 3 and 5 cases; `tests/binary.rs` (review 7)

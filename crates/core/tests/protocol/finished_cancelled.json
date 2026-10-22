@@ -1,0 +1,1 @@
+{"type":"finished","v":1,"job_id":3,"result":{"outcome":"cancelled","report":{"bytes_done":32015679488,"phase":{"kind":"verify"},"bytes_written":32015679488,"bad_ranges":[{"off":4096,"len":512}],"discard_secure":null,"verify":{"result":"passed"},"peak_bytes":8388608}}}

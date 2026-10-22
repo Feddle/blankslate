@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  Reference file for the packager (PRD 3.1). Nothing in this repository installs it.
+  Install to /usr/share/polkit-1/actions/ together with the helper at the path below.
+  blankslate runs `pkexec /usr/libexec/blankslate/blankslate-helper`; this action is what pkexec asks for.
+-->
+<policyconfig>
+  <vendor>blankslate</vendor>
+  <vendor_url>https://github.com/Feddle/blankslate</vendor_url>
+
+  <action id="org.blankslate.wipe">
+    <description>Erase removable storage devices</description>
+    <message>Authentication is required to erase removable storage devices</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/blankslate/blankslate-helper</annotate>
+  </action>
+</policyconfig>

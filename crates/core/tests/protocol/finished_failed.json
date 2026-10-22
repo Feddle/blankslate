@@ -1,0 +1,1 @@
+{"type":"finished","v":1,"job_id":2,"result":{"outcome":"failed","reason":"write failed","report":{"bytes_done":32015679488,"phase":{"kind":"verify"},"bytes_written":32015679488,"bad_ranges":[{"off":4096,"len":512}],"discard_secure":false,"verify":{"result":"failed","mismatched_bytes":512,"first_offsets":[0,4096],"unreadable":[{"off":8192,"len":512}]},"peak_bytes":8388608}}}

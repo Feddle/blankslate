@@ -10,8 +10,10 @@ use crate::snapshot::SystemSnapshot;
 
 #[cfg(target_os = "linux")]
 mod linux;
+mod spawn;
 #[cfg(target_os = "linux")]
 pub use linux::LinuxPlatform;
+pub use spawn::{HELPER_INSTALL_PATH, HelperConn, Launch, is_not_authorised, launch_plan, spawn_helper};
 
 /// The platform this build runs on.
 #[cfg(target_os = "linux")]

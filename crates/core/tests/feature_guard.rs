@@ -93,3 +93,67 @@ fn no_release_path_turns_it_on() {
         }
     }
 }
+
+fn rust_sources(dir: &Path, out: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            rust_sources(&path, out);
+        } else if path.extension().is_some_and(|e| e == "rs") {
+            out.push(path);
+        }
+    }
+}
+
+/// PRD §11: a release helper is started only through pkexec. The direct spawn (`$BLANKSLATE_HELPER`) must sit under
+/// `cfg(feature = "test-devices")`, and tests may name it. `cargo test --workspace` (default features) runs this
+/// scan and `launch_plan_is_pkexec_without_test_devices`; the `--features test-devices` pass runs the direct-path test.
+#[test]
+fn the_direct_helper_spawn_exists_only_under_test_devices() {
+    let root = root();
+    let mut files = Vec::new();
+    rust_sources(&root.join("crates"), &mut files);
+    rust_sources(&root.join("app/src-tauri/src"), &mut files);
+    for file in files {
+        let rel = file.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+        // This scan names the variable itself.
+        if rel.ends_with("tests/feature_guard.rs") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&file).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        for (i, line) in lines.iter().enumerate() {
+            if !line.contains("BLANKSLATE_HELPER") || line.trim_start().starts_with("//") {
+                continue;
+            }
+            // In a test file, or within a dozen lines after a test-devices cfg attribute.
+            let guarded = rel.contains("/tests/")
+                || lines[..i]
+                    .iter()
+                    .rev()
+                    .take(12)
+                    .any(|l| l.contains(r#"feature = "test-devices""#));
+            assert!(
+                guarded,
+                "{rel}:{}: BLANKSLATE_HELPER outside cfg(feature = \"test-devices\")",
+                i + 1
+            );
+        }
+    }
+}
+
+#[test]
+fn the_polkit_reference_file_names_the_action_and_the_install_path() {
+    let text = std::fs::read_to_string(root().join("packaging/polkit/org.blankslate.wipe.policy")).unwrap();
+    assert!(text.contains(r#"<action id="org.blankslate.wipe">"#));
+    assert!(text.contains(&format!(
+        r#"<annotate key="org.freedesktop.policykit.exec.path">{}</annotate>"#,
+        blankslate_core::platform::HELPER_INSTALL_PATH
+    )));
+    for default in ["allow_any", "allow_inactive", "allow_active"] {
+        assert!(
+            text.contains(&format!("<{default}>auth_admin_keep</{default}>")),
+            "{default}"
+        );
+    }
+}

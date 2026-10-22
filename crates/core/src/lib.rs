@@ -8,6 +8,7 @@ pub mod discover;
 pub mod error;
 pub mod model;
 pub mod platform;
+pub mod protocol;
 pub mod scrub;
 pub mod snapshot;
 mod walk;

@@ -56,8 +56,10 @@ pub enum Media {
     Virtual,
 }
 
-/// PRD §4.2. Compared by the helper right before it opens a device (M1), so it derives `Eq`.
+/// PRD §4.2. Compared by the helper right before it opens a device (M1), so it derives `Eq`. It travels in the helper
+/// protocol, so an unknown field (a smuggled path, say) is an error.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
 pub struct Fingerprint {
     pub transport: Transport,
     pub bus_path: Option<String>,
