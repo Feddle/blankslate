@@ -21,8 +21,8 @@ No new dependencies.
      `OpenBy` (processes with an fd on the disk or a partition), `LargeNeedsAck` (> 512 GB, decimal, and <= 4 TB).
   7. Warnings, collected for both Wipeable and Blocked: `EfiSystemPartition` (a partition with `ID_PART_ENTRY_TYPE`
      c12a7328-f81f-11d2-ba4b-00a0c93ec93b), `IsoHybrid` (disk `ID_FS_TYPE` iso9660 with a partition table, `ID_PART_TABLE_TYPE` set),
-     `LinuxRoot { fs }` (a partition carrying a Linux root-type GUID or an `ID_FS_TYPE` ext4/btrfs/xfs/f2fs with a not-essential mount
-     is NOT enough: use the GPT root GUIDs plus the fs type of that partition).
+     `LinuxRoot { fs }` (a partition whose `ID_PART_ENTRY_TYPE` is a Linux root GUID, with its `ID_FS_TYPE` as `fs`;
+  a plain ext4 data partition does not qualify).
   Blocks and warnings are sorted and deduplicated for stable output.
 - **Snapshot** (`snapshot.rs`): still version 2 (G1 has not shipped a release; fields are serde-defaulted and skipped when empty,
   so every fixture re-serialises unchanged). New `open_by: Vec<OpenBy { major_minor, pid, comm }>`; `UDEV_ALLOWLIST` gains
@@ -30,8 +30,8 @@ No new dependencies.
 - **Linux capture** (`platform/linux.rs`): `open_by` from `/proc/<pid>/fd/*`: `fs::metadata` on each link (a stat, not an open;
   `rdev` of block-device targets) and `comm` from `/proc/<pid>/comm`. Unreadable `/proc/<pid>/fd` (other users) is skipped:
   not visible means not listed (design). Nothing opens `/dev/*`.
-- **Display tag**: `size_label` reads MB below 1 GB (`4.1 kB`-style is not needed; 4096 bytes reads `0 MB`... see tests: decimal MB with one
-  decimal under 9.95 MB, whole MB above, 0.0 MB floor never printed as "0 GB"). The tag already uses `size_label`.
+- **Display tag**: `size_label` prints decimal MB below 1 GB (one decimal under 9.95 MB, whole MB above; 4096 bytes reads
+  `0.0 MB`, never `0.0 GB`). The tag already calls `size_label`; snapshot tests cover it.
 - **CLI and app**: smallest compile-keeping change. CLI `list` puts `Wipeable` in `removable`, `Blocked` and `Protected` in
   `protected` (L2 reshapes this for schema 2); text output prints `Wipeable` / `Blocked`. App: bindings regenerate, TS `candidate`
   becomes `wipeable`, `blocked` is rendered as a protected row with its first block as the reason text. insta snapshots are
