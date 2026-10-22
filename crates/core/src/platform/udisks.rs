@@ -86,33 +86,9 @@ fn unmount_one(conn: &Connection, kernel_name: &str) -> Result<()> {
     }
 }
 
-/// The D-Bus bus a connection is made on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Bus {
-    // Not used for UDisks2, which is a system service; kept so the choice is explicit and testable.
-    #[allow(dead_code)]
-    Session,
-    System,
-}
-
-impl Bus {
-    fn label(self) -> &'static str {
-        match self {
-            Bus::Session => "session",
-            Bus::System => "system",
-        }
-    }
-}
-
 /// `UDisks2` is a system-bus service (the session bus has no `org.freedesktop.UDisks2`): the one place the bus is chosen.
-const UNMOUNT_BUS: Bus = Bus::System;
-
-fn connect(bus: Bus) -> Result<Connection> {
-    match bus {
-        Bus::Session => Connection::session(),
-        Bus::System => Connection::system(),
-    }
-    .map_err(|e| Error::Unmount(format!("{} bus: {e}", bus.label())))
+fn connect() -> Result<Connection> {
+    Connection::system().map_err(|e| Error::Unmount(format!("system bus: {e}")))
 }
 
 pub(super) fn unmount_on_system_bus(device: &Device) -> Result<Vec<String>> {
@@ -120,7 +96,7 @@ pub(super) fn unmount_on_system_bus(device: &Device) -> Result<Vec<String>> {
     if device.mount_points.is_empty() && device.partitions.iter().all(|p| p.mount_points.is_empty()) {
         return Ok(Vec::new());
     }
-    let conn = connect(UNMOUNT_BUS)?;
+    let conn = connect()?;
     unmount_over(&conn, device)
 }
 
@@ -273,10 +249,13 @@ mod tests {
     }
 
     #[test]
-    fn unmount_talks_to_the_system_bus() {
-        // UDisks2 is a system-bus service: on the session bus every real unmount fails (bs-yo63).
-        assert_eq!(UNMOUNT_BUS, Bus::System);
-        assert_eq!(UNMOUNT_BUS.label(), "system");
+    fn unmount_connects_to_the_system_bus_only() {
+        // The real connection cannot be made in a test; guard the source instead (bs-yo63: the session bus has no UDisks2).
+        let dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
+        let src = std::fs::read_to_string(format!("{dir}/src/platform/udisks.rs")).unwrap();
+        let production = src.split("#[cfg(test)]").next().unwrap();
+        assert!(production.contains(&["Connection::", "system()"].concat()));
+        assert!(!production.contains(&["Connection::", "session()"].concat()));
     }
 
     fn one_mounted() -> Device {
