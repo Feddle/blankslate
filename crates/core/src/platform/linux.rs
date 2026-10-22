@@ -332,19 +332,28 @@ garbage line
         assert_eq!(m[2].source, "/dev/nvme0n1p2");
     }
 
+    /// glibc's `makedev`, the inverse of `split_dev`.
+    fn makedev(major: u64, minor: u64) -> u64 {
+        ((major & 0xfff) << 8) | ((major & 0xffff_f000) << 32) | (minor & 0xff) | ((minor & 0xffff_ff00) << 12)
+    }
+
     #[test]
     fn st_dev_splits_like_glibc() {
-        assert_eq!(split_dev((8 << 8) | 17), "8:17");
+        // Known values: 8:17 is 0x811, 259:1 is 0x10301.
+        assert_eq!(split_dev(0x811), "8:17");
+        assert_eq!(split_dev(0x1_0301), "259:1");
         assert_eq!(split_dev(0), "0:0");
-        assert_eq!(split_dev((259 << 8) | 1), "259:1");
-        assert_eq!(split_dev((0 << 8) | 25), "0:25");
-        // A minor above 255 spreads over bits 12 and up: makedev(8, 300).
-        assert_eq!(split_dev((8 << 8) | (300 & 0xff) | ((300_u64 & !0xff) << 12)), "8:300");
-        // A major above 4095 spreads over bits 32 and up: makedev(5000, 7).
-        assert_eq!(
-            split_dev((5000 & 0xfff) << 8 | ((5000_u64 & !0xfff) << 32) | 7),
-            "5000:7"
-        );
+        for (major, minor) in [
+            (8, 17),
+            (259, 1),
+            (0, 25),
+            (252, 0),
+            (8, 0x12c),
+            (0x1388, 7),
+            (0xfff, 0xfffff),
+        ] {
+            assert_eq!(split_dev(makedev(major, minor)), format!("{major}:{minor}"));
+        }
     }
 
     #[test]

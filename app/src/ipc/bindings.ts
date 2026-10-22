@@ -94,7 +94,7 @@ export type PlatformDetail = {
 
 export type Reason = { reason: "system_disk"; mounts: string[] } | { reason: "not_removable"; transport: Transport } | { reason: "virtual"; virtual_kind: VirtualKind } | { reason: "read_only" } | 
 /**
- *  The system is running from it (the executable, the helper or the AppImage lives on it), or the walk could not
+ *  The system is running from it (the executable, the helper or the `AppImage` lives on it), or the walk could not
  *  rule that out.
  */
 { reason: "running_from" } | 

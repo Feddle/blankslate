@@ -24,8 +24,9 @@ fn mentions(manifest: &Path) -> Vec<String> {
     std::fs::read_to_string(manifest)
         .unwrap_or_else(|e| panic!("{}: {e}", manifest.display()))
         .lines()
-        .filter(|l| l.contains("test-devices"))
-        .map(|l| l.trim().to_string())
+        .map(str::trim)
+        .filter(|l| !l.starts_with('#') && l.contains("test-devices"))
+        .map(str::to_string)
         .collect()
 }
 

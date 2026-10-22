@@ -273,6 +273,8 @@ fn suffix(fp: &Fingerprint) -> String {
 mod tests {
     use super::*;
 
+    type Edit = fn(&mut Fingerprint);
+
     #[test]
     fn matches_names_the_first_differing_field_and_ignores_the_tag() {
         let a = fp(Some("Generic"), Some("Flash Disk"), None, 8_000_000_000);
@@ -301,7 +303,7 @@ mod tests {
     #[test]
     fn matches_checks_every_field() {
         let a = fp(Some("A"), Some("B"), Some("S1"), 1_000_000_000);
-        let edits: [(&str, fn(&mut Fingerprint)); 10] = [
+        let edits: [(&str, Edit); 10] = [
             ("transport", |f| f.transport = Transport::SdMmc),
             ("bus_path", |f| f.bus_path = None),
             ("vendor", |f| f.vendor = None),
