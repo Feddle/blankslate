@@ -153,3 +153,38 @@ fn an_empty_reader_slot_is_listed_with_and_without_all() {
     }
     assert_eq!(json(&list)["empty_slots"].as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn warnings_are_listed_in_human_output_and_serialised_in_json() {
+    use blankslate_core::{Verdict, Warning};
+    let mut list = build(&load("usb-stick-mounted"));
+    let warnings = vec![
+        Warning::EfiSystemPartition,
+        Warning::IsoHybrid,
+        Warning::LinuxRoot {
+            fs: Some("ext4".into()),
+        },
+        Warning::LinuxRoot { fs: None },
+    ];
+    list.removable[0].verdict = Verdict::Wipeable {
+        warnings: warnings.clone(),
+    };
+    let human = render_human(&list, false);
+    for line in [
+        "  Warning: has an EFI system partition\n",
+        "  Warning: looks like a bootable ISO image\n",
+        "  Warning: holds a Linux root filesystem (ext4)\n",
+        "  Warning: holds a Linux root filesystem\n",
+    ] {
+        assert!(human.contains(line), "{line:?} missing from\n{human}");
+    }
+    assert_eq!(
+        json(&list)["removable"][0]["warnings"],
+        serde_json::json!([
+            { "warning": "efi_system_partition" },
+            { "warning": "iso_hybrid" },
+            { "warning": "linux_root", "fs": "ext4" },
+            { "warning": "linux_root", "fs": null },
+        ])
+    );
+}
