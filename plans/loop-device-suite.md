@@ -114,4 +114,4 @@ so `LinuxDevice::drop_cache` tolerates permission denied in a test-devices build
 - [x] Throughput report with dd comparison
 - [x] `release_build.rs`
 - [x] `scripts/verify` steps and README
-- [ ] scripts/verify green; notes on the bead (throughput, dd)
+- [x] scripts/verify green (9m36s); notes on the bead (throughput, dd)
