@@ -9,7 +9,7 @@
 //! that fails (a closed pipe) cancels every job, waits for their results and ends the session: a root process never
 //! keeps wiping with nobody to report to.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io::{self, BufRead, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
@@ -129,6 +129,7 @@ impl<P: Platform, O: DeviceOpener> Session<'_, P, O> {
             out_failed: false,
             state: State::AwaitHello,
             planned: Vec::new(),
+            pending: VecDeque::new(),
             known: BTreeSet::new(),
             active: BTreeMap::new(),
             done_tx,
@@ -136,10 +137,13 @@ impl<P: Platform, O: DeviceOpener> Session<'_, P, O> {
         };
         let end = loop {
             run.pump();
+            // One job is opened per turn, so a slow open never holds up reading `Cancel`, `Bye` or end of input.
+            run.open_next();
             if run.out_failed {
                 break End::OutputClosed;
             }
-            match input.recv_timeout(TICK) {
+            let wait = if run.pending.is_empty() { TICK } else { Duration::ZERO };
+            match input.recv_timeout(wait) {
                 Ok(Input::Line(line)) => match wire::parse_client(&line) {
                     Ok(msg) => {
                         if let Some(end) = run.handle(msg) {
@@ -167,6 +171,8 @@ struct Run<'s, 'a, P: Platform, O: DeviceOpener, W: Write> {
     out_failed: bool,
     state: State,
     planned: Vec<Planned>,
+    /// Jobs of an accepted `Start` not yet opened.
+    pending: VecDeque<Planned>,
     /// Every job id the caller planned, accepted or not, so a late `Cancel` of a finished job is not an error.
     known: BTreeSet<JobId>,
     active: BTreeMap<JobId, Active>,
@@ -223,12 +229,9 @@ impl<P: Platform, O: DeviceOpener, W: Write> Run<'_, '_, P, O, W> {
                 end
             }
             (State::Planned, ClientMsg::Start { .. }) => {
-                self.start();
-                self.state = if self.active.is_empty() {
-                    State::Done
-                } else {
-                    State::Running
-                };
+                self.pending = std::mem::take(&mut self.planned).into();
+                self.state = State::Running;
+                self.settle();
                 None
             }
             (State::Running | State::Done, ClientMsg::Cancel { target, .. }) => self.cancel(target),
@@ -276,14 +279,36 @@ impl<P: Platform, O: DeviceOpener, W: Write> Run<'_, '_, P, O, W> {
         None
     }
 
-    /// For each planned job: a fresh snapshot, the match and the gate again, then the open and the size check.
-    fn start(&mut self) {
-        for job in std::mem::take(&mut self.planned) {
-            match self.open_job(&job) {
-                Ok(dev) => self.spawn_job(&job, dev),
-                Err(refusal) => self.emit(&HelperMsg::refused(job.job_id, refusal)),
-            }
+    /// For the next pending job: a fresh snapshot, the match and the gate again, then the open and the size check.
+    fn open_next(&mut self) {
+        let Some(job) = self.pending.pop_front() else { return };
+        match self.open_job(&job) {
+            Ok(dev) => self.spawn_job(&job, dev),
+            Err(refusal) => self.emit(&HelperMsg::refused(job.job_id, refusal)),
         }
+        self.settle();
+    }
+
+    /// `Running` ends when nothing is pending or active.
+    fn settle(&mut self) {
+        if self.state == State::Running && self.pending.is_empty() && self.active.is_empty() {
+            self.state = State::Done;
+        }
+    }
+
+    /// A job cancelled before it was opened ends as cancelled with nothing touched.
+    fn cancel_pending(&mut self, only: Option<JobId>) {
+        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.pending)
+            .into_iter()
+            .partition(|j| only.is_none_or(|id| j.job_id == id));
+        self.pending = kept.into();
+        for job in gone {
+            let result = JobResult::Cancelled {
+                report: untouched_report(),
+            };
+            self.emit(&HelperMsg::finished(job.job_id, crate::wire::outcome(&result)));
+        }
+        self.settle();
     }
 
     fn open_job(&self, job: &Planned) -> Result<Box<dyn RawDevice>, Refusal> {
@@ -337,9 +362,13 @@ impl<P: Platform, O: DeviceOpener, W: Write> Run<'_, '_, P, O, W> {
 
     fn cancel(&mut self, target: CancelTarget) -> Option<End> {
         match target {
-            CancelTarget::All => self.cancel_all(),
+            CancelTarget::All => {
+                self.cancel_all();
+                self.cancel_pending(None);
+            }
             CancelTarget::Job(id) => match self.active.get(&id) {
                 Some(job) => job.cancel.store(true, Ordering::Relaxed),
+                None if self.pending.iter().any(|j| j.job_id == id) => self.cancel_pending(Some(id)),
                 // Planned and already finished or refused: nothing to cancel. Never planned: the caller is confused.
                 None if self.known.contains(&id) => {}
                 None => return Some(self.out_of_order("cancel of a job that was never planned")),
@@ -380,14 +409,13 @@ impl<P: Platform, O: DeviceOpener, W: Write> Run<'_, '_, P, O, W> {
         self.forward_progress(id);
         self.active.remove(&id);
         self.emit(&HelperMsg::finished(id, crate::wire::outcome(result)));
-        if self.active.is_empty() && self.state == State::Running {
-            self.state = State::Done;
-        }
+        self.settle();
     }
 
     /// Cancels what is still running and waits for every job's result before the session returns.
     fn wind_down(&mut self) {
         self.cancel_all();
+        self.cancel_pending(None);
         while !self.active.is_empty() {
             if let Ok((id, result)) = self.done_rx.recv() {
                 self.finish(id, &result);
@@ -398,17 +426,21 @@ impl<P: Platform, O: DeviceOpener, W: Write> Run<'_, '_, P, O, W> {
     }
 }
 
+fn untouched_report() -> engine::Report {
+    engine::Report {
+        bytes_done: 0,
+        phase: None,
+        bytes_written: 0,
+        bad_ranges: Vec::new(),
+        discard: None,
+        verify: engine::VerifyOutcome::Skipped,
+        peak_bytes: 0,
+    }
+}
+
 fn internal_failure() -> JobResult {
     JobResult::Failed {
         reason: "internal error in the wipe engine".into(),
-        report: engine::Report {
-            bytes_done: 0,
-            phase: None,
-            bytes_written: 0,
-            bad_ranges: Vec::new(),
-            discard: None,
-            verify: engine::VerifyOutcome::Skipped,
-            peak_bytes: 0,
-        },
+        report: untouched_report(),
     }
 }

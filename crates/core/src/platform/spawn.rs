@@ -137,8 +137,11 @@ impl HelperConn {
             .map_err(|e| Error::Io(format!("waiting for the helper: {e}")))?;
         if is_not_authorised(status.code()) {
             Err(Error::NotAuthorised)
-        } else {
+        } else if status.success() {
             Ok(None)
+        } else {
+            // Exits 3, 4 and 5 (and 2, before any message) are not a clean close: say so rather than end quietly.
+            Err(Error::Io(format!("the helper exited abnormally ({status})")))
         }
     }
 }

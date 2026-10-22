@@ -132,7 +132,7 @@ fn the_direct_helper_spawn_exists_only_under_test_devices() {
                     .iter()
                     .rev()
                     .take(12)
-                    .any(|l| l.contains(r#"feature = "test-devices""#));
+                    .any(|l| l.contains(r#"feature = "test-devices""#) && !l.contains("not("));
             assert!(
                 guarded,
                 "{rel}:{}: BLANKSLATE_HELPER outside cfg(feature = \"test-devices\")",
