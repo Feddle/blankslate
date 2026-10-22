@@ -13,7 +13,7 @@ use blankslate_core::platform::{Platform, PlatformEvent, WatchHandle};
 use blankslate_core::protocol::{
     self as wire, CancelTarget, ClientMsg, HelperMsg, JobOutcome, JobRequest, Method, Refusal, Verify,
 };
-use blankslate_core::{Error, Fingerprint, Reason, SystemSnapshot, Verdict, discover};
+use blankslate_core::{Block, Error, Fingerprint, Reason, SystemSnapshot, Verdict, discover};
 use blankslate_helper::raw::{DiscardResult, IoFault, RawDevice};
 use blankslate_helper::session::{DeviceOpener, End, Input, Session};
 use blankslate_helper::testkit::{MemDevice, MemHandle};
@@ -38,8 +38,27 @@ fn fixture(name: &str) -> SystemSnapshot {
     snap
 }
 
+/// The usb-stick fixture with its partition unmounted: `Wipeable`, so the gate lets the job through.
 fn stick() -> SystemSnapshot {
+    let mut snap = fixture("usb-stick-mounted");
+    snap.mounts.retain(|m| m.major_minor != "8:17");
+    snap
+}
+
+/// The same stick, mounted as the fixture has it: `Blocked(Mounted)`.
+fn mounted_stick() -> SystemSnapshot {
     fixture("usb-stick-mounted")
+}
+
+/// The stick grown past 512 GB: `Blocked(LargeNeedsAck)` only.
+fn large_stick() -> SystemSnapshot {
+    let mut snap = stick();
+    for b in &mut snap.block_devices {
+        if b.name == "sdb" {
+            b.size_sectors = 600_000_000_000 / 512;
+        }
+    }
+    snap
 }
 
 /// Adds a second stick `sdc`, a different device in every identifying field, or (with `twin`) identical to `sdb`
@@ -451,6 +470,72 @@ fn a_swap_that_appears_at_start_is_refused_by_the_gate_run_again() {
         c.send(&ClientMsg::bye());
     });
     assert_eq!(opener.opened(), Vec::<String>::new());
+}
+
+#[test]
+fn a_mounted_stick_is_refused_at_plan_even_with_ack_large() {
+    let snap = mounted_stick();
+    let fp = fingerprint(&snap, "sdb");
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::default();
+    session(&platform, &opener, |c| {
+        c.hello();
+        let mut j = job(1, &fp, Method::Quick);
+        j.ack_large = true;
+        c.send(&ClientMsg::plan(vec![j]));
+        match c.recv() {
+            HelperMsg::Refused {
+                refusal: Refusal::NotWipeable { verdict },
+                ..
+            } => assert!(matches!(
+                verdict,
+                Verdict::Blocked { ref blocks, .. } if matches!(blocks[..], [Block::Mounted { .. }])
+            )),
+            other => panic!("expected a NotWipeable refusal, got {other:?}"),
+        }
+        c.send(&ClientMsg::bye());
+    });
+    assert_eq!(opener.opened(), Vec::<String>::new());
+}
+
+#[test]
+fn a_large_device_needs_ack_large_and_without_it_nothing_is_opened() {
+    let snap = large_stick();
+    let fp = fingerprint(&snap, "sdb");
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::default();
+    session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Quick)]));
+        match c.recv() {
+            HelperMsg::Refused {
+                refusal: Refusal::NotWipeable { verdict },
+                ..
+            } => assert!(matches!(
+                verdict,
+                Verdict::Blocked { ref blocks, .. } if matches!(blocks[..], [Block::LargeNeedsAck { .. }])
+            )),
+            other => panic!("expected a NotWipeable refusal, got {other:?}"),
+        }
+        c.send(&ClientMsg::bye());
+    });
+    assert_eq!(opener.opened(), Vec::<String>::new());
+}
+
+#[test]
+fn a_large_device_with_ack_large_is_accepted_at_plan() {
+    let snap = large_stick();
+    let fp = fingerprint(&snap, "sdb");
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::default();
+    session(&platform, &opener, |c| {
+        c.hello();
+        let mut j = job(1, &fp, Method::Quick);
+        j.ack_large = true;
+        c.send(&ClientMsg::plan(vec![j]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::bye());
+    });
 }
 
 #[test]

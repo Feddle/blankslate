@@ -5,21 +5,32 @@
 //! so a verdict added to the core is a compile error here, never a silent pass.
 
 use blankslate_core::protocol::Refusal;
-use blankslate_core::{Device, Fingerprint, Verdict};
+use blankslate_core::{Block, Device, Fingerprint, Verdict};
 
 /// Whether a job may proceed on a device with this verdict.
 ///
-/// `_ack_large` is the caller's confirmation of a device over 512 GB (PRD §5.2). No verdict needs it yet; once the
-/// core has `Blocked { LargeNeedsAck }` it is the only block this function lets through, and only when it is true.
+/// `Wipeable` passes. `Blocked` passes only when every block is `LargeNeedsAck` and `ack_large`, the caller's
+/// confirmation of a device over 512 GB (PRD §5.2), is true: a mounted or open device is never wiped from under its
+/// users. `Protected` is always refused.
 ///
 /// # Errors
 /// [`Refusal::NotWipeable`] carrying the helper's own verdict.
-pub fn admit(verdict: &Verdict, _ack_large: bool) -> Result<(), Refusal> {
-    match verdict {
-        Verdict::Candidate => Ok(()),
-        Verdict::Protected { .. } => Err(Refusal::NotWipeable {
+pub fn admit(verdict: &Verdict, ack_large: bool) -> Result<(), Refusal> {
+    let refuse = || {
+        Err(Refusal::NotWipeable {
             verdict: verdict.clone(),
-        }),
+        })
+    };
+    match verdict {
+        Verdict::Wipeable { .. } => Ok(()),
+        Verdict::Blocked { blocks, .. } => {
+            if ack_large && blocks.iter().all(|b| matches!(b, Block::LargeNeedsAck { .. })) {
+                Ok(())
+            } else {
+                refuse()
+            }
+        }
+        Verdict::Protected { .. } => refuse(),
     }
 }
 

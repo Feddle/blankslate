@@ -86,7 +86,7 @@ The first run's work is kept (82d71b7, 012a00a, 95840a9 on 25169d3, verify green
 - [x] Builders and table tests for every new block, reason and warning; protected-wins table
 - [x] Property test counts Blocked as not wipeable
 - [x] CLI and app rename (bindings, TS, insta snapshots)
-- [ ] Rebase onto origin/main (29dd169); helper `gate.rs` admit on the new Verdict, session tests for Blocked
+- [x] Rebase onto origin/main (29dd169); helper `gate.rs` admit on the new Verdict, session tests for Blocked
 - [ ] Review 1: document the LinuxRoot rule (accept)
 - [ ] Review 2: testable open_by yielding path and `split_dev` tests
 - [ ] Review 3: Playwright tests for the new TS branches
