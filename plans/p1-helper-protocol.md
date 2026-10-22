@@ -75,16 +75,44 @@ here. This file holds what that design leaves open, the decisions, and the Progr
   for active, inactive and any, `org.freedesktop.policykit.exec.path` annotation
   `/usr/libexec/blankslate/blankslate-helper`. A reference file; nothing installs it. A core test checks the action id,
   the annotation path equal to the constant `HELPER_INSTALL_PATH`, and `auth_admin_keep`.
-- **Fuzz test claim.** A mutated message can legitimately be another valid message (a flipped digit in a serial is
-  still a well-formed serial), and no framing can prevent that without an integrity check. The test therefore
-  asserts what the parser does control: it never panics; an accepted mutant re-encodes to bytes that parse back to
-  an equal value; the version is 1; and a mutant that is accepted as a different *message kind* than the original is
-  recorded and must also be exactly what that kind's own strict parse of the same bytes yields (no tag/field
-  confusion: unknown fields, a wrong `v`, duplicate keys and missing fields are always rejected). The safety
-  argument does not rest on integrity: the helper takes no path and re-checks every job against its own snapshot. I
-  say this in the report.
+- **Fuzz test claim (revised, review 4).** A flipped digit inside a field value can be another valid message, so
+  the bead's "never a different valid message" cannot hold for values. The test asserts what is checkable:
+  (a) a truncated golden is never accepted; (b) a mutant is never accepted as a different message *kind* than its
+  source golden (flips, splices with duplicate keys, inserted newlines), after checking that no two kind tags are
+  one byte apart; (c) unknown fields, a wrong or missing `v` and duplicate keys never parse; (d) no panic and no
+  read beyond `MAX_LINE`. The report says the value-level guarantee is out of reach and why.
 - **Dependencies:** `serde_json` becomes a dependency of core (it is a dev-dependency) and of the helper;
   `blankslate-core` becomes a dependency of the helper.
+
+## Plan review (bs-3x3) decisions
+
+1. **Mounted devices.** Option (b): G2 owns the mount rule, so this bead has no mounted-refusal test and adds no
+   mount rule. Until G2 lands the helper's only backstop for a mounted stick is `O_EXCL` on open (EBUSY while a
+   partition is mounted). `admit()` is an exhaustive `match` on `Verdict` with no wildcard arm, so G2's rename and
+   `Blocked` are compile errors in the rebase, not silent passes.
+2. **Wrong disk behind a reused kernel name.** The snapshot is taken **per job** at `Start`, immediately before that
+   job's open. After `open`, the helper compares `dev.size()` and `dev.logical_sector()` with the job's fingerprint
+   and drops the device without writing on a mismatch (`Refused`, field `capacity_bytes` or `logical_sector`);
+   `MemDevice` test. Residual window, stated in the report: a replacement of identical size and sector size
+   between the per-job snapshot and the open.
+3. **running_from.** `main.rs` builds `LinuxPlatform::default().with_helper_path(current_exe())`. Not covered: under
+   pkexec the caller's executable (and `$APPIMAGE`) is not in the helper's snapshot, so a CLI run from the stick being
+   wiped is caught only by the CLI's own classify. Recorded as a known gap and filed as a bead (core::platform could
+   resolve the parent pid's `/proc/<ppid>/exe`). Session tests: a device holding the helper's filesystem
+   (`running-from-stick.json`) is refused at Plan and at Start.
+4. **Fuzz** revised above.
+5. **Caller disappearance.** EOF on stdin without `Bye`, or a failed stdout write, sets every cancel flag, waits for
+   all job results, then exits (non-zero). Rust ignores SIGPIPE, so a write to a closed stdout surfaces as
+   `io::Error`, which the session handles this way. Session test: reader closes mid-job, every cancel flag set, the
+   session returns.
+6. **Which verify step runs which test.** `cargo test --workspace` (default features) runs
+   `launch_plan_is_pkexec_without_test_devices` and the `BLANKSLATE_HELPER` source scan in `feature_guard.rs`;
+   `cargo test -p blankslate-core --features test-devices` runs the direct-path test. The helper's `test-devices`
+   is a plain feature forwarding core's, with no dev-dependency enabling it, and the helper has no code under it, so
+   `scripts/verify` is not changed.
+7. **Binary test.** `crates/helper/tests/binary.rs` spawns `CARGO_BIN_EXE_blankslate-helper`: Hello -> Ready -> Bye
+   exits 0; an over-64 KiB line -> `Error` and a non-zero exit; `Start` before `Plan` -> `Error`. No snapshot is
+   taken on those paths and nothing under `/dev` is read.
 
 ## Files
 
@@ -95,7 +123,7 @@ here. This file holds what that design leaves open, the decisions, and the Progr
 - `crates/core/tests/feature_guard.rs` (helper manifest, `BLANKSLATE_HELPER` scan); `cfg_guard.rs` only if the
   new files need an allow-list entry
 - `crates/helper/Cargo.toml` (deps, `test-devices`), `crates/helper/src/{gate.rs,session.rs,wire.rs,lib.rs,main.rs}`
-- `crates/helper/tests/session.rs` (fake platform, `MemDevice` opener), fixtures read from `fixtures/snapshots/` at
+- `crates/helper/tests/binary.rs`, `crates/helper/tests/session.rs` (fake platform, `MemDevice` opener), fixtures read from `fixtures/snapshots/` at
   run time through `CARGO_MANIFEST_DIR`
 - `packaging/polkit/org.blankslate.wipe.policy`
 - `docs/invariants.md` (one line: the helper re-derives every verdict from its own snapshot)
@@ -116,8 +144,8 @@ here. This file holds what that design leaves open, the decisions, and the Progr
 - Fuzz: 20,000 cases, fixed seed, std xorshift (as `tests/property.rs`): byte flip, truncation, splice of two goldens,
   repeated and oversized lengths, inserted newlines.
 - Session tests (fake `Platform` returning a scripted sequence of snapshots, `MemDevice` opener): happy path of two
-  jobs in parallel; stale fingerprint after a replug (names the field, nothing opened); mounted device refused; a swap
-  that appears at `Start`; out-of-order `Start` and double `Plan`; `Cancel` of one of two jobs; oversize line;
+  jobs in parallel; stale fingerprint after a replug (names the field, nothing opened); size mismatch after open; helper-filesystem
+  device refused at Plan and Start; a swap that appears at `Start`; caller EOF mid-job; out-of-order `Start` and double `Plan`; `Cancel` of one of two jobs; oversize line;
   unknown version; a path-shaped field is rejected as unknown.
 - Spawn: `launch_plan` in both feature configurations, `map_exit` table, the polkit file checks.
 - `cargo test -p blankslate-core -p blankslate-helper`, then `scripts/verify` (reported with wall time).
@@ -130,5 +158,5 @@ here. This file holds what that design leaves open, the decisions, and the Progr
 - [ ] `packaging/polkit/org.blankslate.wipe.policy` and its test
 - [ ] helper manifest (core dep, serde_json, `test-devices`), `gate.rs` (`admit`), `wire.rs`
 - [ ] helper `session.rs` and `main.rs` (Plan, Start with second snapshot, Cancel, Bye, no paths)
-- [ ] `tests/session.rs` cases listed above
+- [ ] `tests/session.rs` cases listed above, plus review 2, 3 and 5 cases; `tests/binary.rs` (review 7)
 - [ ] `docs/invariants.md` line, `scripts/verify` green, rebase onto origin/main, push, report
