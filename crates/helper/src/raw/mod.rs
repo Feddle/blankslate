@@ -139,6 +139,17 @@ pub fn open_device(path: &std::path::Path) -> io::Result<Box<dyn RawDevice>> {
     Ok(Box::new(linux::LinuxDevice::open(path)?))
 }
 
+/// Opens `/dev/<kernel_name>` for a name from the helper's own snapshot. A name that is not a plain kernel name
+/// (letters and digits) is refused, so no caller-supplied string can steer the path.
+pub fn open_by_name(kernel_name: &str) -> io::Result<Box<dyn RawDevice>> {
+    let plain =
+        !kernel_name.is_empty() && kernel_name.len() <= 32 && kernel_name.bytes().all(|b| b.is_ascii_alphanumeric());
+    if !plain {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a kernel device name"));
+    }
+    open_device(&std::path::Path::new("/dev").join(kernel_name))
+}
+
 #[cfg(not(target_os = "linux"))]
 pub fn open_device(_path: &std::path::Path) -> io::Result<Box<dyn RawDevice>> {
     Err(io::Error::from(io::ErrorKind::Unsupported))

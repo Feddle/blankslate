@@ -10,14 +10,18 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+blankslate-core = { path = "../core" }
 getrandom = "0.4.3"
 libc = "0.2"
 rand_chacha = "0.10.0"
 rand_core = "0.10.1"
 
 [features]
+# Forwards core's test-devices (PRD §11). Never a default, never shipped; the helper has no code of its own under it.
+test-devices = ["blankslate-core/test-devices"]
 # The fakes in `testkit`; the production helper does not ship them.
 testkit = []
 
 [dev-dependencies]
 blankslate-helper = { path = ".", features = ["testkit"] }
+serde_json = "1"

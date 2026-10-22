@@ -1,0 +1,773 @@
+//! Helper session tests (PRD §3.1, §4.2, §5.1.7) with a fake platform and in-memory devices. Nothing opens `/dev/*`.
+
+use std::collections::HashMap;
+use std::io::{self, Write};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use blankslate_core::platform::{Platform, PlatformEvent, WatchHandle};
+use blankslate_core::protocol::{
+    self as wire, CancelTarget, ClientMsg, HelperMsg, JobOutcome, JobRequest, Method, Refusal, Verify,
+};
+use blankslate_core::{Error, Fingerprint, Reason, SystemSnapshot, Verdict, discover};
+use blankslate_helper::raw::{DiscardResult, IoFault, RawDevice};
+use blankslate_helper::session::{DeviceOpener, End, Input, Session};
+use blankslate_helper::testkit::{MemDevice, MemHandle};
+
+const SECTORS: u64 = 4096; // a 2 MiB stick
+const BYTES: u64 = SECTORS * 512;
+
+// ---- fixtures ----
+
+fn fixture(name: &str) -> SystemSnapshot {
+    // Read at run time: the test binary may be reused from another worktree (CLAUDE.md).
+    let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+    let text = std::fs::read_to_string(root.join("../../fixtures/snapshots").join(format!("{name}.json"))).unwrap();
+    let mut snap: SystemSnapshot = serde_json::from_str(&text).unwrap();
+    for b in &mut snap.block_devices {
+        match b.name.as_str() {
+            "sdb" => b.size_sectors = SECTORS,
+            "sdb1" => b.size_sectors = SECTORS - 64,
+            _ => {}
+        }
+    }
+    snap
+}
+
+fn stick() -> SystemSnapshot {
+    fixture("usb-stick-mounted")
+}
+
+/// Adds a second stick `sdc`, a different device in every identifying field, or (with `twin`) identical to `sdb`
+/// except for its kernel name.
+fn with_second_stick(mut snap: SystemSnapshot, twin: bool) -> SystemSnapshot {
+    let sdb = snap.block_devices.iter().find(|b| b.name == "sdb").unwrap();
+    let mut text = serde_json::to_string(sdb)
+        .unwrap()
+        .replace("\"sdb\"", "\"sdc\"")
+        .replace("8:16", "8:32");
+    if !twin {
+        text = text
+            .replace("1-2", "1-3")
+            .replace("0:2:1.0", "0:3:1.0")
+            .replace("4C530001230508114F2A", "4C530001230508119ZZZ");
+    }
+    snap.block_devices.push(serde_json::from_str(&text).unwrap());
+    snap
+}
+
+fn fingerprint(snap: &SystemSnapshot, kernel_name: &str) -> Fingerprint {
+    discover(snap)
+        .into_iter()
+        .find(|d| d.platform.kernel_name == kernel_name)
+        .unwrap_or_else(|| panic!("no {kernel_name} in the fixture"))
+        .fingerprint
+}
+
+fn job(id: u32, fp: &Fingerprint, method: Method) -> JobRequest {
+    JobRequest {
+        job_id: id,
+        fingerprint: fp.clone(),
+        method,
+        verify: Verify::Sampled,
+        ack_large: false,
+    }
+}
+
+// ---- fakes ----
+
+/// Hands out `snapshots[i]` on the i-th call, then repeats the last: call 0 is `Plan`, the rest are `Start`.
+struct FakePlatform {
+    snapshots: Vec<SystemSnapshot>,
+    calls: AtomicUsize,
+}
+
+impl FakePlatform {
+    fn new(snapshots: Vec<SystemSnapshot>) -> Self {
+        Self {
+            snapshots,
+            calls: AtomicUsize::new(0),
+        }
+    }
+}
+
+impl Platform for FakePlatform {
+    fn snapshot(&self) -> blankslate_core::Result<SystemSnapshot> {
+        let i = self.calls.fetch_add(1, Ordering::SeqCst).min(self.snapshots.len() - 1);
+        Ok(self.snapshots[i].clone())
+    }
+
+    fn watch(&self, _tx: Sender<PlatformEvent>) -> blankslate_core::Result<WatchHandle> {
+        Err(Error::Monitor("fake".into()))
+    }
+}
+
+#[derive(Default)]
+struct FakeOpener {
+    devices: Mutex<HashMap<String, Box<dyn RawDevice>>>,
+    opened: Mutex<Vec<String>>,
+}
+
+impl FakeOpener {
+    fn with(devices: Vec<(&str, Box<dyn RawDevice>)>) -> Self {
+        Self {
+            devices: Mutex::new(devices.into_iter().map(|(n, d)| (n.to_string(), d)).collect()),
+            opened: Mutex::default(),
+        }
+    }
+
+    fn opened(&self) -> Vec<String> {
+        self.opened.lock().unwrap().clone()
+    }
+}
+
+impl DeviceOpener for FakeOpener {
+    fn open(&self, kernel_name: &str) -> io::Result<Box<dyn RawDevice>> {
+        self.opened.lock().unwrap().push(kernel_name.to_string());
+        self.devices
+            .lock()
+            .unwrap()
+            .remove(kernel_name)
+            .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))
+    }
+}
+
+fn mem(bytes: u64) -> (Box<dyn RawDevice>, MemHandle) {
+    let dev = MemDevice::new(bytes, 512);
+    let handle = dev.handle();
+    (Box::new(dev), handle)
+}
+
+/// A device whose first write waits for the test, so a job can be held mid-run.
+struct Gate {
+    entered: AtomicBool,
+    open: Mutex<bool>,
+    cv: Condvar,
+}
+
+impl Gate {
+    fn new() -> Arc<Self> {
+        Arc::new(Self {
+            entered: AtomicBool::new(false),
+            open: Mutex::new(false),
+            cv: Condvar::new(),
+        })
+    }
+
+    fn wait_entered(&self) {
+        let start = Instant::now();
+        while !self.entered.load(Ordering::SeqCst) {
+            assert!(
+                start.elapsed() < Duration::from_secs(10),
+                "the job never started writing"
+            );
+            thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    fn release(&self) {
+        *self.open.lock().unwrap() = true;
+        self.cv.notify_all();
+    }
+}
+
+struct Gated {
+    inner: MemDevice,
+    gate: Arc<Gate>,
+}
+
+impl RawDevice for Gated {
+    fn size(&self) -> u64 {
+        self.inner.size()
+    }
+    fn logical_sector(&self) -> u32 {
+        self.inner.logical_sector()
+    }
+    fn write_at(&mut self, off: u64, buf: &[u8]) -> io::Result<usize> {
+        if !self.gate.entered.swap(true, Ordering::SeqCst) {
+            let open = self.gate.open.lock().unwrap();
+            let _ = self
+                .gate
+                .cv
+                .wait_timeout_while(open, Duration::from_secs(10), |o| !*o)
+                .unwrap();
+        }
+        self.inner.write_at(off, buf)
+    }
+    fn read_at(&mut self, off: u64, buf: &mut [u8]) -> io::Result<usize> {
+        self.inner.read_at(off, buf)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.inner.flush()
+    }
+    fn drop_cache(&mut self) -> io::Result<()> {
+        self.inner.drop_cache()
+    }
+    fn discard(&mut self, off: u64, len: u64, secure: bool) -> io::Result<DiscardResult> {
+        self.inner.discard(off, len, secure)
+    }
+    fn classify(&self, err: &io::Error) -> IoFault {
+        self.inner.classify(err)
+    }
+    fn is_gone(&self) -> bool {
+        self.inner.is_gone()
+    }
+}
+
+fn gated(bytes: u64) -> (Box<dyn RawDevice>, MemHandle, Arc<Gate>) {
+    let inner = MemDevice::new(bytes, 512);
+    let handle = inner.handle();
+    let gate = Gate::new();
+    (
+        Box::new(Gated {
+            inner,
+            gate: gate.clone(),
+        }),
+        handle,
+        gate,
+    )
+}
+
+/// Parses each line the session writes and passes it on; fails like a closed pipe once `broken` is set.
+struct Pipe {
+    tx: Sender<HelperMsg>,
+    partial: Vec<u8>,
+    broken: Arc<AtomicBool>,
+}
+
+impl Write for Pipe {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        if self.broken.load(Ordering::SeqCst) {
+            return Err(io::Error::from(io::ErrorKind::BrokenPipe));
+        }
+        self.partial.extend_from_slice(buf);
+        while let Some(i) = self.partial.iter().position(|&b| b == b'\n') {
+            let line: Vec<u8> = self.partial.drain(..=i).collect();
+            let msg = wire::parse_helper(&line[..line.len() - 1]).expect("the helper sends valid messages");
+            let _ = self.tx.send(msg);
+        }
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+struct Client {
+    tx: Option<Sender<Input>>,
+    rx: Receiver<HelperMsg>,
+    broken: Arc<AtomicBool>,
+}
+
+impl Client {
+    fn send(&self, msg: &ClientMsg) {
+        self.send_raw(wire::encode(msg).trim_end().as_bytes());
+    }
+
+    fn send_raw(&self, line: &[u8]) {
+        self.tx.as_ref().unwrap().send(Input::Line(line.to_vec())).unwrap();
+    }
+
+    fn eof(&mut self) {
+        self.tx = None;
+    }
+
+    fn recv(&self) -> HelperMsg {
+        self.rx
+            .recv_timeout(Duration::from_secs(10))
+            .expect("a message from the helper")
+    }
+
+    fn hello(&self) {
+        self.send(&ClientMsg::hello("test"));
+        assert!(matches!(self.recv(), HelperMsg::Ready { .. }));
+    }
+
+    /// Reads until every job in `ids` has finished; returns the outcomes by job id and the refusals seen.
+    fn finished(&self, ids: &[u32]) -> HashMap<u32, JobOutcome> {
+        let mut out = HashMap::new();
+        while out.len() < ids.len() {
+            if let HelperMsg::Finished { job_id, result, .. } = self.recv() {
+                out.insert(job_id, result);
+            }
+        }
+        out
+    }
+
+    fn accepted(&self, ids: &[u32]) {
+        for id in ids {
+            assert_eq!(self.recv(), HelperMsg::accepted(*id));
+        }
+    }
+}
+
+/// Runs a session against the fakes while `body` plays the caller. Returns how the session ended.
+fn session(platform: &FakePlatform, opener: &FakeOpener, body: impl FnOnce(&mut Client)) -> End {
+    let (itx, irx) = channel();
+    let (otx, orx) = channel();
+    let broken = Arc::new(AtomicBool::new(false));
+    let mut pipe = Pipe {
+        tx: otx,
+        partial: Vec::new(),
+        broken: broken.clone(),
+    };
+    thread::scope(|scope| {
+        let handle = scope.spawn(move || {
+            Session {
+                platform,
+                opener,
+                helper_version: "test".into(),
+            }
+            .run(&irx, &mut pipe)
+        });
+        let mut client = Client {
+            tx: Some(itx),
+            rx: orx,
+            broken,
+        };
+        body(&mut client);
+        drop(client);
+        handle.join().unwrap()
+    })
+}
+
+// ---- tests ----
+
+#[test]
+fn two_jobs_run_in_parallel_and_the_devices_end_up_zeroed() {
+    let snap = with_second_stick(stick(), false);
+    let (fb, fc) = (fingerprint(&snap, "sdb"), fingerprint(&snap, "sdc"));
+    let (db, hb) = mem(BYTES);
+    let (dc, hc) = mem(BYTES);
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::with(vec![("sdb", db), ("sdc", dc)]);
+    let end = session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![
+            job(1, &fb, Method::Quick),
+            job(2, &fc, Method::Zero),
+        ]));
+        c.accepted(&[1, 2]);
+        c.send(&ClientMsg::start());
+        let done = c.finished(&[1, 2]);
+        for id in [1, 2] {
+            assert!(matches!(done[&id], JobOutcome::Done { .. }), "{:?}", done[&id]);
+        }
+        c.send(&ClientMsg::bye());
+    });
+    assert_eq!(end, End::Bye);
+    assert!(hb.data().iter().all(|&b| b == 0) && hc.data().iter().all(|&b| b == 0));
+    assert_eq!(hb.violations() + hc.violations(), 0);
+}
+
+#[test]
+fn a_replug_between_plan_and_start_is_refused_naming_the_field_and_nothing_is_opened() {
+    let before = stick();
+    let mut after = stick();
+    for b in &mut after.block_devices {
+        if b.name == "sdb" {
+            b.udev.insert("ID_SERIAL_SHORT".into(), "4C530001230508110000".into());
+        }
+    }
+    let fp = fingerprint(&before, "sdb");
+    assert_ne!(fp, fingerprint(&after, "sdb"));
+    let (dev, handle) = mem(BYTES);
+    let platform = FakePlatform::new(vec![before, after]);
+    let opener = FakeOpener::with(vec![("sdb", dev)]);
+    let end = session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Quick)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        assert_eq!(
+            c.recv(),
+            HelperMsg::refused(1, Refusal::FingerprintDiffers { field: "serial".into() })
+        );
+        c.send(&ClientMsg::bye());
+    });
+    assert_eq!(end, End::Bye);
+    assert_eq!(opener.opened(), Vec::<String>::new());
+    assert_eq!(handle.ops(), vec![]);
+}
+
+#[test]
+fn a_device_that_vanished_or_was_never_there_is_no_such_device() {
+    let snap = stick();
+    let fp = fingerprint(&snap, "sdb");
+    let mut gone = snap.clone();
+    gone.block_devices.retain(|b| !b.name.starts_with("sdb"));
+    let platform = FakePlatform::new(vec![snap, gone]);
+    let opener = FakeOpener::default();
+    let mut stranger = fp.clone();
+    stranger.sysfs_path = "/sys/devices/elsewhere".into();
+    stranger.serial = Some("OTHER".into());
+    stranger.by_id = None;
+    stranger.bus_path = None;
+    let end = session(&platform, &opener, |c| {
+        c.hello();
+        // Job 2 matches nothing at Plan; job 1 matches and then vanishes before Start.
+        c.send(&ClientMsg::plan(vec![
+            job(1, &fp, Method::Quick),
+            job(2, &stranger, Method::Quick),
+        ]));
+        assert_eq!(c.recv(), HelperMsg::accepted(1));
+        assert_eq!(c.recv(), HelperMsg::refused(2, Refusal::NoSuchDevice));
+        c.send(&ClientMsg::start());
+        assert_eq!(c.recv(), HelperMsg::refused(1, Refusal::NoSuchDevice));
+        c.send(&ClientMsg::bye());
+    });
+    assert_eq!(end, End::Bye);
+    assert_eq!(opener.opened(), Vec::<String>::new());
+}
+
+#[test]
+fn a_swap_that_appears_at_start_is_refused_by_the_gate_run_again() {
+    let before = stick();
+    let mut after = stick();
+    after.swaps = vec!["/dev/sdb1".into()];
+    after.swap_devices = vec!["8:17".into()];
+    let fp = fingerprint(&before, "sdb");
+    let platform = FakePlatform::new(vec![before, after]);
+    let opener = FakeOpener::default();
+    session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Quick)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        assert_eq!(
+            c.recv(),
+            HelperMsg::refused(
+                1,
+                Refusal::NotWipeable {
+                    verdict: Verdict::Protected { reason: Reason::Swap }
+                }
+            )
+        );
+        c.send(&ClientMsg::bye());
+    });
+    assert_eq!(opener.opened(), Vec::<String>::new());
+}
+
+#[test]
+fn a_device_holding_the_helpers_own_filesystem_is_refused_at_plan_and_at_start() {
+    // The same stick, but the helper's executable now lives on its partition (as in the running-from-stick fixture).
+    let ok = stick();
+    let mut running_from = stick();
+    running_from.running_from = vec!["8:17".into()];
+    let fp = fingerprint(&ok, "sdb");
+    let refusal = |id| {
+        HelperMsg::refused(
+            id,
+            Refusal::NotWipeable {
+                verdict: Verdict::Protected {
+                    reason: Reason::RunningFrom,
+                },
+            },
+        )
+    };
+
+    // At Plan.
+    let platform = FakePlatform::new(vec![running_from.clone()]);
+    let opener = FakeOpener::default();
+    session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Quick)]));
+        assert_eq!(c.recv(), refusal(1));
+        c.send(&ClientMsg::bye());
+    });
+
+    // At Start: fine at Plan, then the helper finds itself on the stick.
+    let platform = FakePlatform::new(vec![ok, running_from]);
+    session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Quick)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        assert_eq!(c.recv(), refusal(1));
+        c.send(&ClientMsg::bye());
+    });
+    assert_eq!(opener.opened(), Vec::<String>::new());
+}
+
+#[test]
+fn what_was_opened_must_have_the_fingerprints_size_or_it_is_dropped_unwritten() {
+    let snap = stick();
+    let fp = fingerprint(&snap, "sdb");
+    // The node now holds a bigger device than the snapshot described (a replug that reused the kernel name).
+    let (wrong, handle) = mem(BYTES * 2);
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::with(vec![("sdb", wrong)]);
+    session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Zero)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        assert_eq!(
+            c.recv(),
+            HelperMsg::refused(
+                1,
+                Refusal::FingerprintDiffers {
+                    field: "capacity_bytes".into()
+                }
+            )
+        );
+        c.send(&ClientMsg::bye());
+    });
+    assert_eq!(opener.opened(), ["sdb"]);
+    assert!(
+        handle.ops().is_empty(),
+        "nothing was written or read: {:?}",
+        handle.ops()
+    );
+}
+
+#[test]
+fn an_open_that_fails_is_a_refusal_not_a_crash() {
+    let snap = stick();
+    let fp = fingerprint(&snap, "sdb");
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::default(); // no device registered: the open fails
+    session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Quick)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        assert!(matches!(
+            c.recv(),
+            HelperMsg::Refused {
+                refusal: Refusal::OpenFailed { .. },
+                ..
+            }
+        ));
+        c.send(&ClientMsg::bye());
+    });
+}
+
+#[test]
+fn duplicate_job_ids_and_two_jobs_naming_one_device_are_refused() {
+    let snap = stick();
+    let fp = fingerprint(&snap, "sdb");
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::default();
+    session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![
+            job(1, &fp, Method::Quick),
+            job(1, &fp, Method::Quick),
+            job(2, &fp, Method::Quick),
+        ]));
+        assert_eq!(c.recv(), HelperMsg::accepted(1));
+        assert_eq!(c.recv(), HelperMsg::refused(1, Refusal::Duplicate));
+        assert_eq!(c.recv(), HelperMsg::refused(2, Refusal::Duplicate));
+        c.send(&ClientMsg::bye());
+    });
+}
+
+#[test]
+fn two_devices_with_one_fingerprint_are_ambiguous_and_never_guessed() {
+    let snap = with_second_stick(stick(), true);
+    let fp = fingerprint(&snap, "sdb");
+    assert_eq!(fp, fingerprint(&snap, "sdc"));
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::default();
+    session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Quick)]));
+        assert_eq!(c.recv(), HelperMsg::refused(1, Refusal::Ambiguous));
+        c.send(&ClientMsg::bye());
+    });
+}
+
+#[test]
+fn messages_out_of_order_end_the_session_with_an_error() {
+    let snap = stick();
+    let fp = fingerprint(&snap, "sdb");
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::default();
+    let cases: Vec<(&str, Vec<ClientMsg>)> = vec![
+        ("plan before hello", vec![ClientMsg::plan(vec![])]),
+        ("bye before hello", vec![ClientMsg::bye()]),
+        ("start before plan", vec![ClientMsg::hello("t"), ClientMsg::start()]),
+        (
+            "cancel before start",
+            vec![ClientMsg::hello("t"), ClientMsg::cancel(CancelTarget::All)],
+        ),
+        ("hello twice", vec![ClientMsg::hello("t"), ClientMsg::hello("t")]),
+        (
+            "plan twice",
+            vec![
+                ClientMsg::hello("t"),
+                ClientMsg::plan(vec![]),
+                ClientMsg::plan(vec![job(1, &fp, Method::Quick)]),
+            ],
+        ),
+        (
+            "start twice",
+            vec![
+                ClientMsg::hello("t"),
+                ClientMsg::plan(vec![]),
+                ClientMsg::start(),
+                ClientMsg::start(),
+            ],
+        ),
+    ];
+    for (name, msgs) in cases {
+        let end = session(&platform, &opener, |c| {
+            for m in &msgs {
+                c.send(m);
+            }
+            let mut last = None;
+            while let Ok(m) = c.rx.recv_timeout(Duration::from_secs(10)) {
+                last = Some(m);
+            }
+            assert!(matches!(last, Some(HelperMsg::Error { .. })), "{name}: {last:?}");
+        });
+        assert_eq!(end, End::ProtocolError, "{name}");
+    }
+    assert_eq!(opener.opened(), Vec::<String>::new());
+}
+
+#[test]
+fn bad_lines_end_the_session_with_an_error() {
+    let platform = FakePlatform::new(vec![stick()]);
+    let opener = FakeOpener::default();
+    let long = vec![b'x'; wire::MAX_LINE + 1];
+    let lines: [(&str, &[u8]); 5] = [
+        ("unknown version", br#"{"type":"hello","v":2,"client":"t"}"#),
+        (
+            "unknown field",
+            br#"{"type":"hello","v":1,"client":"t","path":"/dev/sda"}"#,
+        ),
+        ("not json", b"hello"),
+        ("unknown type", br#"{"type":"format","v":1}"#),
+        ("too long", &long),
+    ];
+    for (name, line) in lines {
+        let end = session(&platform, &opener, |c| {
+            c.send_raw(line);
+            assert!(matches!(c.recv(), HelperMsg::Error { .. }), "{name}");
+        });
+        assert_eq!(end, End::ProtocolError, "{name}");
+    }
+}
+
+#[test]
+fn cancel_stops_one_job_and_leaves_the_other_running_to_the_end() {
+    let snap = with_second_stick(stick(), false);
+    let (fb, fc) = (fingerprint(&snap, "sdb"), fingerprint(&snap, "sdc"));
+    let (db, hb, gate) = gated(BYTES);
+    let (dc, hc) = mem(BYTES);
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::with(vec![("sdb", db), ("sdc", dc)]);
+    let end = session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![
+            job(1, &fb, Method::Multipass),
+            job(2, &fc, Method::Zero),
+        ]));
+        c.accepted(&[1, 2]);
+        c.send(&ClientMsg::start());
+        gate.wait_entered();
+        c.send(&ClientMsg::cancel(CancelTarget::Job(1)));
+        // Cancel of a job the caller never planned is an error; of a planned one it is not (checked below).
+        thread::sleep(Duration::from_millis(100));
+        gate.release();
+        let done = c.finished(&[1, 2]);
+        assert!(matches!(done[&1], JobOutcome::Cancelled { .. }), "{:?}", done[&1]);
+        assert!(matches!(done[&2], JobOutcome::Done { .. }), "{:?}", done[&2]);
+        // A late cancel of a finished job is not an error.
+        c.send(&ClientMsg::cancel(CancelTarget::Job(1)));
+        c.send(&ClientMsg::bye());
+    });
+    assert_eq!(end, End::Bye);
+    assert!(hc.data().iter().all(|&b| b == 0));
+    assert!(
+        hb.data().iter().any(|&b| b != 0),
+        "the cancelled job did not run to the end"
+    );
+}
+
+#[test]
+fn cancel_of_a_job_never_planned_is_a_protocol_error() {
+    let snap = stick();
+    let fp = fingerprint(&snap, "sdb");
+    let (dev, _) = mem(BYTES);
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::with(vec![("sdb", dev)]);
+    let end = session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Quick)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        c.finished(&[1]);
+        c.send(&ClientMsg::cancel(CancelTarget::Job(99)));
+        assert!(matches!(c.recv(), HelperMsg::Error { .. }));
+    });
+    assert_eq!(end, End::ProtocolError);
+}
+
+#[test]
+fn a_caller_that_vanishes_mid_job_gets_every_job_cancelled_and_the_session_returns() {
+    let snap = stick();
+    let fp = fingerprint(&snap, "sdb");
+    let (dev, handle, gate) = gated(BYTES);
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::with(vec![("sdb", dev)]);
+    let (rx, end) = {
+        let mut seen = None;
+        let end = session(&platform, &opener, |c| {
+            c.hello();
+            c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Multipass)]));
+            c.accepted(&[1]);
+            c.send(&ClientMsg::start());
+            gate.wait_entered();
+            c.eof();
+            // The session sets the cancel flag on end of input; only then does the held write return.
+            thread::sleep(Duration::from_millis(150));
+            gate.release();
+            let done = c.finished(&[1]);
+            seen = Some(done);
+        });
+        (seen.unwrap(), end)
+    };
+    assert_eq!(end, End::CallerGone);
+    assert!(matches!(rx[&1], JobOutcome::Cancelled { .. }), "{:?}", rx[&1]);
+    assert!(handle.data().iter().any(|&b| b != 0), "a cancelled wipe stops early");
+}
+
+#[test]
+fn an_output_that_fails_ends_the_session_after_the_jobs_stop() {
+    // Failing at the first reply.
+    let platform = FakePlatform::new(vec![stick()]);
+    let opener = FakeOpener::default();
+    let end = session(&platform, &opener, |c| {
+        c.broken.store(true, Ordering::SeqCst);
+        c.send(&ClientMsg::hello("t"));
+        thread::sleep(Duration::from_millis(100));
+    });
+    assert_eq!(end, End::OutputClosed);
+
+    // Failing while a job runs: the job is cancelled and waited for, then the session ends.
+    let snap = stick();
+    let fp = fingerprint(&snap, "sdb");
+    let (dev, handle, gate) = gated(BYTES);
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::with(vec![("sdb", dev)]);
+    let end = session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Multipass)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        gate.wait_entered();
+        c.broken.store(true, Ordering::SeqCst);
+        gate.release(); // the job ends, its Finished cannot be delivered
+        thread::sleep(Duration::from_millis(300));
+    });
+    assert_eq!(end, End::OutputClosed);
+    assert!(handle.data().iter().any(|&b| b != 0));
+}

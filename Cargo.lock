@@ -225,11 +225,13 @@ dependencies = [
 name = "blankslate-helper"
 version = "0.0.0"
 dependencies = [
+ "blankslate-core",
  "blankslate-helper",
  "getrandom 0.4.3",
  "libc",
  "rand_chacha",
  "rand_core",
+ "serde_json",
 ]
 
 [[package]]

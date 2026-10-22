@@ -7,6 +7,9 @@
 #![allow(clippy::must_use_candidate, clippy::return_self_not_must_use)]
 
 pub mod engine;
+pub mod gate;
 pub mod raw;
+pub mod session;
 #[cfg(any(test, feature = "testkit"))]
 pub mod testkit;
+pub mod wire;

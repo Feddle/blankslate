@@ -1,0 +1,72 @@
+//! The helper's own gate (PRD §5.1.7): it never trusts the caller's verdict or path. It finds the job's device in its
+//! own fresh discovery and decides again with the core's `classify`.
+//!
+//! [`admit`] is the one place that turns a verdict into yes or no. It is an exhaustive `match` with no wildcard arm,
+//! so a verdict added to the core is a compile error here, never a silent pass.
+
+use blankslate_core::protocol::Refusal;
+use blankslate_core::{Device, Fingerprint, Verdict};
+
+/// Whether a job may proceed on a device with this verdict.
+///
+/// `_ack_large` is the caller's confirmation of a device over 512 GB (PRD §5.2). No verdict needs it yet; once the
+/// core has `Blocked { LargeNeedsAck }` it is the only block this function lets through, and only when it is true.
+///
+/// # Errors
+/// [`Refusal::NotWipeable`] carrying the helper's own verdict.
+pub fn admit(verdict: &Verdict, _ack_large: bool) -> Result<(), Refusal> {
+    match verdict {
+        Verdict::Candidate => Ok(()),
+        Verdict::Protected { .. } => Err(Refusal::NotWipeable {
+            verdict: verdict.clone(),
+        }),
+    }
+}
+
+/// Finds the device a fingerprint names among the helper's own freshly discovered ones: the index of the one device
+/// whose fingerprint matches exactly.
+///
+/// Without an exact match, a device that is plainly the one meant (same kernel name as `hint`, else the same sysfs path,
+/// serial or by-id link) yields [`Refusal::FingerprintDiffers`] naming the first field that differs: the stick was
+/// replugged, or swapped, since the caller looked. Otherwise [`Refusal::NoSuchDevice`].
+///
+/// # Errors
+/// [`Refusal::Ambiguous`] if more than one device matches exactly, [`Refusal::FingerprintDiffers`] or
+/// [`Refusal::NoSuchDevice`] if none does.
+pub fn bind(devices: &[Device], wanted: &Fingerprint, hint: Option<&str>) -> Result<usize, Refusal> {
+    let mut exact = devices
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| wanted.matches(&d.fingerprint).is_ok())
+        .map(|(i, _)| i);
+    match (exact.next(), exact.next()) {
+        (Some(i), None) => return Ok(i),
+        (Some(_), Some(_)) => return Err(Refusal::Ambiguous),
+        (None, _) => {}
+    }
+    let nearest = hint
+        .and_then(|name| devices.iter().find(|d| d.platform.kernel_name == name))
+        .or_else(|| devices.iter().find(|d| d.fingerprint.sysfs_path == wanted.sysfs_path))
+        .or_else(|| {
+            wanted
+                .serial
+                .as_ref()
+                .and_then(|s| devices.iter().find(|d| d.fingerprint.serial.as_ref() == Some(s)))
+        })
+        .or_else(|| {
+            wanted
+                .by_id
+                .as_ref()
+                .and_then(|b| devices.iter().find(|d| d.fingerprint.by_id.as_ref() == Some(b)))
+        });
+    match nearest {
+        Some(d) => match wanted.matches(&d.fingerprint) {
+            Err(diff) => Err(Refusal::FingerprintDiffers {
+                field: diff.field.to_string(),
+            }),
+            // Unreachable: an exact match was handled above. Refuse rather than guess.
+            Ok(()) => Err(Refusal::Ambiguous),
+        },
+        None => Err(Refusal::NoSuchDevice),
+    }
+}

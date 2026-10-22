@@ -156,7 +156,7 @@ here. This file holds what that design leaves open, the decisions, and the Progr
 - [x] goldens under `crates/core/tests/protocol/`, round trips, mutation fuzz test
 - [x] `Error::NotAuthorised`, `platform/spawn.rs` (`launch_plan`, `map_exit`, `HelperConn`), release-has-no-direct-path tests
 - [x] `packaging/polkit/org.blankslate.wipe.policy` and its test
-- [ ] helper manifest (core dep, serde_json, `test-devices`), `gate.rs` (`admit`), `wire.rs`
-- [ ] helper `session.rs` and `main.rs` (Plan, Start with second snapshot, Cancel, Bye, no paths)
-- [ ] `tests/session.rs` cases listed above, plus review 2, 3 and 5 cases; `tests/binary.rs` (review 7)
-- [ ] `docs/invariants.md` line, `scripts/verify` green, rebase onto origin/main, push, report
+- [x] helper manifest (core dep, serde_json, `test-devices`), `gate.rs` (`admit`), `wire.rs`
+- [x] helper `session.rs` and `main.rs` (Plan, Start with second snapshot, Cancel, Bye, no paths)
+- [x] `tests/session.rs` cases listed above, plus review 2, 3 and 5 cases; `tests/binary.rs` (review 7)
+- [x] `docs/invariants.md` line; [ ] `scripts/verify` green, rebase onto origin/main, push, report
