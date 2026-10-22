@@ -78,11 +78,11 @@
       {#if state.list.updates_unavailable}
         <Notice kind="stale" title="Devices will not update on their own" detail={state.list.updates_unavailable} />
       {/if}
-      {#if groups.removable.length === 0}
+      {#if groups.removable.length === 0 && groups.greyed.length === 0}
         <EmptyState />
       {/if}
       <!-- Always mounted, so the first stick plugged in gets its enter transition like every later one. -->
-      <DeviceGrid entries={groups.removable} slots={state.list.empty_slots} />
+      <DeviceGrid entries={[...groups.removable, ...groups.greyed]} slots={state.list.empty_slots} />
       {#if groups.protectedEntries.length > 0}
         <ProtectedGroup entries={groups.protectedEntries} />
       {/if}

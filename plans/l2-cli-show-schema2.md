@@ -56,6 +56,6 @@ Design: `plans/m1-safe-cli-wipes/implementation-plan.md`, section "L2" (approved
 - [x] 3. `resolve.rs` with unit tests
 - [x] 4. `show` (human and `--json`) with snapshots over every fixture
 - [x] 5. PRD §8 update
-- [ ] 6. App: bindings check, amber Blocked badge and block list, greyed read-only/no-medium in the grid, Optical text
-- [ ] 7. App: mock scenarios, Playwright (light and dark), screenshots viewed and noted on the bead
+- [x] 6. App: bindings check, amber Blocked badge and block list, greyed read-only/no-medium in the grid, Optical text
+- [x] 7. App: mock scenarios, Playwright (light and dark), screenshots viewed and noted on the bead
 - [ ] 8. `scripts/verify` green; rebase onto origin/main, push

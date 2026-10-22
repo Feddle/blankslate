@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { blockFixText, blockText, deviceKey, fixText, formatCapacity, groupDevices, partitionLabels, reasonText, slotKey, transportLabel, verdictBadge } from "../src/lib/display";
+import { blockFixText, blockLines, blockText, deviceKey, fixText, formatCapacity, groupDevices, isGreyed, partitionLabels, reasonText, slotKey, transportLabel, verdictBadge } from "../src/lib/display";
 import type { Block, Reason } from "../src/ipc/bindings";
 import { device, entry, list, sandisk } from "../src/ipc/scenarioKit";
 
@@ -65,7 +65,7 @@ test("verdictBadge renders the verdict and nothing else", () => {
 
 test("verdictBadge renders a blocked verdict with its blocks as the detail", () => {
   expect(verdictBadge({ verdict: "blocked", warnings: [], blocks: [{ block: "mounted", mount_points: ["/media/ana/PHOTOS"] }] })).toEqual({
-    tone: "grey",
+    tone: "warn",
     icon: "lock",
     label: "Blocked",
     detail: "Mounted at /media/ana/PHOTOS",
@@ -92,7 +92,7 @@ test("partition labels fall back to the filesystem and skip anonymous partitions
 
 test("groupDevices splits by the verdict, ignoring device fields", () => {
   const a = entry({ ...sandisk, id: "a" });
-  const b = entry({ ...sandisk, id: "b" }, { verdict: "protected", reason: { reason: "read_only" } });
+  const b = entry({ ...sandisk, id: "b", transport: { kind: "sata" } }, { verdict: "protected", reason: { reason: "read_only" } });
   const { removable, protectedEntries } = groupDevices(list([a, b]));
   expect(removable.map(deviceKey)).toEqual([deviceKey(a)]);
   expect(protectedEntries.map(deviceKey)).toEqual([deviceKey(b)]);
@@ -103,6 +103,32 @@ test("groupDevices puts a blocked device with the removable ones", () => {
   const { removable, protectedEntries } = groupDevices(list([blocked]));
   expect(removable.map(deviceKey)).toEqual([deviceKey(blocked)]);
   expect(protectedEntries).toEqual([]);
+});
+
+test("blockLines gives one line per block", () => {
+  const mounted: Block = { block: "mounted", mount_points: ["/a"] };
+  const openBy: Block = { block: "open_by", processes: [{ pid: 7, comm: "dd" }] };
+  expect(blockLines([mounted, openBy])).toEqual(["Mounted at /a", "Open by dd (7)"]);
+});
+
+test("read-only and no-medium devices on removable transports are greyed into the main grid; nothing else is", () => {
+  const ro = { verdict: "protected", reason: { reason: "read_only" } } as const;
+  const nm = { verdict: "protected", reason: { reason: "no_medium" } } as const;
+  const sd = entry({ ...sandisk, id: "sd", transport: { kind: "sd_mmc" } }, nm);
+  const usb = entry({ ...sandisk, id: "usb" }, ro);
+  const sata = entry({ ...sandisk, id: "sata", transport: { kind: "sata" } }, ro);
+  const system = entry({ ...sandisk, id: "sys" }, { verdict: "protected", reason: { reason: "system_disk", mounts: ["/"] } });
+  const optical = entry({ ...sandisk, id: "sr0", media: "optical" }, { verdict: "protected", reason: { reason: "optical" } });
+  expect([sd, usb].map(isGreyed)).toEqual([true, true]);
+  expect([sata, system, optical, entry(sandisk)].map(isGreyed)).toEqual([false, false, false, false]);
+  const groups = groupDevices(list([sd, usb, sata, system, optical]));
+  expect(groups.greyed.map(deviceKey)).toEqual([deviceKey(sd), deviceKey(usb)]);
+  expect(groups.protectedEntries.map(deviceKey)).toEqual([deviceKey(sata), deviceKey(system), deviceKey(optical)]);
+});
+
+test("optical has its own reason and fix text", () => {
+  expect(reasonText({ reason: "optical" })).toBe("Optical drive");
+  expect(fixText({ reason: "optical" })).toContain("optical drives are never erased");
 });
 
 test("two identical sticks with no serial get different card keys", () => {

@@ -3,7 +3,7 @@
   import ChevronDown from "lucide-svelte/icons/chevron-down";
   import Lock from "lucide-svelte/icons/lock";
   import type { DeviceEntry } from "../ipc/bindings";
-  import { blockFixText, fixText, formatCapacity, mediaLabel, mountPoints, partitionLabels, transportLabel, verdictBadge } from "./display";
+  import { blockFixText, blockLines, fixText, isGreyed, formatCapacity, mediaLabel, mountPoints, partitionLabels, transportLabel, verdictBadge } from "./display";
   import MediaIcon from "./MediaIcon.svelte";
 
   let { entry }: { entry: DeviceEntry } = $props();
@@ -14,13 +14,17 @@
   const labels = $derived(partitionLabels(device));
   const mounts = $derived(mountPoints(device));
   const capacity = $derived(formatCapacity(device.fingerprint.capacity_bytes));
-  const badgeClass = $derived(badge.tone === "ok" ? "bg-ok-bg text-ok-fg" : "bg-grey-bg text-grey-fg");
+  const badgeClass = $derived(
+    badge.tone === "ok" ? "bg-ok-bg text-ok-fg" : badge.tone === "warn" ? "bg-warn-bg text-warn-fg" : "bg-grey-bg text-grey-fg",
+  );
+  const greyed = $derived(isGreyed(entry));
   const detailsId = $derived(`why-${device.fingerprint.sysfs_path.replace(/[^a-zA-Z0-9]/g, "-")}`);
   let explained = $state(false);
 </script>
 
 <article
-  class="card flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4 shadow-card"
+  class={`card flex min-w-0 flex-col gap-3 rounded-lg border bg-surface p-4 shadow-card ${greyed ? "border-dashed border-border-strong text-muted" : "border-border"}`}
+  data-greyed={greyed}
   aria-label={`${device.display_tag}, ${capacity}, ${badge.label}`}
 >
   <div class="flex min-w-0 items-center gap-3">
@@ -55,7 +59,15 @@
       <ChevronDown size={16} aria-hidden="true" class={explained ? "chevron open" : "chevron"} />
     </button>
     <div id={detailsId} hidden={!explained} class="rounded-sm bg-grey-bg px-3 py-2 text-sm text-grey-fg">
-      <p class="font-medium">{badge.detail}</p>
+      {#if verdict.verdict === "blocked"}
+        <ul class="list-disc pl-4" aria-label="Blocks">
+          {#each blockLines(verdict.blocks) as line, i (i)}
+            <li>{line}</li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="font-medium">{badge.detail}</p>
+      {/if}
       <p>{verdict.verdict === "protected" ? fixText(verdict.reason) : blockFixText(verdict.blocks)}</p>
     </div>
   {:else}

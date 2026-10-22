@@ -98,3 +98,20 @@ export const lockedSd: DeviceSpec = {
   readOnly: true,
   partitions: [{ label: "LOCKED" }],
 };
+
+export const opticalDrive: DeviceSpec = {
+  id: "sr0",
+  tag: "QEMU DVD-ROM 1.2 GB · ...8C21",
+  bytes: 1_200_000_000,
+  transport: { kind: "scsi" },
+  media: "optical",
+};
+
+export const bigDisk: DeviceSpec = {
+  id: "sdd",
+  tag: "Seagate Backup 2 TB · ...77AB",
+  bytes: 2_000_000_000_000,
+  transport: { kind: "usb", speed_mbps: 5000 },
+  media: "usb_stick",
+  partitions: [{ label: "BACKUP", fs_type: "ntfs" }],
+};

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { DeviceList, DevicesChanged } from "../src/ipc/bindings";
-import { builtInSd, entry, list, lockedSd, sandisk } from "../src/ipc/scenarioKit";
+import { builtInSd, entry, list, sandisk, systemDisk } from "../src/ipc/scenarioKit";
 
 const ok = (l: DeviceList): DevicesChanged => ({ status: "ok", list: l });
 
@@ -61,7 +61,7 @@ test.describe("hotplug on the mock backend", () => {
 
   test("a protected device appearing and leaving while its group is collapsed is counted, not shown", async ({ page }) => {
     await page.goto("/?scenario=empty");
-    const protectedSd = entry(lockedSd, { verdict: "protected", reason: { reason: "read_only" } });
+    const protectedSd = entry(systemDisk, { verdict: "protected", reason: { reason: "system_disk", mounts: ["/"] } });
     await push(page, ok(list([protectedSd])));
     await expect(page.getByRole("button", { name: "Protected (1)" })).toBeVisible();
     await expect(page.getByRole("article")).toHaveCount(0);
@@ -104,7 +104,6 @@ test.describe("cards", () => {
 
   test("a protected badge discloses the core's reason and the fix, by mouse and keyboard", async ({ page }) => {
     await page.goto("/?scenario=read-only");
-    await page.getByRole("button", { name: "Protected (1)" }).click();
     const badge = page.getByRole("button", { name: "Protected: Write-protected" });
     await expect(badge).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByText("slide it to unlocked")).toBeHidden();
@@ -119,7 +118,7 @@ test.describe("cards", () => {
 
   test("the system disk explains that nothing needs fixing", async ({ page }) => {
     await page.goto("/?scenario=mixed");
-    await page.getByRole("button", { name: "Protected (2)" }).click();
+    await page.getByRole("button", { name: "Protected (1)" }).click();
     await page.getByRole("button", { name: "Protected: System disk" }).click();
     await expect(page.getByText("never erases it")).toBeVisible();
   });
@@ -165,10 +164,10 @@ test.describe("motion", () => {
     test("cards entering and leaving a collapsed group run no transition", async ({ page }) => {
       await recordAnimations(page);
       await page.goto("/?scenario=empty");
-      const protectedSd = entry(lockedSd, { verdict: "protected", reason: { reason: "read_only" } });
+      const protectedSd = entry(systemDisk, { verdict: "protected", reason: { reason: "system_disk", mounts: ["/"] } });
       await push(page, ok(list([protectedSd])));
       await expect(page.getByRole("button", { name: "Protected (1)" })).toBeVisible();
-      await push(page, ok(list([entry(lockedSd, { verdict: "protected", reason: { reason: "read_only" } }), entry({ ...lockedSd, id: "mmcblk2" }, { verdict: "protected", reason: { reason: "read_only" } })])));
+      await push(page, ok(list([entry(systemDisk, { verdict: "protected", reason: { reason: "system_disk", mounts: ["/"] } }), entry({ ...systemDisk, id: "vdb" }, { verdict: "protected", reason: { reason: "system_disk", mounts: ["/"] } })])));
       await expect(page.getByRole("button", { name: "Protected (2)" })).toBeVisible();
       await push(page, ok(list([])));
       await expect(page.getByRole("button", { name: /^Protected/ })).toHaveCount(0);

@@ -1,6 +1,6 @@
 import type { Block, Device, DeviceEntry, DeviceList, EmptySlot, Media, Partition, Reason, Transport, Verdict } from "../ipc/bindings";
 
-export type Tone = "ok" | "grey";
+export type Tone = "ok" | "warn" | "grey";
 export type BadgeIcon = "check" | "lock";
 
 export interface Badge {
@@ -17,25 +17,27 @@ export function verdictBadge(verdict: Verdict): Badge {
     return { tone: "ok", icon: "check", label: "Removable", detail: "" };
   }
   if (verdict.verdict === "blocked") {
-    return { tone: "grey", icon: "lock", label: "Blocked", detail: blockText(verdict.blocks) };
+    return { tone: "warn", icon: "lock", label: "Blocked", detail: blockText(verdict.blocks) };
   }
   return { tone: "grey", icon: "lock", label: "Protected", detail: reasonText(verdict.reason) };
 }
 
-/** The renamed M0 rendering of a blocked device; the M1 UI bead (L2) gives blocks their own treatment. */
+/** Each block as its own line of text, in the core's order. */
+export function blockLines(blocks: Block[]): string[] {
+  return blocks.map((b) => {
+    switch (b.block) {
+      case "mounted":
+        return `Mounted at ${b.mount_points.join(", ")}`;
+      case "open_by":
+        return `Open by ${b.processes.map((p) => `${p.comm} (${p.pid})`).join(", ")}`;
+      case "large_needs_ack":
+        return `${formatCapacity(b.capacity_bytes)}, over 512 GB`;
+    }
+  });
+}
+
 export function blockText(blocks: Block[]): string {
-  return blocks
-    .map((b) => {
-      switch (b.block) {
-        case "mounted":
-          return `Mounted at ${b.mount_points.join(", ")}`;
-        case "open_by":
-          return `Open by ${b.processes.map((p) => `${p.comm} (${p.pid})`).join(", ")}`;
-        case "large_needs_ack":
-          return `${formatCapacity(b.capacity_bytes)}, over 512 GB`;
-      }
-    })
-    .join("; ");
+  return blockLines(blocks).join("; ");
 }
 
 /** What to do about a blocked device, keyed only on its blocks (static text, no safety decision). */
@@ -198,9 +200,27 @@ export function slotKey(slot: EmptySlot): string {
   return `slot:${slot.platform.kernel_name}`;
 }
 
-export function groupDevices(list: DeviceList): { removable: DeviceEntry[]; protectedEntries: DeviceEntry[] } {
+/**
+ * A protected device the main grid shows anyway, greyed with its reason: removable transport (USB, SD/MMC) and only
+ * write-protected or empty, which the user can fix. Same rule as `blankslate list` (PRD 4.1). It reads the core's
+ * reason and the transport; it decides nothing about safety.
+ */
+export function isGreyed(entry: DeviceEntry): boolean {
+  const v = entry.verdict;
+  if (v.verdict !== "protected") return false;
+  if (v.reason.reason !== "read_only" && v.reason.reason !== "no_medium") return false;
+  const kind = entry.device.fingerprint.transport.kind;
+  return kind === "usb" || kind === "sd_mmc";
+}
+
+export function groupDevices(list: DeviceList): {
+  removable: DeviceEntry[];
+  greyed: DeviceEntry[];
+  protectedEntries: DeviceEntry[];
+} {
   return {
     removable: list.entries.filter((e) => e.verdict.verdict !== "protected"),
-    protectedEntries: list.entries.filter((e) => e.verdict.verdict === "protected"),
+    greyed: list.entries.filter(isGreyed),
+    protectedEntries: list.entries.filter((e) => e.verdict.verdict === "protected" && !isGreyed(e)),
   };
 }
