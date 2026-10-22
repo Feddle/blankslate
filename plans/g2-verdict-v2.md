@@ -54,6 +54,28 @@ No new dependencies.
 - `LinuxRoot` detection must not fire on an ordinary data stick formatted ext4; it needs the GPT root GUID.
 - The JSON shape of schema 1 changes under the rename; documented in the commit, L2 owns the final schema.
 
+## Resume (flow run bs-e51, 2026-10-22)
+
+The first run's work is kept (82d71b7, 012a00a, 95840a9 on 25169d3, verify green). This run starts from it and adds:
+
+- **Rebase onto origin/main 29dd169** (P1 landed). `crates/helper/src/gate.rs` `admit` is an exhaustive match on `Verdict`: `Wipeable` passes,
+  `Blocked` passes only when every block is `LargeNeedsAck` and `ack_large` is true, `Protected` is refused (a refusal carries the
+  helper's own verdict). Rename `Candidate` in the helper and its tests. Add `tests/session.rs` cases: `Blocked(Mounted)` refused,
+  `Blocked(LargeNeedsAck)` refused without `ack_large` and admitted with it (via builders; no `/dev/*`). The earlier "stay out of
+  crates/helper" guard no longer applies (E1 and P1 are landed).
+- **Review findings from bs-xro (answer each by number in the report):**
+  1. LinuxRoot: decision is to accept and document. The root-GUID rule stays so a plain ext4 data stick never warns; a doc comment on
+     the rule and a line in the plan say the generic Linux-data GUID and MBR 0x83 are not signals; EfiSystemPartition covers most
+     bootable sticks. Filed as a note for L2/M2 if a looser signal is wanted.
+  2. Make the yielding path testable: split the stat-to-`OpenBy` step into a function over `(is_block, rdev, comm)` and unit-test
+     `split_dev` against known `makedev` values (8:16, 259:1, large minors) and the block/non-block branch.
+  3. Add Playwright cases in `app/e2e/display.spec.ts` for `verdictBadge` blocked, `blockText`, the three new reason texts and
+     `groupDevices` placing Blocked in removable.
+  4. `DeviceCard.svelte`: per-block hint (LargeNeedsAck says it needs an acknowledgement, not a refresh); `blockText` renders
+     `capacity_bytes` instead of "512 GB". L2 (bs-1c6) owns the real treatment; note it there.
+  5. Correct the usb-hdd-6tb note in `tests/common/mod.rs` and `fixtures/snapshots/usb-hdd-6tb.json` (Protected(TooLarge)).
+  6. Remove the dead `mb.round() < 1000.0` branch in `size_label` and fix its comment; keep the 999.5-999.9 MB boundary test.
+
 ## Progress
 
 - [x] Model: Verdict, Block, Warning, OpenProcess, new Reasons; rename Candidate to Wipeable in core
@@ -64,4 +86,11 @@ No new dependencies.
 - [x] Builders and table tests for every new block, reason and warning; protected-wins table
 - [x] Property test counts Blocked as not wipeable
 - [x] CLI and app rename (bindings, TS, insta snapshots)
-- [x] `scripts/verify` green; rebase, push to main
+- [ ] Rebase onto origin/main (29dd169); helper `gate.rs` admit on the new Verdict, session tests for Blocked
+- [ ] Review 1: document the LinuxRoot rule (accept)
+- [ ] Review 2: testable open_by yielding path and `split_dev` tests
+- [ ] Review 3: Playwright tests for the new TS branches
+- [ ] Review 4: DeviceCard per-block hint, `blockText` renders capacity; note to L2
+- [ ] Review 5: usb-hdd-6tb notes
+- [ ] Review 6: dead branch in `size_label`
+- [ ] `scripts/verify` green; rebase, push to main
