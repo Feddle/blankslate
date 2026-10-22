@@ -5,8 +5,11 @@ These hold from M0 on. A change that breaks one needs the PRD changed first.
 1. **Only `blankslate-helper` ever opens a block device for writing** (from M1). Nothing else opens `/dev/*` at all.
    *Why:* a wiper's worst failure is writing to the wrong disk. One small, audited process holds that power, so the UI,
    the CLI and the core can be wrong without destroying data.
-2. **All OS-specific code lives in `core::platform`** (and the helper's `RawDevice`, M1). `cfg(target_os)` and its relatives
-   anywhere else fail `crates/core/tests/cfg_guard.rs`.
+2. **All OS-specific code lives in `core::platform`** and the helper's `raw` module (`crates/helper/src/raw/`).
+   `cfg(target_os)` and its relatives anywhere else fail `crates/core/tests/cfg_guard.rs`. `unsafe` is allowed only in
+   `crates/helper/src/raw/linux.rs` (for `ioctl`, with a `// SAFETY:` comment per block); the same test fails on
+   `unsafe` anywhere else, on any `allow`/`expect` of `unsafe_code`, and on a crate manifest that does not use
+   `[lints] workspace = true`.
    *Why:* a second platform must mean one new module, not a hunt through the code; the guard keeps the boundary honest.
 3. **The UI never decides safety.** It renders the core's verdicts and sends commands.
    *Why:* a safety rule living in two places drifts apart. The core's `classify` is the only gate, and it is testable

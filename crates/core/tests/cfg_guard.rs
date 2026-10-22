@@ -1,4 +1,6 @@
-//! Invariant 2 (docs/invariants.md): OS-specific code lives only in `crates/core/src/platform/`.
+//! Invariant 2 (docs/invariants.md): OS-specific code lives only in `crates/core/src/platform/` and the
+//! helper's `crates/helper/src/raw/`. The same scanner enforces where `unsafe` may appear: only in
+//! `crates/helper/src/raw/linux.rs`, with every crate on the workspace lint `unsafe_code = "deny"`.
 //!
 //! `scan` flags target-dependent `cfg` in Rust sources outside that module. Comments and string literals
 //! are blanked first (so docs and messages may mention the rule), and whitespace is ignored, so
@@ -151,23 +153,150 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Scans `root/crates` and `root/app/src-tauri`, skipping the platform module and this scanner.
-fn scan(root: &Path) -> Vec<String> {
+/// The only directories allowed OS-specific `cfg`, as exact paths below the workspace root.
+const OS_DIRS: &[&str] = &["crates/core/src/platform", "crates/helper/src/raw"];
+/// The only file allowed `unsafe`.
+const UNSAFE_FILE: &str = "crates/helper/src/raw/linux.rs";
+
+fn all_rust_files(root: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     rust_files(&root.join("crates"), &mut files);
     rust_files(&root.join("app/src-tauri"), &mut files);
-    let platform = root.join("crates/core/src/platform");
-    let scanner = root.join("crates/core/tests/cfg_guard.rs");
     files.sort();
     files
+}
+
+/// Scans `root/crates` and `root/app/src-tauri`, skipping the OS directories and this scanner.
+fn scan(root: &Path) -> Vec<String> {
+    let files = all_rust_files(root);
+    let os_dirs: Vec<PathBuf> = OS_DIRS.iter().map(|d| root.join(d)).collect();
+    let scanner = root.join("crates/core/tests/cfg_guard.rs");
+    files
         .iter()
-        .filter(|f| !f.starts_with(&platform) && **f != scanner)
+        .filter(|f| !os_dirs.iter().any(|d| f.starts_with(d)) && **f != scanner)
         .flat_map(|f| {
             let source = fs::read_to_string(f).unwrap_or_default();
             let relative = f.strip_prefix(root).unwrap_or(f);
             violations_in(relative, &source)
         })
         .collect()
+}
+
+/// Returns `path:line: text` for every use of `unsafe`, and every `allow`/`expect`/`warn` of the
+/// `unsafe_code` lint (also inside `cfg_attr`), in `source`. Comments and strings are blanked first.
+fn unsafe_violations_in(path: &Path, source: &str) -> Vec<String> {
+    let blanked = blank(source);
+    let original: Vec<&str> = source.lines().collect();
+    let is_ident = |c: char| c.is_alphanumeric() || c == '_';
+    let mut lines = Vec::new();
+    for (n, line) in blanked.lines().enumerate() {
+        let chars: Vec<char> = line.chars().collect();
+        let word = "unsafe".chars().collect::<Vec<_>>();
+        let found = (0..chars.len()).any(|i| {
+            chars[i..].starts_with(&word)
+                && (i == 0 || !is_ident(chars[i - 1]))
+                && chars.get(i + word.len()).is_none_or(|c| !is_ident(*c))
+        });
+        if found {
+            lines.push(n);
+        }
+    }
+    // The lint can sit in an attribute that spans lines, so look at the squashed attribute text.
+    let squashed: Vec<(char, usize)> = blanked
+        .lines()
+        .enumerate()
+        .flat_map(|(n, l)| l.chars().filter(|c| !c.is_whitespace()).map(move |c| (c, n)))
+        .collect();
+    let text: String = squashed.iter().map(|(c, _)| *c).collect();
+    let mut from = 0;
+    while let Some(at) = text[from..].find("unsafe_code") {
+        let idx = from + at;
+        let attr_start = text[..idx].rfind("#[").max(text[..idx].rfind("#![")).unwrap_or(0);
+        let before = &text[attr_start..idx];
+        if ["allow(", "expect(", "warn("].iter().any(|w| before.contains(w)) {
+            let chars_before = text[..idx].chars().count();
+            lines.push(squashed[chars_before].1);
+        }
+        from = idx + "unsafe_code".len();
+    }
+    lines.sort_unstable();
+    lines.dedup();
+    lines
+        .into_iter()
+        .map(|n| {
+            format!(
+                "{}:{}: {}",
+                path.display(),
+                n + 1,
+                original.get(n).map_or("", |l| l.trim())
+            )
+        })
+        .collect()
+}
+
+/// `unsafe` outside `UNSAFE_FILE`, in every crate's sources (this scanner excepted).
+fn scan_unsafe(root: &Path) -> Vec<String> {
+    let allowed = root.join(UNSAFE_FILE);
+    let scanner = root.join("crates/core/tests/cfg_guard.rs");
+    all_rust_files(root)
+        .iter()
+        .filter(|f| **f != allowed && **f != scanner)
+        .flat_map(|f| {
+            let source = fs::read_to_string(f).unwrap_or_default();
+            let relative = f.strip_prefix(root).unwrap_or(f);
+            unsafe_violations_in(relative, &source)
+        })
+        .collect()
+}
+
+/// Every member manifest must opt into the workspace lints and must not set lints of its own; no manifest
+/// may mention `unsafe_code`, and the workspace root must deny it.
+fn scan_manifests(root: &Path) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut manifests = vec![root.join("app/src-tauri/Cargo.toml")];
+    if let Ok(entries) = fs::read_dir(root.join("crates")) {
+        manifests.extend(
+            entries
+                .flatten()
+                .map(|e| e.path().join("Cargo.toml"))
+                .filter(|p| p.exists()),
+        );
+    }
+    manifests.sort();
+    for manifest in manifests {
+        let text = fs::read_to_string(&manifest).unwrap_or_default();
+        let name = manifest.strip_prefix(root).unwrap_or(&manifest).display().to_string();
+        let lines: Vec<&str> = text
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.starts_with('#') && !l.is_empty())
+            .collect();
+        let opted_in = lines
+            .iter()
+            .position(|l| *l == "[lints]")
+            .and_then(|i| lines.get(i + 1))
+            .is_some_and(|l| l.replace(' ', "") == "workspace=true");
+        if !opted_in {
+            found.push(format!("{name}: must contain [lints] workspace = true"));
+        }
+        if lines
+            .iter()
+            .any(|l| l.starts_with("[lints.") || l.starts_with("[lints.rust"))
+        {
+            found.push(format!("{name}: crate-level [lints.*] tables are not allowed"));
+        }
+        if text.contains("unsafe_code") {
+            found.push(format!("{name}: mentions unsafe_code"));
+        }
+    }
+    let root_manifest = fs::read_to_string(root.join("Cargo.toml")).unwrap_or_default();
+    if !root_manifest
+        .lines()
+        .any(|l| l.replace(' ', "") == "unsafe_code=\"deny\"")
+    {
+        found.push("Cargo.toml: [workspace.lints.rust] must set unsafe_code = \"deny\"".into());
+    }
+    found
 }
 
 fn workspace_root() -> PathBuf {
@@ -188,9 +317,14 @@ impl TempTree {
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("crates/core/src/platform")).unwrap();
         fs::create_dir_all(root.join("crates/cli/src")).unwrap();
+        fs::create_dir_all(root.join("crates/helper/src/raw")).unwrap();
+        fs::create_dir_all(root.join("crates/core/src/raw")).unwrap();
         Self(root)
     }
     fn write(&self, relative: &str, contents: &str) {
+        if let Some(parent) = Path::new(relative).parent() {
+            fs::create_dir_all(self.0.join(parent)).unwrap();
+        }
         fs::write(self.0.join(relative), contents).unwrap();
     }
 }
@@ -274,4 +408,111 @@ fn a_cfg_in_a_gen_directory_of_a_crate_is_reported() {
     fs::create_dir_all(tree.0.join("crates/cli/src/gen")).unwrap();
     tree.write("crates/cli/src/gen/mod.rs", "#[cfg(unix)]\nfn x() {}\n");
     assert_eq!(scan(&tree.0).len(), 1);
+}
+
+#[test]
+fn the_helper_raw_module_may_use_cfg_but_not_any_directory_named_raw() {
+    let tree = TempTree::new("raw-cfg");
+    tree.write(
+        "crates/helper/src/raw/mod.rs",
+        "#[cfg(target_os = \"linux\")]\nfn x() {}\n",
+    );
+    assert!(scan(&tree.0).is_empty(), "{:?}", scan(&tree.0));
+    tree.write("crates/core/src/raw/mod.rs", "#[cfg(unix)]\nfn x() {}\n");
+    assert_eq!(scan(&tree.0).len(), 1);
+    tree.write("crates/helper/src/engine.rs", "#[cfg(unix)]\nfn x() {}\n");
+    assert_eq!(scan(&tree.0).len(), 2);
+}
+
+#[test]
+fn the_workspace_confines_unsafe_to_the_one_linux_file() {
+    let root = workspace_root();
+    let found = scan_unsafe(&root);
+    assert!(found.is_empty(), "unsafe outside {UNSAFE_FILE}:\n{}", found.join("\n"));
+    let manifests = scan_manifests(&root);
+    assert!(manifests.is_empty(), "{}", manifests.join("\n"));
+}
+
+#[test]
+fn unsafe_in_the_one_linux_file_is_allowed() {
+    let tree = TempTree::new("unsafe-green");
+    tree.write(UNSAFE_FILE, "#![allow(unsafe_code)]\nfn f() { unsafe { g() } }\n");
+    assert_eq!(scan_unsafe(&tree.0).len(), 0);
+}
+
+#[test]
+fn unsafe_anywhere_else_is_reported_in_every_spelling() {
+    let tree = TempTree::new("unsafe-red");
+    for (i, source) in [
+        "fn f() { unsafe { g() } }",
+        "unsafe fn f() {}",
+        "unsafe impl Send for X {}",
+        "#![allow(unsafe_code)]",
+        "#![ allow ( unsafe_code ) ]",
+        "#![expect(unsafe_code)]",
+        "#![warn(unsafe_code)]",
+        "#[allow(dead_code, unsafe_code)]\nfn f() {}",
+        "#![cfg_attr(test, allow(unsafe_code))]",
+        "#[allow(\n    unsafe_code,\n)]\nfn f() {}",
+        "extern \"C\" { fn g(); }\nfn f() { unsafe { g() } }",
+    ]
+    .iter()
+    .enumerate()
+    {
+        for file in [
+            "crates/cli/src/main.rs",
+            "crates/helper/src/raw/mod.rs",
+            "crates/core/src/platform/linux.rs",
+        ] {
+            tree.write(file, source);
+            assert!(
+                !scan_unsafe(&tree.0).is_empty(),
+                "case {i} in {file} not caught: {source}"
+            );
+            tree.write(file, "fn main() {}\n");
+        }
+    }
+}
+
+#[test]
+fn comments_strings_and_stricter_lints_may_mention_unsafe() {
+    let tree = TempTree::new("unsafe-text");
+    tree.write(
+        "crates/cli/src/main.rs",
+        "//! no unsafe here\n#![forbid(unsafe_code)]\n#![deny(unsafe_code)]\n/// unsafe { }\nfn main() { let _ = \"unsafe { }\"; let unsafe_count = 1; let _ = unsafe_count; }\n",
+    );
+    assert!(scan_unsafe(&tree.0).is_empty(), "{:?}", scan_unsafe(&tree.0));
+}
+
+#[test]
+fn manifests_must_use_the_workspace_lints_and_not_mention_unsafe_code() {
+    let tree = TempTree::new("manifests");
+    tree.write("Cargo.toml", "[workspace.lints.rust]\nunsafe_code = \"deny\"\n");
+    tree.write("app/src-tauri/Cargo.toml", "[lints]\nworkspace = true\n");
+    tree.write(
+        "crates/cli/Cargo.toml",
+        "[package]\nname = \"x\"\n\n[lints]\nworkspace = true\n",
+    );
+    assert!(scan_manifests(&tree.0).is_empty(), "{:?}", scan_manifests(&tree.0));
+
+    for (i, bad) in [
+        "[package]\nname = \"x\"\n",
+        "[lints]\nworkspace = true\n[lints.rust]\nunsafe_code = \"allow\"\n",
+        "[lints.rust]\nunsafe_code = \"allow\"\n",
+        "[lints]\nworkspace = false\n",
+        "[lints]\nworkspace = true\n# unsafe_code\n",
+    ]
+    .iter()
+    .enumerate()
+    {
+        tree.write("crates/cli/Cargo.toml", bad);
+        assert!(!scan_manifests(&tree.0).is_empty(), "case {i} not caught");
+    }
+
+    tree.write("crates/cli/Cargo.toml", "[lints]\nworkspace = true\n");
+    tree.write("Cargo.toml", "[workspace.lints.rust]\nunsafe_code = \"allow\"\n");
+    assert!(
+        !scan_manifests(&tree.0).is_empty(),
+        "a root that no longer denies unsafe_code"
+    );
 }

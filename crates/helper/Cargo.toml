@@ -8,3 +8,16 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+getrandom = "0.4.3"
+libc = "0.2"
+rand_chacha = "0.10.0"
+rand_core = "0.10.1"
+
+[features]
+# The fakes in `testkit`; the production helper does not ship them.
+testkit = []
+
+[dev-dependencies]
+blankslate-helper = { path = ".", features = ["testkit"] }
