@@ -56,7 +56,9 @@ fn json_carries_schema_1_and_both_groups_for_every_fixture() {
 fn entry_shape_is_the_device_plus_the_verdict() {
     let v = json(&build(&load("usb-stick-mounted")));
     let keys = |e: &Value| e.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+    // The verdict is flattened into the entry: a blocked one adds its blocks and warnings.
     let device_keys = [
+        "blocks",
         "display_tag",
         "fingerprint",
         "media",
@@ -65,17 +67,22 @@ fn entry_shape_is_the_device_plus_the_verdict() {
         "read_only",
         "removable_hint",
         "verdict",
+        "warnings",
     ];
 
     let candidate = &v["removable"][0];
     assert_eq!(keys(candidate), device_keys);
-    assert_eq!(candidate["verdict"], "candidate");
+    assert_eq!(candidate["verdict"], "blocked");
     // Flattening leaves byte counts as plain JSON numbers.
     assert_eq!(candidate["fingerprint"]["capacity_bytes"], 32_015_679_488_u64);
     assert!(candidate["partitions"][0]["capacity_bytes"].is_u64());
 
     let system = &v["protected"][0];
-    let mut with_reason = device_keys.to_vec();
+    let mut with_reason: Vec<&str> = device_keys
+        .iter()
+        .copied()
+        .filter(|k| !matches!(*k, "blocks" | "warnings"))
+        .collect();
     with_reason.push("reason");
     with_reason.sort_unstable();
     assert_eq!(keys(system), with_reason);

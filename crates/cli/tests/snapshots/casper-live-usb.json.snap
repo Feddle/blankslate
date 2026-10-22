@@ -38,7 +38,8 @@ expression: "render_json(&list, false)"
         "kernel_name": "sdb",
         "major_minor": "8:16"
       },
-      "verdict": "candidate"
+      "verdict": "wipeable",
+      "warnings": []
     }
   ],
   "protected": [

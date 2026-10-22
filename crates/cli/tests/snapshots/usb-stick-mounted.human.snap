@@ -8,5 +8,5 @@ SanDisk Ultra 32 GB · ...4F2A
   Media:      USB stick
   Partitions:
     sdb1  PHOTOS  vfat  32 GB  mounted at /media/ana/PHOTOS
-  Status: Candidate
+  Status: Blocked - mounted at /media/ana/PHOTOS
 1 protected device hidden (1 system disk), --all shows them

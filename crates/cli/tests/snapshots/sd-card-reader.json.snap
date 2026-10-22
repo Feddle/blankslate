@@ -37,7 +37,8 @@ expression: "render_json(&list, false)"
         "kernel_name": "mmcblk0",
         "major_minor": "179:0"
       },
-      "verdict": "candidate"
+      "verdict": "wipeable",
+      "warnings": []
     }
   ],
   "protected": [

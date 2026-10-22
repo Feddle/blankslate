@@ -1,4 +1,4 @@
-import type { Device, DeviceEntry, DeviceList, EmptySlot, Media, Partition, Reason, Transport, Verdict } from "../ipc/bindings";
+import type { Block, Device, DeviceEntry, DeviceList, EmptySlot, Media, Partition, Reason, Transport, Verdict } from "../ipc/bindings";
 
 export type Tone = "ok" | "grey";
 export type BadgeIcon = "check" | "lock";
@@ -7,16 +7,35 @@ export interface Badge {
   tone: Tone;
   icon: BadgeIcon;
   label: string;
-  /** Why, for a protected device; empty for a candidate. */
+  /** Why, for a blocked or protected device; empty for a wipeable one. */
   detail: string;
 }
 
 /** Renders the core's verdict. The UI never derives safety from device fields (invariant 3). */
 export function verdictBadge(verdict: Verdict): Badge {
-  if (verdict.verdict === "candidate") {
+  if (verdict.verdict === "wipeable") {
     return { tone: "ok", icon: "check", label: "Removable", detail: "" };
   }
+  if (verdict.verdict === "blocked") {
+    return { tone: "grey", icon: "lock", label: "Blocked", detail: blockText(verdict.blocks) };
+  }
   return { tone: "grey", icon: "lock", label: "Protected", detail: reasonText(verdict.reason) };
+}
+
+/** The renamed M0 rendering of a blocked device; the M1 UI bead (L2) gives blocks their own treatment. */
+export function blockText(blocks: Block[]): string {
+  return blocks
+    .map((b) => {
+      switch (b.block) {
+        case "mounted":
+          return `Mounted at ${b.mount_points.join(", ")}`;
+        case "open_by":
+          return `Open by ${b.processes.map((p) => `${p.comm} (${p.pid})`).join(", ")}`;
+        case "large_needs_ack":
+          return "Over 512 GB";
+      }
+    })
+    .join("; ");
 }
 
 export function reasonText(reason: Reason): string {
@@ -37,6 +56,12 @@ export function reasonText(reason: Reason): string {
       return "Swap is on it";
     case "in_use":
       return "In use";
+    case "system_untraceable":
+      return "System disk could not be traced";
+    case "too_large":
+      return "Over 4 TB";
+    case "optical":
+      return "Optical drive";
   }
 }
 
@@ -63,6 +88,12 @@ export function fixText(reason: Reason): string {
       return "Swap is active on this device. Turn it off first (swapoff).";
     case "in_use":
       return "A volume group, md array or encrypted mapping is active on this device. Close it first.";
+    case "system_untraceable":
+      return "Nothing to fix here: blankslate could not tell which disks the system runs from, so it refuses every device.";
+    case "too_large":
+      return "Nothing to fix: devices over 4 TB are not removable media and are never erased.";
+    case "optical":
+      return "Nothing to fix: optical drives are never erased.";
   }
 }
 
@@ -152,7 +183,7 @@ export function slotKey(slot: EmptySlot): string {
 
 export function groupDevices(list: DeviceList): { removable: DeviceEntry[]; protectedEntries: DeviceEntry[] } {
   return {
-    removable: list.entries.filter((e) => e.verdict.verdict === "candidate"),
+    removable: list.entries.filter((e) => e.verdict.verdict !== "protected"),
     protectedEntries: list.entries.filter((e) => e.verdict.verdict === "protected"),
   };
 }

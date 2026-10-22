@@ -8,7 +8,7 @@ SD card 16 GB · ...6BDE
   Media:      SD card
   Partitions:
     mmcblk1p1  SD16  vfat  15 GB  not mounted
-  Status: Candidate
+  Status: Wipeable
 
 Disk 32 GB · ...0B62
   Connection: eMMC

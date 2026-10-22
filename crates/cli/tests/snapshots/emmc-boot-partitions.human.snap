@@ -8,5 +8,5 @@ SD card 16 GB · ...6BDE
   Media:      SD card
   Partitions:
     mmcblk1p1  SD16  vfat  15 GB  not mounted
-  Status: Candidate
+  Status: Wipeable
 2 protected devices hidden (1 not removable, 1 system disk), --all shows them

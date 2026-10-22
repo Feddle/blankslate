@@ -8,5 +8,5 @@ SD card 64 GB · ...156C
   Media:      SD card
   Partitions:
     mmcblk0p1  CAMERA  exfat  63 GB  not mounted
-  Status: Candidate
+  Status: Wipeable
 1 protected device hidden (1 system disk), --all shows them

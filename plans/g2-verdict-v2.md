@@ -63,5 +63,5 @@ No new dependencies.
 - [x] `size_label` MB and display tag tests
 - [x] Builders and table tests for every new block, reason and warning; protected-wins table
 - [x] Property test counts Blocked as not wipeable
-- [ ] CLI and app rename (bindings, TS, insta snapshots)
-- [ ] `scripts/verify` green; rebase, push to main
+- [x] CLI and app rename (bindings, TS, insta snapshots)
+- [x] `scripts/verify` green; rebase, push to main

@@ -43,7 +43,7 @@ export function device(spec: DeviceSpec): Device {
   };
 }
 
-export const candidate: Verdict = { verdict: "candidate" };
+export const candidate: Verdict = { verdict: "wipeable", warnings: [] };
 
 export function entry(spec: DeviceSpec, verdict: Verdict = candidate): DeviceEntry {
   return { device: device(spec), verdict };

@@ -51,7 +51,7 @@ test("transportLabel names the connection", () => {
 });
 
 test("verdictBadge renders the verdict and nothing else", () => {
-  expect(verdictBadge({ verdict: "candidate" })).toEqual({ tone: "ok", icon: "check", label: "Removable", detail: "" });
+  expect(verdictBadge({ verdict: "wipeable", warnings: [] })).toEqual({ tone: "ok", icon: "check", label: "Removable", detail: "" });
   expect(verdictBadge({ verdict: "protected", reason: { reason: "read_only" } })).toEqual({
     tone: "grey",
     icon: "lock",

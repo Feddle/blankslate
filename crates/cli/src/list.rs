@@ -4,8 +4,8 @@
 use std::fmt::Write as _;
 
 use blankslate_core::{
-    Device, EmptySlot, HolderKind, Media, Partition, Reason, SystemSnapshot, Transport, Verdict, VirtualKind, classify,
-    discover, empty_slots, size_label,
+    Block, Device, EmptySlot, HolderKind, Media, Partition, Reason, SystemSnapshot, Transport, Verdict, VirtualKind,
+    classify, discover, empty_slots, size_label,
 };
 use serde::Serialize;
 
@@ -22,7 +22,7 @@ pub struct Entry {
     pub verdict: Verdict,
 }
 
-/// Schema 1. `removable` holds the candidates, `protected` everything else the core refused; `empty_slots` (part of
+/// Schema 1. `removable` holds what is not protected (wipeable, or blocked until the user resolves it), `protected` what the core refused; `empty_slots` (part of
 /// schema 1 from the start) are reader slots with no card.
 #[derive(Debug, Clone, Serialize)]
 pub struct DeviceList {
@@ -40,7 +40,7 @@ pub fn build(snapshot: &SystemSnapshot) -> DeviceList {
             let verdict = classify(snapshot, &device);
             Entry { device, verdict }
         })
-        .partition(|e| e.verdict == Verdict::Candidate);
+        .partition(|e| !matches!(e.verdict, Verdict::Protected { .. }));
     DeviceList {
         schema: SCHEMA,
         removable,
@@ -91,7 +91,7 @@ fn hidden_hint(protected: &[Entry]) -> String {
     for e in protected {
         let name = match &e.verdict {
             Verdict::Protected { reason } => reason_kind(reason),
-            Verdict::Candidate => continue,
+            Verdict::Wipeable { .. } | Verdict::Blocked { .. } => continue,
         };
         match counts.iter_mut().find(|(n, _)| *n == name) {
             Some((_, c)) => *c += 1,
@@ -118,6 +118,9 @@ fn reason_kind(r: &Reason) -> String {
         Reason::RunningFrom => "running from",
         Reason::Swap => "swap",
         Reason::InUse { .. } => "in use",
+        Reason::SystemUntraceable { .. } => "system untraceable",
+        Reason::TooLarge { .. } => "too large",
+        Reason::Optical => "optical",
     }
     .to_string()
 }
@@ -139,7 +142,8 @@ fn block(e: &Entry) -> String {
         }
     }
     let _ = match &e.verdict {
-        Verdict::Candidate => writeln!(out, "  Status: Candidate"),
+        Verdict::Wipeable { .. } => writeln!(out, "  Status: Wipeable"),
+        Verdict::Blocked { blocks, .. } => writeln!(out, "  Status: Blocked - {}", block_text(blocks)),
         Verdict::Protected { reason } => writeln!(out, "  Status: Protected - {}", reason_text(reason)),
     };
     out
@@ -225,6 +229,11 @@ fn reason_text(r: &Reason) -> String {
         Reason::NoMedium => "no medium".to_string(),
         Reason::RunningFrom => "the system is running from it".to_string(),
         Reason::Swap => "swap is on it".to_string(),
+        Reason::SystemUntraceable { mounts } => {
+            format!("could not trace the system mounts ({})", mounts.join(", "))
+        }
+        Reason::TooLarge { capacity_bytes } => format!("too large ({})", size_label(*capacity_bytes)),
+        Reason::Optical => "optical drive".to_string(),
         Reason::InUse { holders } => format!(
             "in use ({})",
             holders
@@ -234,6 +243,25 @@ fn reason_text(r: &Reason) -> String {
                 .join(", ")
         ),
     }
+}
+
+fn block_text(blocks: &[Block]) -> String {
+    blocks
+        .iter()
+        .map(|b| match b {
+            Block::Mounted { mount_points } => format!("mounted at {}", mount_points.join(", ")),
+            Block::OpenBy { processes } => format!(
+                "open by {}",
+                processes
+                    .iter()
+                    .map(|p| format!("{} ({})", p.comm, p.pid))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            Block::LargeNeedsAck { capacity_bytes } => format!("large ({})", size_label(*capacity_bytes)),
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 fn holder_name(k: HolderKind) -> &'static str {

@@ -42,7 +42,7 @@
   {#if mounts.length > 0}
     <p class="truncate text-sm text-muted" title={mounts.join(", ")}>Mounted at {mounts.join(", ")}</p>
   {/if}
-  {#if verdict.verdict === "protected"}
+  {#if verdict.verdict !== "wipeable"}
     <button
       type="button"
       class={`inline-flex w-fit max-w-full items-center gap-1.5 rounded-sm px-2 py-1 text-sm font-medium ${badgeClass}`}
@@ -56,7 +56,7 @@
     </button>
     <div id={detailsId} hidden={!explained} class="rounded-sm bg-grey-bg px-3 py-2 text-sm text-grey-fg">
       <p class="font-medium">{badge.detail}</p>
-      <p>{fixText(verdict.reason)}</p>
+      <p>{verdict.verdict === "protected" ? fixText(verdict.reason) : "Resolve this, then refresh the list."}</p>
     </div>
   {:else}
     <p class={`inline-flex w-fit max-w-full items-center gap-1.5 rounded-sm px-2 py-1 text-sm font-medium ${badgeClass}`}>

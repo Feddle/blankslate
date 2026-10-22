@@ -8,7 +8,7 @@ SanDisk Ultra 32 GB · ...4F2A
   Media:      USB stick
   Partitions:
     sdb1  PHOTOS  vfat  32 GB  mounted at /media/ana/PHOTOS
-  Status: Candidate
+  Status: Blocked - mounted at /media/ana/PHOTOS
 
 ATA Samsung SSD 870 500 GB · ...456A
   Connection: SATA

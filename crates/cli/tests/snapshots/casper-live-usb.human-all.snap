@@ -8,7 +8,7 @@ SanDisk Cruzer Blade 16 GB · ...1234
   Media:      USB stick
   Partitions:
     sdb1  DATA  vfat  16 GB  not mounted
-  Status: Candidate
+  Status: Wipeable
 
 Kingston DataTraveler 3.0 64 GB · ...3456
   Connection: USB 3 (5000 Mbit/s)

@@ -56,8 +56,12 @@ mod tests {
     #[test]
     fn a_mounted_stick_is_listed_beside_the_protected_system_disk() {
         let list = build_list(&load("usb-stick-mounted"));
-        let candidates = list.entries.iter().filter(|e| e.verdict == Verdict::Candidate).count();
-        assert_eq!(candidates, 1);
+        let blocked = list
+            .entries
+            .iter()
+            .filter(|e| matches!(e.verdict, Verdict::Blocked { .. }))
+            .count();
+        assert_eq!(blocked, 1);
         assert!(list.entries.iter().any(|e| matches!(
             e.verdict,
             Verdict::Protected {
@@ -80,8 +84,8 @@ mod tests {
         let json = serde_json::to_value(&list).expect("serialises");
         let stick = json["entries"]
             .as_array()
-            .and_then(|a| a.iter().find(|e| e["verdict"]["verdict"] == "candidate"))
-            .expect("a candidate entry");
+            .and_then(|a| a.iter().find(|e| e["verdict"]["verdict"] == "blocked"))
+            .expect("a blocked entry");
         assert!(stick["device"]["fingerprint"]["capacity_bytes"].is_u64());
         assert!(stick["device"]["fingerprint"]["sysfs_path"].is_string());
         let protected = json["entries"]

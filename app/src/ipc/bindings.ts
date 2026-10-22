@@ -15,6 +15,15 @@ export const events = {
 };
 
 /* Types */
+/**  Something the user can fix, or confirm, before the device is wipeable (PRD §5.2). Sorted and without repeats. */
+export type Block = 
+/**  The disk or a partition is mounted (not at an essential mount point, which would be `Protected`). */
+{ block: "mounted"; mount_points: string[] } | 
+/**  A process the user can see has the disk or a partition open. */
+{ block: "open_by"; processes: OpenProcess[] } | 
+/**  Over 512 GB: needs the explicit acknowledgement of PRD §5.2. */
+{ block: "large_needs_ack"; capacity_bytes: number | null };
+
 export type Device = {
 	fingerprint: Fingerprint,
 	display_tag: string,
@@ -81,6 +90,12 @@ export type HolderKind = "lvm" | "md" | "luks" | "device_mapper" | "other";
 
 export type Media = "usb_stick" | "sd_card" | "disk" | "optical" | "virtual";
 
+/**  A process holding a device open, as far as the user running the tool can see (`/proc/<pid>/fd`). */
+export type OpenProcess = {
+	pid: number,
+	comm: string,
+};
+
 export type Partition = {
 	name: string,
 	fs_type: string | null,
@@ -105,8 +120,17 @@ export type Reason = { reason: "system_disk"; mounts: string[] } | { reason: "no
 { reason: "swap" } | 
 /**  Something is stacked on it (an LVM volume group, an md array, an open LUKS mapping). */
 { reason: "in_use"; holders: Holder[] } | 
-/**  Defensive: a device with no capacity is never a candidate. `discover` never yields one. */
-{ reason: "no_medium" };
+/**  Defensive: a device with no capacity is never wipeable. `discover` never yields one. */
+{ reason: "no_medium" } | 
+/**
+ *  Some essential mount's chain could not be traced, so no device can be ruled out. Not the stick's own fault:
+ *  the mount points say which chain broke.
+ */
+{ reason: "system_untraceable"; mounts: string[] } | 
+/**  Over 4 TB (PRD §5.2): bigger than any removable medium blankslate is meant for. */
+{ reason: "too_large"; capacity_bytes: number | null } | 
+/**  An optical drive (PRD §5.2). Not a `Virtual` device: it is a real drive, just not one blankslate wipes. */
+{ reason: "optical" };
 
 export type Transport = { kind: "usb"; speed_mbps: number | null } | 
 /**  An SD card (sysfs `device/type` is `SD`). */
@@ -114,9 +138,18 @@ export type Transport = { kind: "usb"; speed_mbps: number | null } |
 /**  Soldered eMMC (sysfs `device/type` is `MMC`); not removable. */
 { kind: "emmc" } | { kind: "sata" } | { kind: "nvme" } | { kind: "virtio" } | { kind: "scsi" } | { kind: "virtual"; virtual_kind: VirtualKind } | { kind: "other" };
 
-export type Verdict = { verdict: "candidate" } | { verdict: "protected"; reason: Reason };
+export type Verdict = 
+/**  Positive evidence it is a removable medium and nothing stands in the way. */
+{ verdict: "wipeable"; warnings: Warning[] } | 
+/**  Would be wipeable once the blocks are resolved (unmount, close, acknowledge). */
+{ verdict: "blocked"; blocks: Block[]; warnings: Warning[] } | 
+/**  Never, whatever the user says. */
+{ verdict: "protected"; reason: Reason };
 
 export type VirtualKind = "loop" | "ram" | "zram" | "nbd" | "device_mapper" | "md" | "optical";
+
+/**  Worth showing before the wipe, never a reason to refuse (PRD §5.2). Sorted and without repeats. */
+export type Warning = { warning: "efi_system_partition" } | { warning: "iso_hybrid" } | { warning: "linux_root"; fs: string | null };
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {

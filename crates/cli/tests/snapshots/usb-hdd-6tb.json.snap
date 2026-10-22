@@ -4,43 +4,7 @@ expression: "render_json(&list, false)"
 ---
 {
   "schema": 1,
-  "removable": [
-    {
-      "fingerprint": {
-        "transport": {
-          "kind": "usb",
-          "speed_mbps": 5000
-        },
-        "bus_path": "pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0",
-        "vendor": "WD",
-        "model": "Elements 25A2",
-        "serial": "575834314131323334",
-        "capacity_bytes": 6001175035904,
-        "logical_sector": 512,
-        "physical_sector": 512,
-        "by_id": "/dev/disk/by-id/usb-WD_Elements_25A2_575834314131323334-0:0",
-        "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdb"
-      },
-      "display_tag": "WD Elements 25A2 6 TB · ...3334",
-      "media": "usb_stick",
-      "removable_hint": true,
-      "read_only": false,
-      "partitions": [
-        {
-          "name": "sdb1",
-          "fs_type": "ntfs",
-          "label": "Backup",
-          "capacity_bytes": 6001000000000,
-          "mount_points": []
-        }
-      ],
-      "platform": {
-        "kernel_name": "sdb",
-        "major_minor": "8:16"
-      },
-      "verdict": "candidate"
-    }
-  ],
+  "removable": [],
   "protected": [
     {
       "fingerprint": {
@@ -92,6 +56,45 @@ expression: "render_json(&list, false)"
           "/",
           "/boot/efi"
         ]
+      }
+    },
+    {
+      "fingerprint": {
+        "transport": {
+          "kind": "usb",
+          "speed_mbps": 5000
+        },
+        "bus_path": "pci-0000:00:14.0-usb-0:2:1.0-scsi-0:0:0:0",
+        "vendor": "WD",
+        "model": "Elements 25A2",
+        "serial": "575834314131323334",
+        "capacity_bytes": 6001175035904,
+        "logical_sector": 512,
+        "physical_sector": 512,
+        "by_id": "/dev/disk/by-id/usb-WD_Elements_25A2_575834314131323334-0:0",
+        "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host6/target6:0:0/6:0:0:0/block/sdb"
+      },
+      "display_tag": "WD Elements 25A2 6 TB · ...3334",
+      "media": "usb_stick",
+      "removable_hint": true,
+      "read_only": false,
+      "partitions": [
+        {
+          "name": "sdb1",
+          "fs_type": "ntfs",
+          "label": "Backup",
+          "capacity_bytes": 6001000000000,
+          "mount_points": []
+        }
+      ],
+      "platform": {
+        "kernel_name": "sdb",
+        "major_minor": "8:16"
+      },
+      "verdict": "protected",
+      "reason": {
+        "reason": "too_large",
+        "capacity_bytes": 6001175035904
       }
     }
   ],

@@ -8,7 +8,7 @@ SD card 64 GB · ...156C
   Media:      SD card
   Partitions:
     mmcblk0p1  CAMERA  exfat  63 GB  not mounted
-  Status: Candidate
+  Status: Wipeable
 
 ATA Samsung SSD 870 500 GB · ...456A
   Connection: SATA
