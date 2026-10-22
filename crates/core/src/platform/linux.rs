@@ -111,7 +111,7 @@ fn open_by(proc: &Path) -> Vec<OpenBy> {
         let Ok(fds) = fs::read_dir(proc.join(pid.to_string()).join("fd")) else {
             continue;
         };
-        let mut numbers: Vec<String> = fds
+        let numbers: Vec<String> = fds
             .filter_map(|e| {
                 let m = fs::metadata(e.ok()?.path()).ok()?;
                 block_number(m.file_type().is_block_device(), m.rdev())
