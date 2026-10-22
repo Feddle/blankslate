@@ -7,7 +7,7 @@ Scope: `crates/core/src/walk.rs`, the running_from path in `crates/core/src/plat
 
 `Walk::chain_of_mount` sets `unresolved` for any mount whose source starts with `/dev/` and matches no block device.
 libfuse's default fsname is `/dev/fuse`, so a caller exe (bs-6ef) or any running_from entry on such a mount makes
-every device a `RunningFrom` refusal. `a_caller_on_a_dev_fuse_mount_refuses_everything_until_bs_4x7e_is_fixed` in
+every device a `RunningFrom` refusal. `a_caller_on_a_dev_fuse_mount_refuses_everything_until_bs_4x7e_is_fixed` (now `a_caller_on_a_dev_fuse_mount_adds_no_refusal`) in
 `crates/core/tests/fixtures.rs` states the current verdict.
 
 ## Decision
@@ -18,8 +18,8 @@ every device a `RunningFrom` refusal. `a_caller_on_a_dev_fuse_mount_refuses_ever
 - `fuseblk` is excluded: its source is the real block device (ntfs-3g), so a non-matching one stays unresolved.
 - Any other `/dev/...` source that matches no block device (`/dev/sdz9`, `/dev/fuse2`, `/dev/mapper/gone`) stays
   unresolved, as does `/dev/fuse` under a non-fuse fs_type.
-- The rule is one helper (`names_no_block_device(m)`) used where `chain_of_mount` and the essential-mount checks in
-  `system_trace` test `source.starts_with("/dev/")`, so root-on-fuse and caller-on-fuse behave the same.
+- The rule is one helper (`is_fuse_control(m)`) in `chain_of_mount`, the one place that marks a `/dev/` source
+  unresolved; `system_trace` hands `/dev/` sources to it, so root-on-fuse and caller-on-fuse behave the same.
 
 Accepted limit (documented in the walk.rs module comment): a FUSE filesystem backed by a file on a stick is not traced,
 as with tmpfs; the loop-file case that is traced is only loop devices.
@@ -33,6 +33,6 @@ as with tmpfs; the loop-file case that is traced is only loop devices.
 
 ## Progress
 
-- [ ] walk.rs: helper for "fuse control source", used in chain_of_mount and system_trace; update module doc comment
-- [ ] flip the existing fixtures.rs test and add the near-miss tests
-- [ ] scripts/verify green; rebase onto origin/main; push
+- [x] walk.rs: helper for "fuse control source", used in chain_of_mount and system_trace; update module doc comment
+- [x] flip the existing fixtures.rs test and add the near-miss tests
+- [x] scripts/verify green (1m37s); rebase onto origin/main; push (land step)

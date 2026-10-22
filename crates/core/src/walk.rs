@@ -11,7 +11,8 @@
 //!
 //! **Fail closed.** A name the walk cannot find in the snapshot (a `slaves` entry, or a `/dev/...` mount source,
 //! swap entry or `major:minor` that no block device carries) leaves the chain `unresolved`. The gate then refuses
-//! every device, because it cannot tell which disk lies under it.
+//! every device, because it cannot tell which disk lies under it. The one exception is a FUSE mount sourced from
+//! `/dev/fuse` (see `is_fuse_control`), which names no disk and traces to none, like tmpfs.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -181,6 +182,7 @@ impl SystemSnapshot {
         }
         match self.resolve_mount(m) {
             Some(b) => self.walk_block(&b.name, &mut chain),
+            None if is_fuse_control(m) => {}
             None if m.source.starts_with("/dev/") => chain.unresolved = true,
             None if failsafe => {
                 for bm in self.loop_media() {
@@ -226,4 +228,11 @@ impl SystemSnapshot {
             unresolved: true,
         }
     }
+}
+
+/// libfuse's default fsname is `/dev/fuse`, the control node and no block device, so a FUSE mount named that way
+/// traces to no disk (like tmpfs). Narrow: `fuseblk` names its real block device, and any other `/dev/...` source that
+/// matches no block device stays unresolved.
+fn is_fuse_control(m: &MountEntry) -> bool {
+    m.source == "/dev/fuse" && (m.fs_type == "fuse" || m.fs_type.starts_with("fuse."))
 }

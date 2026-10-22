@@ -464,22 +464,48 @@ fn a_caller_on_tmpfs_adds_no_refusal() {
     assert_eq!(sdb(&s), before);
 }
 
-#[test]
-fn a_caller_on_a_dev_fuse_mount_refuses_everything_until_bs_4x7e_is_fixed() {
-    // Known limit (bs-6ef review 1; bs-4x7e): a mount whose source looks like a device node but matches no block device is
-    // "unresolved" in the walk, so a caller whose exe sits on a libfuse mount with the default fsname refuses every
-    // device. Stating it here keeps the verdict visible; the follow-up bead decides the fix.
-    let mut s = load("usb-stick-mounted");
-    s.mounts.push(MountEntry {
+fn fuse_mount(fs_type: &str, source: &str) -> MountEntry {
+    MountEntry {
         major_minor: "0:51".into(),
         root: "/".into(),
         mount_point: "/mnt/fuse".into(),
-        fs_type: "fuse".into(),
-        source: "/dev/fuse".into(),
+        fs_type: fs_type.into(),
+        source: source.into(),
         super_options: String::new(),
-    });
+    }
+}
+
+#[test]
+fn a_caller_on_a_dev_fuse_mount_adds_no_refusal() {
+    // bs-4x7e: libfuse's default fsname is /dev/fuse, the control node and no block device. A caller on such a mount
+    // traces to no disk, as on tmpfs; the verdicts stay what they were.
+    let mut s = load("usb-stick-mounted");
+    let before = sdb(&s);
+    for fs_type in ["fuse", "fuse.sshfs"] {
+        s.mounts.retain(|m| m.mount_point != "/mnt/fuse");
+        s.mounts.push(fuse_mount(fs_type, "/dev/fuse"));
+        s.running_from = vec!["0:51".into()];
+        assert_eq!(sdb(&s), before, "{fs_type}");
+    }
+}
+
+#[test]
+fn a_dev_fuse_caller_still_refuses_a_stick_it_also_runs_from() {
+    let mut s = load("running-from-stick");
+    s.mounts.push(fuse_mount("fuse", "/dev/fuse"));
     s.running_from.push("0:51".into());
     assert_eq!(sdb(&s), protected(Reason::RunningFrom));
+}
+
+#[test]
+fn an_unmatched_dev_source_on_a_caller_mount_still_refuses_everything() {
+    // Near misses of bs-4x7e: only the exact /dev/fuse source of a fuse mount is exempt.
+    for (fs_type, source) in [("ext4", "/dev/fuse"), ("fuseblk", "/dev/sdz9"), ("fuse", "/dev/fuse2")] {
+        let mut s = load("usb-stick-mounted");
+        s.mounts.push(fuse_mount(fs_type, source));
+        s.running_from.push("0:51".into());
+        assert_eq!(sdb(&s), protected(Reason::RunningFrom), "{fs_type} {source}");
+    }
 }
 
 #[test]
