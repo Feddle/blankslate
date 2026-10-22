@@ -3,7 +3,7 @@
   import ChevronDown from "lucide-svelte/icons/chevron-down";
   import Lock from "lucide-svelte/icons/lock";
   import type { DeviceEntry } from "../ipc/bindings";
-  import { fixText, formatCapacity, mediaLabel, mountPoints, partitionLabels, transportLabel, verdictBadge } from "./display";
+  import { blockFixText, fixText, formatCapacity, mediaLabel, mountPoints, partitionLabels, transportLabel, verdictBadge } from "./display";
   import MediaIcon from "./MediaIcon.svelte";
 
   let { entry }: { entry: DeviceEntry } = $props();
@@ -56,7 +56,7 @@
     </button>
     <div id={detailsId} hidden={!explained} class="rounded-sm bg-grey-bg px-3 py-2 text-sm text-grey-fg">
       <p class="font-medium">{badge.detail}</p>
-      <p>{verdict.verdict === "protected" ? fixText(verdict.reason) : "Resolve this, then refresh the list."}</p>
+      <p>{verdict.verdict === "protected" ? fixText(verdict.reason) : blockFixText(verdict.blocks)}</p>
     </div>
   {:else}
     <p class={`inline-flex w-fit max-w-full items-center gap-1.5 rounded-sm px-2 py-1 text-sm font-medium ${badgeClass}`}>

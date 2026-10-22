@@ -32,10 +32,27 @@ export function blockText(blocks: Block[]): string {
         case "open_by":
           return `Open by ${b.processes.map((p) => `${p.comm} (${p.pid})`).join(", ")}`;
         case "large_needs_ack":
-          return "Over 512 GB";
+          return `${formatCapacity(b.capacity_bytes)}, over 512 GB`;
       }
     })
     .join("; ");
+}
+
+/** What to do about a blocked device, keyed only on its blocks (static text, no safety decision). */
+export function blockFixText(blocks: Block[]): string {
+  const hints = new Set(
+    blocks.map((b) => {
+      switch (b.block) {
+        case "mounted":
+          return "Unmount it, then refresh the list.";
+        case "open_by":
+          return "Close the programs that have it open, then refresh the list.";
+        case "large_needs_ack":
+          return "This device is over 512 GB, so erasing it needs an explicit acknowledgement.";
+      }
+    }),
+  );
+  return [...hints].join(" ");
 }
 
 export function reasonText(reason: Reason): string {

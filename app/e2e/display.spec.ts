@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { deviceKey, fixText, formatCapacity, groupDevices, partitionLabels, reasonText, slotKey, transportLabel, verdictBadge } from "../src/lib/display";
-import type { Reason } from "../src/ipc/bindings";
+import { blockFixText, blockText, deviceKey, fixText, formatCapacity, groupDevices, partitionLabels, reasonText, slotKey, transportLabel, verdictBadge } from "../src/lib/display";
+import type { Block, Reason } from "../src/ipc/bindings";
 import { device, entry, list, sandisk } from "../src/ipc/scenarioKit";
 
 test("formatCapacity uses decimal units and promotes at rounding boundaries", () => {
@@ -26,6 +26,9 @@ const allReasons: [Reason, string][] = [
   [{ reason: "virtual", virtual_kind: "device_mapper" }, "Virtual device (device-mapper)"],
   [{ reason: "read_only" }, "Write-protected"],
   [{ reason: "no_medium" }, "No media"],
+  [{ reason: "system_untraceable", mounts: ["/"] }, "System disk could not be traced"],
+  [{ reason: "too_large", capacity_bytes: 6_000_000_000_000 }, "Over 4 TB"],
+  [{ reason: "optical" }, "Optical drive"],
 ];
 
 test("reasonText covers every core reason", () => {
@@ -60,6 +63,28 @@ test("verdictBadge renders the verdict and nothing else", () => {
   });
 });
 
+test("verdictBadge renders a blocked verdict with its blocks as the detail", () => {
+  expect(verdictBadge({ verdict: "blocked", warnings: [], blocks: [{ block: "mounted", mount_points: ["/media/ana/PHOTOS"] }] })).toEqual({
+    tone: "grey",
+    icon: "lock",
+    label: "Blocked",
+    detail: "Mounted at /media/ana/PHOTOS",
+  });
+});
+
+test("blockText and blockFixText cover every block and render the capacity", () => {
+  const mounted: Block = { block: "mounted", mount_points: ["/a", "/b"] };
+  const openBy: Block = { block: "open_by", processes: [{ pid: 7, comm: "dd" }] };
+  const large: Block = { block: "large_needs_ack", capacity_bytes: 600_000_000_000 };
+  expect(blockText([mounted, openBy, large])).toBe("Mounted at /a, /b; Open by dd (7); 600 GB, over 512 GB");
+  expect(blockFixText([mounted])).toContain("Unmount");
+  expect(blockFixText([openBy])).toContain("Close the programs");
+  // A large device needs an acknowledgement, not a refresh.
+  expect(blockFixText([large])).toContain("acknowledgement");
+  expect(blockFixText([large])).not.toContain("refresh");
+  expect(blockFixText([mounted, mounted])).toBe(blockFixText([mounted]));
+});
+
 test("partition labels fall back to the filesystem and skip anonymous partitions", () => {
   const d = device({ ...sandisk, partitions: [{ label: "PHOTOS" }, { fs_type: "ext4" }, {}, { label: "" }] });
   expect(partitionLabels(d)).toEqual(["PHOTOS", "ext4"]);
@@ -71,6 +96,13 @@ test("groupDevices splits by the verdict, ignoring device fields", () => {
   const { removable, protectedEntries } = groupDevices(list([a, b]));
   expect(removable.map(deviceKey)).toEqual([deviceKey(a)]);
   expect(protectedEntries.map(deviceKey)).toEqual([deviceKey(b)]);
+});
+
+test("groupDevices puts a blocked device with the removable ones", () => {
+  const blocked = entry({ ...sandisk, id: "c" }, { verdict: "blocked", warnings: [], blocks: [{ block: "mounted", mount_points: ["/m"] }] });
+  const { removable, protectedEntries } = groupDevices(list([blocked]));
+  expect(removable.map(deviceKey)).toEqual([deviceKey(blocked)]);
+  expect(protectedEntries).toEqual([]);
 });
 
 test("two identical sticks with no serial get different card keys", () => {
