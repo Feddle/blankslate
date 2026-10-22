@@ -351,8 +351,13 @@ blankslate record <job-id> [--html FILE | --json FILE]
   no write ever falls outside the device.
 - **Helper protocol:** golden tests of every message; a fuzz target for the parser; the helper refuses a stale
   fingerprint.
-- **Real block devices:** loop devices, only in builds with the `test-devices` feature, through an opt-in test suite that
-  needs `losetup` privileges (`BLANKSLATE_LOOP_TESTS=1`). Release builds are checked to contain no `test-devices` code.
+- **Real block devices:** loop devices, only in builds with the `test-devices` feature, through an opt-in test suite
+  (`BLANKSLATE_LOOP_TESTS=1`). The suite gets its devices from `sudo -n /usr/local/sbin/blankslate-loop`, a root-owned
+  wrapper (reference copy in `scripts/host/`): `attach SIZE_MB` (1-1024) makes a fresh backing file in the root-only
+  `/var/lib/blankslate-loop`, attaches it and hands that one `/dev/loopN` to the user; `detach /dev/loopN` detaches only
+  devices it made and deletes their file; `list` shows them. The wrapper takes no path from the caller. The helper and the
+  tests run as the normal user against the device they were given, never as root. Release builds are checked to contain
+  no `test-devices` code.
 - **UI:** Playwright runs the Svelte UI in Chromium against a mocked Tauri backend (`@tauri-apps/api/mocks`) driven by
   scripted scenarios (hotplug, a blocked device, 8 parallel wipes, a removal mid-wipe, a failure); screenshots of every
   screen in both themes are reviewed by the bead that changes them.
@@ -380,7 +385,10 @@ The proposed answer is in bold. Each is confirmed before the bead that depends o
 1. ~~Licence.~~ **Settled 2026-10-15: GPL-3.0-or-later.**
 2. ~~Large-device thresholds.~~ **Settled 2026-10-15: extra confirmation above 512 GB, refused above 4 TB** (section 5.2).
 3. ~~Default method.~~ **Settled 2026-10-15: Zero with full verify** (section 6.1).
-4. ~~Loop-device tests.~~ **Settled 2026-10-15: the operator adds a narrow NOPASSWD sudoers rule** for `losetup` and the
-   test helper only, so the real-device suite runs in `verify` (section 11).
+4. ~~Loop-device tests.~~ **Settled 2026-10-15: the operator adds a narrow NOPASSWD sudoers rule**, so the real-device
+   suite runs in `verify` (section 11). **Amended 2026-10-22:** the rule covers only the root-owned wrapper
+   `/usr/local/sbin/blankslate-loop`, not `losetup` and the test helper: the helper is built in a user-writable target
+   directory, so a NOPASSWD rule on it would give root to anything running as the user. Installed and checked
+   2026-10-22 (attach, write and read back as the user, detach, and refusals of other devices and sizes).
 5. ~~Repository.~~ **Settled 2026-10-15: a private GitHub repository, `Feddle/blankslate`.**
 6. ~~Font and icons.~~ **Settled 2026-10-15: Inter (OFL) and Lucide (ISC)**, bundled (section 9.2).

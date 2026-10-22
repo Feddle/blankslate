@@ -1,0 +1,1 @@
+noble-four ALL=(root) NOPASSWD: /usr/local/sbin/blankslate-loop

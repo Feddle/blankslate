@@ -1,0 +1,38 @@
+#!/bin/bash
+# Loop devices for blankslate's opt-in real-device tests (BLANKSLATE_LOOP_TESTS=1).
+# Run through sudo. Takes no paths from the caller: it makes the backing file
+# itself in a root-owned directory, attaches it, and hands only that loop device
+# to the user. detach only touches loop devices backed by that directory.
+set -euo pipefail
+DIR=/var/lib/blankslate-loop
+OWNER=noble-four
+MAX_MB=1024
+
+case "${1:-}" in
+  attach)
+    mb=${2:-}
+    [[ $mb =~ ^[0-9]+$ ]] && (( mb >= 1 && mb <= MAX_MB )) || { echo "refused: size must be 1-$MAX_MB MB" >&2; exit 2; }
+    install -d -o root -g root -m 0700 "$DIR"
+    f=$(mktemp "$DIR/img.XXXXXX")
+    truncate -s "${mb}M" "$f"
+    dev=$(losetup --find --show -- "$f")
+    udevadm settle
+    chown "$OWNER" "$dev"
+    echo "$dev"
+    ;;
+  detach)
+    dev=${2:-}
+    [[ $dev =~ ^/dev/loop[0-9]+$ ]] || { echo "refused: $dev" >&2; exit 2; }
+    back=$(losetup --noheadings -O BACK-FILE -- "$dev" | sed 's/ *$//')
+    [[ $back == "$DIR"/img.* ]] || { echo "refused: $dev is not a blankslate loop device" >&2; exit 2; }
+    losetup -d "$dev"
+    rm -f -- "$back"
+    ;;
+  list)
+    losetup --noheadings -O NAME,BACK-FILE | grep -F -- " $DIR/" || true
+    ;;
+  *)
+    echo "usage: blankslate-loop attach SIZE_MB | detach /dev/loopN | list" >&2
+    exit 2
+    ;;
+esac
