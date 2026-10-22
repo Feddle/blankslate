@@ -92,6 +92,12 @@ impl SystemSnapshot {
             if !essential {
                 continue;
             }
+            if self.resolve_mount(m).is_none() && is_fuse_control(m) {
+                // An essential mount on /dev/fuse cannot be traced either, and unlike an overlay it is no known
+                // live-medium shape: refuse everything, as before the exemption for callers (bs-4x7e).
+                unresolved.push(m.mount_point.clone());
+                continue;
+            }
             if self.resolve_mount(m).is_none()
                 && !m.source.starts_with("/dev/")
                 && !LAYERED_FS.contains(&m.fs_type.as_str())
@@ -182,8 +188,7 @@ impl SystemSnapshot {
         }
         match self.resolve_mount(m) {
             Some(b) => self.walk_block(&b.name, &mut chain),
-            None if is_fuse_control(m) => {}
-            None if m.source.starts_with("/dev/") => chain.unresolved = true,
+            None if m.source.starts_with("/dev/") && !is_fuse_control(m) => chain.unresolved = true,
             None if failsafe => {
                 for bm in self.loop_media() {
                     chain.merge(self.chain_of_mount(bm, false));
@@ -231,7 +236,8 @@ impl SystemSnapshot {
 }
 
 /// libfuse's default fsname is `/dev/fuse`, the control node and no block device, so a FUSE mount named that way
-/// traces to no disk (like tmpfs). Narrow: `fuseblk` names its real block device, and any other `/dev/...` source that
+/// is treated like tmpfs when something runs from it (a loop-backed medium counts as running, otherwise no disk).
+/// An essential mount on it is still unresolved (`system_trace`). Narrow: `fuseblk` names its real block device, and any other `/dev/...` source that
 /// matches no block device stays unresolved.
 fn is_fuse_control(m: &MountEntry) -> bool {
     m.source == "/dev/fuse" && (m.fs_type == "fuse" || m.fs_type.starts_with("fuse."))

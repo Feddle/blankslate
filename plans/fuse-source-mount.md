@@ -18,8 +18,9 @@ every device a `RunningFrom` refusal. `a_caller_on_a_dev_fuse_mount_refuses_ever
 - `fuseblk` is excluded: its source is the real block device (ntfs-3g), so a non-matching one stays unresolved.
 - Any other `/dev/...` source that matches no block device (`/dev/sdz9`, `/dev/fuse2`, `/dev/mapper/gone`) stays
   unresolved, as does `/dev/fuse` under a non-fuse fs_type.
-- The rule is one helper (`is_fuse_control(m)`) in `chain_of_mount`, the one place that marks a `/dev/` source
-  unresolved; `system_trace` hands `/dev/` sources to it, so root-on-fuse and caller-on-fuse behave the same.
+- The rule is one helper (`is_fuse_control(m)`) in `chain_of_mount`: such a source is not "a `/dev/` source that
+  names no disk", so it falls to the same failsafe arm as tmpfs (review 3). An essential mount on it stays unresolved
+  in `system_trace` (review 1), as before.
 
 Accepted limit (documented in the walk.rs module comment): a FUSE filesystem backed by a file on a stick is not traced,
 as with tmpfs; the loop-file case that is traced is only loop devices.

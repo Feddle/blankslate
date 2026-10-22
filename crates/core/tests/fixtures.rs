@@ -490,6 +490,29 @@ fn a_caller_on_a_dev_fuse_mount_adds_no_refusal() {
 }
 
 #[test]
+fn a_dev_fuse_caller_is_treated_like_a_tmpfs_one_when_loop_media_exist() {
+    // bs-4x7e review 3: both name no block device, so both stand for every loop-backed medium.
+    let verdict = |fs_type: &str, source: &str| {
+        let mut s = load("casper-live-usb");
+        s.mounts.push(fuse_mount(fs_type, source));
+        s.running_from.push("0:51".into());
+        sdb(&s)
+    };
+    assert_eq!(verdict("fuse", "/dev/fuse"), verdict("tmpfs", "tmpfs"));
+}
+
+#[test]
+fn an_essential_mount_on_dev_fuse_still_refuses_everything() {
+    // bs-4x7e review 1: the exemption is for callers; a root or /home on /dev/fuse cannot be traced to its disks.
+    let mut s = load("usb-stick-mounted");
+    s.mounts.push(MountEntry {
+        mount_point: "/home".into(),
+        ..fuse_mount("fuse", "/dev/fuse")
+    });
+    assert_eq!(sdb(&s), untraceable(&["/home"]));
+}
+
+#[test]
 fn a_dev_fuse_caller_still_refuses_a_stick_it_also_runs_from() {
     let mut s = load("running-from-stick");
     s.mounts.push(fuse_mount("fuse", "/dev/fuse"));
