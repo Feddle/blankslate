@@ -504,3 +504,78 @@ fn human_summary_for_a_mixed_run() {
     support::with_snapshots(|| insta::assert_snapshot!("wipe_human_mixed", o.stdout));
     let _ = Verify::Full;
 }
+
+#[test]
+fn json_gate_refusal_puts_a_refused_event_on_stdout_and_exits_3() {
+    let s = support::load("usb-stick-mounted");
+    let e = entries(&s)
+        .into_iter()
+        .find(|e| e.device.fingerprint.serial.is_some() && e.device.display_tag.contains("4F2A"))
+        .unwrap();
+    let mut a = args(&[suffix(&e.device.display_tag)]);
+    a.json = true;
+    let o = Case::new(s, a, ScriptLink::new(vec![])).run();
+    assert_eq!(o.exit, Exit::Refused);
+    assert_eq!(o.spawned, 0);
+    let events: Vec<serde_json::Value> = o.stdout.lines().map(|l| serde_json::from_str(l).expect(l)).collect();
+    assert_eq!(events.len(), 1, "{}", o.stdout);
+    assert_eq!(events[0]["schema"], 1);
+    assert_eq!(events[0]["event"], "refused");
+    assert_eq!(events[0]["stage"], "gate");
+    assert_eq!(events[0]["display_tag"], e.device.display_tag.as_str());
+    assert!(events[0]["reason"].as_str().unwrap().contains("mounted"));
+}
+
+#[test]
+fn ctrl_c_while_waiting_for_ready_cancels_without_a_plan() {
+    let (mut case, _) = one_stick_case(B::Done);
+    case.trip_on_spawn = true;
+    let o = case.run();
+    assert_eq!(o.exit, Exit::Failed);
+    assert_eq!(kinds(&o), ["hello", "bye"]);
+    assert_eq!(outcomes(&o), ["cancelled"]);
+    assert_eq!(o.history[0]["bytes_written"], 0);
+}
+
+#[test]
+fn ctrl_c_while_waiting_for_accepted_starts_no_write() {
+    let (mut case, _) = one_stick_case(B::Done);
+    let token = case.cancel.clone();
+    case.link.as_mut().unwrap().on_recv = Some(Box::new(move |m| {
+        if matches!(m, blankslate_core::protocol::HelperMsg::Ready { .. }) {
+            token.trip();
+        }
+    }));
+    let o = case.run();
+    assert_eq!(o.exit, Exit::Failed);
+    assert_eq!(kinds(&o), ["hello", "plan", "bye"]);
+    assert_eq!(outcomes(&o), ["cancelled"]);
+    assert_eq!(o.history[0]["bytes_written"], 0);
+}
+
+#[test]
+fn a_notice_on_a_terminal_clears_the_live_block_first() {
+    let s = sticks();
+    let t = tags(&s);
+    let mut a = args(&[suffix(&t[0]), suffix(&t[1])]);
+    a.confirm = vec![suffix(&t[0]), suffix(&t[1])];
+    let mut link = ScriptLink::new(vec![B::Hang, B::Hang]);
+    let token = blankslate::cancel::CancelToken::new();
+    let t2 = token.clone();
+    let mut seen = 0;
+    link.on_recv = Some(Box::new(move |m| {
+        if matches!(m, blankslate_core::protocol::HelperMsg::Progress { .. }) {
+            seen += 1;
+            if seen == 2 {
+                t2.trip();
+            }
+        }
+    }));
+    let mut case = Case::new(s, a, link);
+    case.cancel = token;
+    case.out_tty = true;
+    case.grace = 1;
+    let o = case.run();
+    let at = o.stdout.find("Cancelling every job").expect(&o.stdout);
+    assert!(o.stdout[..at].ends_with("\x1b[2A\x1b[J\n"), "{:?}", &o.stdout[..at]);
+}

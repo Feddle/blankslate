@@ -5,7 +5,6 @@
 //! running executable. That path is compiled out of every other build, and tests check it.
 
 use std::io::{BufReader, Write};
-use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
 
@@ -60,16 +59,22 @@ pub fn is_not_authorised(code: Option<i32>) -> bool {
     matches!(code, Some(126 | 127))
 }
 
-fn command(launch: &Launch) -> Command {
+/// The program and arguments that start the helper.
+fn argv(launch: &Launch) -> Vec<std::ffi::OsString> {
     match launch {
-        Launch::Pkexec { path } => {
-            let mut c = Command::new("pkexec");
-            c.arg(path);
-            c
-        }
+        Launch::Pkexec { path } => vec!["pkexec".into(), path.into()],
         #[cfg(feature = "test-devices")]
-        Launch::Direct { path } => Command::new(path),
+        Launch::Direct { path } => vec![path.into()],
     }
+}
+
+/// `sh` ignores SIGINT and then execs the helper's command line, which keeps the ignore (an ignored signal stays
+/// ignored across `exec`). The helper stays in the caller's process group, so `pkexec`'s text password agent can still
+/// read the terminal, while a terminal Ctrl-C reaches only the caller (PRD §5.4).
+fn command(launch: &Launch) -> Command {
+    let mut c = Command::new("/bin/sh");
+    c.arg("-c").arg("trap '' INT; exec \"$@\"").arg("sh").args(argv(launch));
+    c
 }
 
 /// The writing half of a [`HelperConn`].
@@ -98,14 +103,13 @@ pub fn spawn_helper() -> Result<HelperConn> {
 }
 
 impl HelperConn {
-    /// The helper runs in its own process group, so a Ctrl-C at the terminal reaches the caller and not the helper:
+    /// The helper ignores SIGINT (see [`command`]), so a Ctrl-C at the terminal reaches the caller and not the helper:
     /// the caller then cancels the jobs and waits for them (PRD §5.4).
     ///
     /// # Errors
     /// [`Error::Io`] if the process cannot be started.
     pub fn spawn(launch: &Launch) -> Result<Self> {
         let mut child = command(launch)
-            .process_group(0)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
@@ -213,9 +217,7 @@ mod tests {
         // The `Launch` type has no other variant in this build, so a direct spawn cannot be written, let alone chosen.
         let Launch::Pkexec { path } = launch_plan();
         assert_eq!(path, PathBuf::from(HELPER_INSTALL_PATH));
-        let cmd = command(&Launch::Pkexec { path });
-        assert_eq!(cmd.get_program(), "pkexec");
-        assert_eq!(cmd.get_args().collect::<Vec<_>>(), [HELPER_INSTALL_PATH]);
+        assert_eq!(argv(&Launch::Pkexec { path }), ["pkexec", HELPER_INSTALL_PATH]);
     }
 
     #[cfg(feature = "test-devices")]

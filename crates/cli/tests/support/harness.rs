@@ -283,6 +283,8 @@ pub struct Case {
     pub cancel: CancelToken,
     pub clock: FakeClock,
     pub grace: u64,
+    /// Trip the cancel token as the helper is spawned: a Ctrl-C while waiting for `Ready`.
+    pub trip_on_spawn: bool,
 }
 
 pub fn args(devices: &[String]) -> Args {
@@ -312,6 +314,7 @@ impl Case {
             cancel: CancelToken::new(),
             clock: FakeClock::new(),
             grace: 5,
+            trip_on_spawn: false,
         }
     }
 
@@ -331,6 +334,9 @@ impl Case {
         let mut input = Cursor::new(self.input.clone().into_bytes());
         let spawn = || {
             spawned.set(spawned.get() + 1);
+            if self.trip_on_spawn {
+                self.cancel.trip();
+            }
             let l = link.borrow_mut().take().expect("spawned once");
             Ok(Box::new(l) as Box<dyn HelperLink>)
         };

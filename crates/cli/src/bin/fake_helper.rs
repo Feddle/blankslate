@@ -1,25 +1,22 @@
 //! A scripted stand-in for `blankslate-helper`, for the end-to-end wipe tests (PRD §11). Built only with
 //! `test-devices`; it opens no device and decides nothing: it answers each message from the script in
 //! `$FAKE_HELPER_SCRIPT`, `{"rules": [{"on": "hello", "send": [<helper message>, ...]}, ...]}`, using the first rule for
-//! that message type that has not been used. Its `Ready` says which process group it and its parent are in, so a test
-//! can check that a Ctrl-C at the terminal would not reach it.
+//! that message type that has not been used. Its `Ready` says whether it ignores SIGINT, so a test can check that a terminal Ctrl-C would not stop it.
 
 use std::io::{BufRead, Write};
 
 use blankslate_core::protocol::{HelperMsg, encode, parse_client, parse_helper};
 use serde_json::Value;
 
-fn pgrp(pid: &str) -> String {
-    std::fs::read_to_string(format!("/proc/{pid}/stat"))
+/// Whether SIGINT (bit 2 of `SigIgn`) is ignored.
+fn ignores_sigint() -> bool {
+    std::fs::read_to_string("/proc/self/status")
         .ok()
         .and_then(|s| {
-            let rest = s.rsplit_once(')')?.1.trim().to_string();
-            let mut f = rest.split_whitespace();
-            f.next()?;
-            f.next()?;
-            f.next().map(str::to_string)
+            let m = s.lines().find_map(|l| l.strip_prefix("SigIgn:"))?;
+            u64::from_str_radix(m.trim(), 16).ok()
         })
-        .unwrap_or_default()
+        .is_some_and(|m| m & 2 != 0)
 }
 
 fn main() {
@@ -37,14 +34,6 @@ fn main() {
             )
         })
         .collect();
-    let me = std::process::id().to_string();
-    let parent = std::fs::read_to_string("/proc/self/stat")
-        .ok()
-        .and_then(|s| {
-            s.rsplit_once(')')
-                .map(|(_, r)| r.split_whitespace().nth(1).unwrap_or("").to_string())
-        })
-        .unwrap_or_default();
     let stdout = std::io::stdout();
     let mut out = stdout.lock();
     for line in std::io::stdin().lock().lines() {
@@ -58,7 +47,7 @@ fn main() {
             .unwrap_or_default()
             .to_string();
         if kind == "hello" {
-            let ready = HelperMsg::ready(format!("pgrp={} parent_pgrp={}", pgrp(&me), pgrp(&parent)));
+            let ready = HelperMsg::ready(format!("ignores_sigint={}", ignores_sigint()));
             let _ = out.write_all(encode(&ready).as_bytes());
         }
         if let Some(rule) = rules.iter_mut().find(|r| !r.2 && r.0 == kind) {

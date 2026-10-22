@@ -300,6 +300,16 @@ impl Run {
         self.states.iter().position(|s| s.job.job_id == id)
     }
 
+    /// Erases the live block (a terminal) before a message is printed, so the next redraw starts below the message
+    /// instead of moving the cursor over it.
+    fn clear_block(&mut self, env: &mut Env<'_>) {
+        if env.out_tty && !self.json && self.lines_drawn > 0 {
+            let _ = write!(env.out, "\x1b[{}A\x1b[J", self.lines_drawn);
+            let _ = env.out.flush();
+            self.lines_drawn = 0;
+        }
+    }
+
     fn pending(&self) -> bool {
         self.states.iter().any(|s| s.fin.is_none())
     }
@@ -554,6 +564,10 @@ fn select<'l>(
             let e = picked[i];
             let text = entry_text(e);
             env.warn(&format!("refused: {}: {text}", e.device.display_tag));
+            if args.json {
+                env.event(&json!({"schema": JSON_SCHEMA, "event": "refused", "stage": "gate",
+                    "display_tag": e.device.display_tag, "reason": text}));
+            }
             if !args.dry_run {
                 let job = job_for(&e.device, i, method, verify);
                 let fin = Final {
@@ -716,6 +730,7 @@ fn cancelled_final(reason: &str) -> Final {
 fn refuse(env: &mut Env<'_>, run: &mut Run, job_id: JobId, refusal: &Refusal) {
     let Some(i) = run.index(job_id) else { return };
     let fin = final_of_refusal(refusal);
+    run.clear_block(env);
     if run.json {
         env.event(&json!({"schema": JSON_SCHEMA, "event": "refused", "job_id": job_id,
             "display_tag": run.states[i].job.display_tag, "refusal": refusal}));
@@ -767,6 +782,7 @@ fn wipe_loop(env: &mut Env<'_>, link: &mut dyn HelperLink, run: &mut Run, json: 
     while run.pending() {
         let c = env.cancel.count();
         if c > seen_cancels {
+            run.clear_block(env);
             if seen_cancels == 0 {
                 env.chrome(json, "\nCancelling every job and waiting for the devices to close...\n");
                 let _ = link.send(&ClientMsg::cancel(CancelTarget::All));
