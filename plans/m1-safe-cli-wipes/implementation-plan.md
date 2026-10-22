@@ -5,9 +5,9 @@ rig: blankslate
 rig_root: /home/noble-four/projects/blankslate
 artifact_root: /home/noble-four/projects/blankslate/plans
 requirements_file: /home/noble-four/projects/blankslate/plans/m1-safe-cli-wipes/requirements.md
-status: draft
+status: approved
 created_at: '2026-10-22T18:45:00Z'
-updated_at: '2026-10-22T18:45:00Z'
+updated_at: '2026-10-22T19:25:00Z'
 ---
 
 # Implementation Plan: M1 Safe CLI wipes
@@ -426,19 +426,12 @@ because they touch disjoint crates. Plan review is on for G1, E1, P1 and J1, the
 
 1. ~~Real sticks for the exit.~~ **Settled 2026-10-22: dropped from M1.** The PRD §12 M1 exit criterion is loop devices
    only, and the real-stick parallel wipe through `pkexec` and the installed helper is added to M2's exit criteria.
-2. **Fuzzing.** PRD §11 asks for "a fuzz target for the parser". `cargo-fuzz` needs a nightly toolchain, and the repo
-   pins stable. **Proposed: a std-only mutation fuzz test inside `cargo test`, in the style of the property tests;**
-   a `cargo-fuzz` target can come later if wanted.
-3. **`unsafe` in the helper.** O_DIRECT, ioctls and aligned buffers need `unsafe` (through `libc`). **Proposed: allowed
-   only in `crates/helper/src/raw/linux.rs`, with a SAFETY comment per block, enforced by a test.** The alternative,
-   `rustix`, still needs `unsafe` for the block ioctls.
-4. **Dependencies.**
-   - **Proposed:** `libc`, `rand_chacha`, `rand_core` and `getrandom` (helper), and `zbus` (core, for unmount).
-   - **Only if J1 shows that std can't handle Ctrl-C cleanly:** `ctrlc` (CLI).
-   - **Dev-only:** none new.
-5. **CLI flags beyond PRD §8.**
-   - **Proposed:** `--ack-large <suffix>` for devices over 512 GB in non-interactive runs.
-   - Exit code 5 for discovery or system errors.
-   - A PRD §8 update in L2.
-6. **The M1 app scope.** **Proposed: render the new verdicts (amber blocked badge, greyed read-only and no-medium
-   devices, the optical reason) and the Unmount action in M1;** the erase flow stays M2.
+2. ~~Fuzzing.~~ **Settled 2026-10-22: a std-only mutation fuzz test inside `cargo test`** (P1); no `cargo-fuzz` target.
+3. ~~`unsafe` in the helper.~~ **Settled 2026-10-22: allowed only in `crates/helper/src/raw/linux.rs`**, a SAFETY comment
+   per block, enforced by a test in `cfg_guard.rs`.
+4. ~~Dependencies.~~ **Settled 2026-10-22:** `libc`, `rand_chacha`, `rand_core` and `getrandom` (helper), `zbus` (core),
+   and `ctrlc` (CLI) only if J1 shows std cannot handle Ctrl-C cleanly.
+5. ~~CLI flags beyond PRD §8.~~ **Settled 2026-10-22: `--ack-large <suffix>`** for devices over 512 GB in
+   non-interactive runs, and **exit code 5** for discovery or system errors; L2 updates PRD §8 to match.
+6. ~~The M1 app scope.~~ **Settled 2026-10-22: the new verdicts (amber blocked badge, greyed read-only and no-medium
+   devices, the optical reason) and the Unmount action** (L2, N1); the erase flow stays M2.

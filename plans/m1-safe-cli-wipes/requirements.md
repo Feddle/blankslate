@@ -4,9 +4,9 @@ phase: requirements
 rig: blankslate
 rig_root: /home/noble-four/projects/blankslate
 artifact_root: /home/noble-four/projects/blankslate/plans
-status: draft
+status: approved
 created_at: '2026-10-22T18:40:00Z'
-updated_at: '2026-10-22T18:40:00Z'
+updated_at: '2026-10-22T19:25:00Z'
 ---
 
 # Requirements: M1 Safe CLI wipes
