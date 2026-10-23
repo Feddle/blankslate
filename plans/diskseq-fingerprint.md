@@ -76,7 +76,7 @@ leaves open are written here.
 - [x] regenerate `app/src/ipc/bindings.ts`
 - [x] loop suite case 4 with a same-size replacement; run it by hand
 - [x] PRD §4.2 line
-- [ ] `scripts/verify` green; follow-up bead bs-3yph filed
+- [x] `scripts/verify` green; follow-up bead bs-3yph filed
 
 ## Decisions after the plan review (bs-olyx)
 
