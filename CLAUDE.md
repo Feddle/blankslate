@@ -36,7 +36,9 @@ GPL-3.0-or-later.
 
 ## Invariants (full reasons in `docs/invariants.md`)
 
-1. Only `blankslate-helper` opens a block device for writing; nothing else opens `/dev/*`.
+1. Only `blankslate-helper` opens a block device for writing; nothing else opens `/dev/*`
+   (one exception: `crates/cli/tests/loop_devices.rs`, under `BLANKSLATE_LOOP_TESTS=1`, on loops from the
+   `blankslate-loop` wrapper; see `docs/invariants.md`).
 2. OS-specific code lives only in `core::platform`; `cfg(target_os)` elsewhere fails a test.
 3. The UI never decides safety; it renders the core's verdicts.
 4. Discovery is pure over a `SystemSnapshot`.

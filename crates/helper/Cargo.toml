@@ -17,7 +17,7 @@ rand_chacha = "0.10.0"
 rand_core = "0.10.1"
 
 [features]
-# Forwards core's test-devices (PRD §11). Never a default, never shipped; the helper has no code of its own under it.
+# Forwards core's test-devices (PRD §11). Never a default, never shipped; the only helper code under it is `drop_cache` tolerating PermissionDenied (raw/linux.rs).
 test-devices = ["blankslate-core/test-devices"]
 # The fakes in `testkit`; the production helper does not ship them.
 testkit = []
