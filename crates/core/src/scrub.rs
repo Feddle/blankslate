@@ -119,6 +119,8 @@ fn scrub_block(p: &mut Placeholders, b: &SnapBlock, keep_path: &dyn Fn(&str) -> 
             }
         }),
         udev,
+        // A boot-lifetime counter: of no use in a committed fixture.
+        diskseq: 0,
         ..b.clone()
     }
 }
@@ -233,6 +235,7 @@ mod tests {
             logical_sector: 512,
             physical_sector: 512,
             discard_max_bytes: 0,
+            diskseq: 0,
             device_type: None,
             usb_speed_mbps: None,
             loop_backing_file: None,
@@ -338,6 +341,17 @@ mod tests {
         ] {
             assert!(!out.contains(secret), "{secret} leaked in {out}");
         }
+    }
+
+    #[test]
+    fn a_live_diskseq_is_zeroed() {
+        let mut snap = sensitive();
+        for b in &mut snap.block_devices {
+            b.diskseq = 301;
+        }
+        let s = scrub(&snap);
+        assert!(!s.block_devices.is_empty());
+        assert!(s.block_devices.iter().all(|b| b.diskseq == 0));
     }
 
     #[test]

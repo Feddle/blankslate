@@ -184,6 +184,7 @@ fn device(snapshot: &SystemSnapshot, b: &SnapBlock) -> Device {
         capacity_bytes: b.capacity_bytes(),
         logical_sector: b.logical_sector,
         physical_sector: b.physical_sector,
+        diskseq: b.diskseq,
         by_id: by_id(b),
         sysfs_path: b.sysfs_path.clone(),
     };

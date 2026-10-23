@@ -657,6 +657,75 @@ fn duplicate_job_ids_and_two_jobs_naming_one_device_are_refused() {
     });
 }
 
+/// A serial-less stick of one model, size and bus path, as `diskseq` is the only thing that can tell it from another.
+fn serial_less_stick(diskseq: u64) -> SystemSnapshot {
+    let mut snap = stick();
+    for b in &mut snap.block_devices {
+        if b.name == "sdb" {
+            b.udev.remove("ID_SERIAL_SHORT");
+            b.diskseq = diskseq;
+        }
+    }
+    snap
+}
+
+#[test]
+fn a_same_size_replacement_of_a_serial_less_device_is_refused_at_plan_and_at_start() {
+    let confirmed = serial_less_stick(301);
+    let fp = fingerprint(&confirmed, "sdb");
+    // The replacement differs from the confirmed device in `diskseq` and nothing else.
+    let replaced = serial_less_stick(305);
+    let mut other = fingerprint(&replaced, "sdb");
+    assert_ne!(fp, other);
+    other.diskseq = fp.diskseq;
+    assert_eq!(fp, other, "diskseq must be the only difference");
+
+    // At Plan: the confirmation predates the replacement.
+    let (dev, handle) = mem(BYTES);
+    let platform = FakePlatform::new(vec![replaced.clone()]);
+    let opener = FakeOpener::with(vec![("sdb", dev)]);
+    session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Quick)]));
+        assert_eq!(
+            c.recv(),
+            HelperMsg::refused(
+                1,
+                Refusal::FingerprintDiffers {
+                    field: "diskseq".into()
+                }
+            )
+        );
+        c.send(&ClientMsg::bye());
+    });
+    assert_eq!(opener.opened(), Vec::<String>::new());
+    assert_eq!(handle.ops(), vec![]);
+
+    // At Start: the replacement lands between Plan and the open.
+    let (dev, handle) = mem(BYTES);
+    let platform = FakePlatform::new(vec![confirmed, replaced]);
+    let opener = FakeOpener::with(vec![("sdb", dev)]);
+    let end = session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Quick)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        assert_eq!(
+            c.recv(),
+            HelperMsg::refused(
+                1,
+                Refusal::FingerprintDiffers {
+                    field: "diskseq".into()
+                }
+            )
+        );
+        c.send(&ClientMsg::bye());
+    });
+    assert_eq!(end, End::Bye);
+    assert_eq!(opener.opened(), Vec::<String>::new());
+    assert_eq!(handle.ops(), vec![]);
+}
+
 #[test]
 fn two_devices_with_one_fingerprint_are_ambiguous_and_never_guessed() {
     let snap = with_second_stick(stick(), true);

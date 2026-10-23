@@ -327,7 +327,8 @@ impl<P: Platform, O: DeviceOpener, W: Write> Run<'_, '_, P, O, W> {
             .map_err(|e| Refusal::OpenFailed { message: e.to_string() })?;
         // The node may no longer be the device the snapshot described (a replug reusing the kernel name): what was
         // opened must still have the capacity and sector size the fingerprint says, or it is dropped unwritten.
-        // A same-size replacement between the snapshot and the open is not caught here; `O_EXCL` is the backstop.
+        // A same-size replacement is caught by `diskseq` in the bind above; the window left is the one between that
+        // snapshot and this open, where `O_EXCL` is the backstop (re-check on the opened device: bs-3yph).
         let fp = &job.fingerprint;
         let field = if dev.size() != fp.capacity_bytes {
             Some("capacity_bytes")

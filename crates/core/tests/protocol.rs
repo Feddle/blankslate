@@ -58,6 +58,7 @@ fn fingerprint() -> Fingerprint {
         capacity_bytes: 32_015_679_488,
         logical_sector: 512,
         physical_sector: 512,
+        diskseq: 0,
         by_id: Some("usb-SanDisk_Ultra_4C530001230101112345-0:0".into()),
         sysfs_path: "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2.1".into(),
     }
@@ -436,4 +437,29 @@ fn mutation_fuzz_never_panics_and_never_changes_a_messages_kind() {
     }
     // The mutations are not all trivially rejected: some value-only changes are accepted (see the module comment).
     assert!(accepted > 0, "the fuzz test never exercised the accept path");
+}
+
+/// `diskseq` is additive: the goldens above carry none (0 is not written) and still parse; a non-zero one survives
+/// the wire. A helper that predates the field would reject the line (`deny_unknown_fields`): the two ship together.
+#[test]
+fn a_plan_carries_a_non_zero_diskseq_and_a_golden_without_one_parses_to_zero() {
+    let mut fp = fingerprint();
+    fp.diskseq = 301;
+    let plan = ClientMsg::plan(vec![JobRequest {
+        job_id: 1,
+        fingerprint: fp.clone(),
+        method: Method::Quick,
+        verify: Verify::Sampled,
+        ack_large: false,
+    }]);
+    let line = encode(&plan);
+    assert!(line.contains(r#""diskseq":301"#), "{line}");
+    assert_eq!(parse_client(line.trim_end().as_bytes()).unwrap(), plan);
+
+    let old = std::fs::read_to_string(dir().join("plan.json")).unwrap();
+    assert!(!old.contains("diskseq"));
+    let ClientMsg::Plan { jobs, .. } = parse_client(old.trim_end().as_bytes()).unwrap() else {
+        panic!("not a plan")
+    };
+    assert!(jobs.iter().all(|j| j.fingerprint.diskseq == 0));
 }

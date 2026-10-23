@@ -282,6 +282,12 @@ fn read_discard_max_bytes(disk_dir: &Path) -> u64 {
     read_num(&disk_dir.join("queue/discard_max_bytes")).unwrap_or(0)
 }
 
+/// `diskseq` of a disk (kernel 5.15+): 0 when the file is missing or not a number, which makes the fingerprint fall back
+/// to its other fields.
+fn read_diskseq(disk_dir: &Path) -> u64 {
+    read_num(&disk_dir.join("diskseq")).unwrap_or(0)
+}
+
 fn list_names(dir: &Path) -> Vec<String> {
     let mut v: Vec<String> = fs::read_dir(dir)
         .map(|d| d.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect())
@@ -337,6 +343,7 @@ fn read_block(class_block: &Path, name: &str) -> Option<SnapBlock> {
         logical_sector: read_num(&disk_dir.join("queue/logical_block_size")).unwrap_or(512),
         physical_sector: read_num(&disk_dir.join("queue/physical_block_size")).unwrap_or(512),
         discard_max_bytes: read_discard_max_bytes(&disk_dir),
+        diskseq: read_diskseq(&disk_dir),
         device_type: (!is_partition).then(|| read_trim(&sys.join("device/type"))).flatten(),
         usb_speed_mbps: if is_partition { None } else { usb_speed(&sys) },
         loop_backing_file: (!is_partition)
@@ -477,6 +484,7 @@ mod tests {
             logical_sector: 512,
             physical_sector: 512,
             discard_max_bytes: 0,
+            diskseq: 0,
             device_type: None,
             usb_speed_mbps: None,
             loop_backing_file: None,
@@ -510,6 +518,24 @@ mod tests {
             .collect();
         let _ = fs::remove_dir_all(&root);
         assert_eq!(got, [2_199_023_255_040, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn diskseq_is_read_from_the_disk_and_missing_or_garbage_is_zero() {
+        let root = std::env::temp_dir().join(format!("blankslate-diskseq-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        for (disk, text) in [("loop1", Some("301\n")), ("sdb", Some("soon")), ("sdc", None)] {
+            fs::create_dir_all(root.join(disk)).unwrap();
+            if let Some(t) = text {
+                fs::write(root.join(disk).join("diskseq"), t).unwrap();
+            }
+        }
+        let got: Vec<u64> = ["loop1", "sdb", "sdc", "gone"]
+            .iter()
+            .map(|d| read_diskseq(&root.join(d)))
+            .collect();
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(got, [301, 0, 0, 0]);
     }
 
     #[test]

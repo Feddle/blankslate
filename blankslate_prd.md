@@ -160,6 +160,8 @@ A device is identified by a **fingerprint**, never by its kernel name (`/dev/sdb
 - transport and bus path (e.g. `usb-0000:00:14.0-2.1`), vendor, model, serial (when the device reports one),
 - capacity in bytes and logical/physical sector size,
 - the `/dev/disk/by-id` link and the sysfs path,
+- the kernel's disk sequence number (`diskseq`), where it reports one; it changes when a disk is instantiated again (for
+  example a re-attached loop device or a replug), so it tells apart two serial-less devices of one model, size and bus path,
 - a short **display tag** derived from the fingerprint (e.g. `SanDisk Ultra 32 GB · …4F2A`) that the UI and CLI show
   everywhere and that the user confirms against (section 5.3).
 

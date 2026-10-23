@@ -58,6 +58,11 @@ pub enum Media {
 
 /// PRD §4.2. Compared by the helper right before it opens a device (M1), so it derives `Eq`. It travels in the helper
 /// protocol, so an unknown field (a smuggled path, say) is an error.
+///
+/// `diskseq` was added later and is additive: omitted from JSON when 0, and read as 0 when absent, so older goldens,
+/// history lines and fixtures parse unchanged. The converse does not hold: a helper built before the field rejects a
+/// request that carries one (`deny_unknown_fields`), so the CLI and the helper ship together (a flag day, not a
+/// protocol version bump); the skew fails closed, the helper ends on a protocol error before it opens anything.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(deny_unknown_fields)]
 pub struct Fingerprint {
@@ -70,6 +75,12 @@ pub struct Fingerprint {
     pub capacity_bytes: u64,
     pub logical_sector: u32,
     pub physical_sector: u32,
+    /// The kernel's disk sequence number, which changes when the disk is instantiated again (a re-attached loop
+    /// device, a replug); 0 where the kernel does not report one. It is what tells two serial-less devices of one
+    /// model, size and bus path apart. Compared exactly, so 0 against non-zero differs (fail closed).
+    #[serde(default, skip_serializing_if = "crate::snapshot::is_zero")]
+    #[specta(type = f64)]
+    pub diskseq: u64,
     pub by_id: Option<String>,
     pub sysfs_path: String,
 }
@@ -104,6 +115,7 @@ impl Fingerprint {
             capacity_bytes,
             logical_sector,
             physical_sector,
+            diskseq,
             by_id,
             sysfs_path,
         } = self;
@@ -116,6 +128,7 @@ impl Fingerprint {
             ("capacity_bytes", capacity_bytes == &other.capacity_bytes),
             ("logical_sector", logical_sector == &other.logical_sector),
             ("physical_sector", physical_sector == &other.physical_sector),
+            ("diskseq", diskseq == &other.diskseq),
             ("by_id", by_id == &other.by_id),
             ("sysfs_path", sysfs_path == &other.sysfs_path),
         ];
@@ -370,7 +383,7 @@ mod tests {
     #[test]
     fn matches_checks_every_field() {
         let a = fp(Some("A"), Some("B"), Some("S1"), 1_000_000_000);
-        let edits: [(&str, Edit); 10] = [
+        let edits: [(&str, Edit); 11] = [
             ("transport", |f| f.transport = Transport::SdMmc),
             ("bus_path", |f| f.bus_path = None),
             ("vendor", |f| f.vendor = None),
@@ -379,6 +392,7 @@ mod tests {
             ("capacity_bytes", |f| f.capacity_bytes += 512),
             ("logical_sector", |f| f.logical_sector = 4096),
             ("physical_sector", |f| f.physical_sector = 4096),
+            ("diskseq", |f| f.diskseq = 7),
             ("by_id", |f| f.by_id = Some("x".into())),
             ("sysfs_path", |f| f.sysfs_path.push('x')),
         ];
@@ -399,9 +413,39 @@ mod tests {
             capacity_bytes: bytes,
             logical_sector: 512,
             physical_sector: 512,
+            diskseq: 0,
             by_id: None,
             sysfs_path: "/sys/devices/x".into(),
         }
+    }
+
+    /// The pair differs in nothing but `diskseq`, so no other field can be doing the refusing.
+    #[test]
+    fn diskseq_alone_tells_two_serial_less_devices_apart() {
+        let mut a = fp(Some("Generic"), Some("Flash Disk"), None, 64 << 20);
+        a.diskseq = 301;
+        let mut b = a.clone();
+        assert_eq!(a.matches(&b), Ok(()));
+        b.diskseq = 305;
+        assert_eq!(a.matches(&b), Err(FingerprintDiff { field: "diskseq" }));
+        // A kernel that reports none against one that does is a difference, not a pass.
+        b.diskseq = 0;
+        assert_eq!(a.matches(&b), Err(FingerprintDiff { field: "diskseq" }));
+        // Both unreported (older kernel): today's behaviour.
+        a.diskseq = 0;
+        assert_eq!(a.matches(&b), Ok(()));
+    }
+
+    #[test]
+    fn diskseq_is_additive_on_the_wire() {
+        let mut a = fp(None, None, None, 1);
+        let old = serde_json::to_string(&a).unwrap();
+        assert!(!old.contains("diskseq"), "{old}");
+        assert_eq!(serde_json::from_str::<Fingerprint>(&old).unwrap(), a);
+        a.diskseq = 301;
+        let new = serde_json::to_string(&a).unwrap();
+        assert!(new.contains(r#""diskseq":301"#), "{new}");
+        assert_eq!(serde_json::from_str::<Fingerprint>(&new).unwrap(), a);
     }
 
     #[test]

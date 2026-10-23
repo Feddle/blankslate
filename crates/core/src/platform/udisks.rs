@@ -185,6 +185,7 @@ mod tests {
                 capacity_bytes: 1 << 30,
                 logical_sector: 512,
                 physical_sector: 512,
+                diskseq: 0,
                 by_id: Some("usb-S1".into()),
                 sysfs_path: "/sys/block/sdb".into(),
             },

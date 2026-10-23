@@ -944,3 +944,24 @@ fn discard_support_follows_the_disks_discard_max_bytes_and_round_trips() {
     s.block_devices[disk].discard_max_bytes = 0;
     assert!(!serde_json::to_string(&s).unwrap().contains("discard_max_bytes"));
 }
+
+#[test]
+fn diskseq_reaches_the_fingerprint_and_is_not_written_when_zero() {
+    let mut s = load("sd-card-reader");
+    assert!(
+        discover(&s).iter().all(|d| d.fingerprint.diskseq == 0),
+        "old snapshots report none"
+    );
+    let disk = s.block_devices.iter().position(|b| b.parent.is_none()).unwrap();
+    let name = s.block_devices[disk].name.clone();
+    let before = find(&discover(&s), &name).fingerprint.clone();
+    s.block_devices[disk].diskseq = 301;
+    let after = find(&discover(&s), &name).fingerprint.clone();
+    assert_eq!(after.diskseq, 301);
+    // Nothing else moved: the same-size, same-model, same-path replacement differs in diskseq alone.
+    assert_eq!(before.matches(&after).unwrap_err().field, "diskseq");
+    let back: SystemSnapshot = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+    assert_eq!(back.block_devices[disk].diskseq, 301);
+    s.block_devices[disk].diskseq = 0;
+    assert!(!serde_json::to_string(&s).unwrap().contains("diskseq"));
+}

@@ -538,8 +538,8 @@ fn discard_and_a_sampled_verify_on_a_loop_that_advertises_discard() {
 }
 
 /// Case 4: the device the user confirmed is replaced before the helper's `Plan`. A wrapper loop's fingerprint is its
-/// size, sector sizes and sysfs path (no serial, no backing file), so the replacement has another size and, the
-/// lowest free loop being reused, the same `/dev/loopN`.
+/// size, sector sizes, sysfs path and `diskseq` (no serial, no backing file). The replacement has the same size, and,
+/// the lowest free loop being reused, the same `/dev/loopN` and sysfs path: only `diskseq` tells it from the victim.
 #[test]
 fn a_replaced_device_is_refused_by_the_helper_and_left_untouched() {
     let Some(_s) = suite() else { return };
@@ -552,7 +552,7 @@ fn a_replaced_device_is_refused_by_the_helper_and_left_untouched() {
         let mut v = victim.borrow_mut();
         v.detach();
         assert!(wait_unlisted(Some(&v.path)), "{} did not detach", v.path);
-        let fresh = LoopDev::attach(32);
+        let fresh = LoopDev::attach(64);
         assert_eq!(
             fresh.path, v.path,
             "the replacement got another loop device; the stale case cannot be built"
@@ -567,10 +567,7 @@ fn a_replaced_device_is_refused_by_the_helper_and_left_untouched() {
     assert_eq!(ran.history.len(), 1, "a refusal by the helper is one history line");
     assert_eq!(ran.history[0]["outcome"], "refused_by_helper");
     let reason = ran.history[0]["reason"].as_str().unwrap();
-    assert!(
-        reason.contains("capacity_bytes"),
-        "the refusal names the field: {reason}"
-    );
+    assert!(reason.contains("diskseq"), "the refusal names the field: {reason}");
     assert_eq!(ran.history[0]["bytes_written"], 0);
     let v = victim.borrow();
     assert_eq!(v.read_vec(0, 4096), vec![0xAA; 4096], "the replacement was wiped");

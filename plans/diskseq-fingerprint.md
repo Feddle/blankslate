@@ -67,13 +67,26 @@ leaves open are written here.
 
 ## Progress
 
-- [ ] snapshot: `SnapBlock.diskseq`, `SNAPSHOT_VERSION` 5, doc
-- [ ] linux platform: `read_diskseq` + test
-- [ ] model: `Fingerprint.diskseq`, `matches`, unit tests
-- [ ] discover + scrub: fill and zero, tests
-- [ ] fix the other `Fingerprint` literals; protocol round-trip and old-golden tests
-- [ ] helper: bind and session tests for a same-size replacement
-- [ ] regenerate `app/src/ipc/bindings.ts`
-- [ ] loop suite case 4 with a same-size replacement; run it by hand
-- [ ] PRD §4.2 line
-- [ ] `scripts/verify` green; file the post-open ioctl follow-up bead
+- [x] snapshot: `SnapBlock.diskseq`, `SNAPSHOT_VERSION` 5, doc
+- [x] linux platform: `read_diskseq` + test
+- [x] model: `Fingerprint.diskseq`, `matches`, unit tests
+- [x] discover + scrub: fill and zero, tests
+- [x] fix the other `Fingerprint` literals; protocol round-trip and old-golden tests
+- [x] helper: bind and session tests for a same-size replacement
+- [x] regenerate `app/src/ipc/bindings.ts`
+- [x] loop suite case 4 with a same-size replacement; run it by hand
+- [x] PRD §4.2 line
+- [ ] `scripts/verify` green; follow-up bead bs-3yph filed
+
+## Decisions after the plan review (bs-olyx)
+
+1. Negative control: run case 4 and the new session test with the `diskseq` line removed from `matches`; both must go red.
+2. Wire skew: flag day. A helper built before the field rejects a Plan carrying `diskseq` (`deny_unknown_fields`), ends on
+   a protocol error (exit 4 of the helper), nothing is opened; the CLI reports the helper exiting early (exit 5). Documented on
+   `Fingerprint`. Old goldens, history lines and fixtures without the key parse (tests).
+3. PRD §4.2 and docs say "where it reports one ... re-attached loop device or a replug", not a card swap; real-card check is
+   bs-szur (M2 exit).
+4. specta splits `Fingerprint` into `_Serialize`/`_Deserialize` (default + skip-zero); `bindings.ts` regenerated, `bun run
+   check` is clean, so no mock change. No other `Fingerprint {` literals exist beyond udisks.rs, protocol.rs, model.rs.
+5. `is_zero` is shared (`pub(crate)` in snapshot.rs); a scrub test zeroes a live value; docs/invariants.md untouched.
+6. Follow-up bs-3yph filed; `session.rs` comment cites it.

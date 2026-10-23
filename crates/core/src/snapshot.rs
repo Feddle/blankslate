@@ -8,6 +8,10 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+/// 5 adds `diskseq` to a block device: the kernel's disk sequence number (`/sys/block/<disk>/diskseq`, kernel 5.15+),
+/// 0 where the kernel does not report one. It changes whenever the disk is instantiated again (a re-attached loop
+/// device, a replug), so it tells two serial-less devices of one model, size and bus path apart.
+///
 /// 4 adds `discard_max_bytes` to a block device: what `queue/discard_max_bytes` says, 0 for a device (or a snapshot)
 /// that does not advertise discard. A device is offered hardware discard only when it is above 0.
 ///
@@ -18,7 +22,7 @@ use serde::{Deserialize, Serialize};
 /// 2 adds `running_from`, `swap_devices`, and the dm and md details of a block device. A snapshot with no `version`
 /// is a version 1 one, which has none of that data: the refusals that need it (`RunningFrom`, holder kinds) are
 /// inactive for it, and the stack walk and swap rules still work from `slaves`, `holders` and `swaps`.
-pub const SNAPSHOT_VERSION: u32 = 4;
+pub const SNAPSHOT_VERSION: u32 = 5;
 
 /// Mount points whose backing disk is the running system (PRD §5.1, rule 2).
 pub const ESSENTIAL_MOUNTS: &[&str] = &["/", "/boot", "/boot/efi", "/usr", "/var", "/home"];
@@ -168,6 +172,9 @@ pub struct SnapBlock {
     /// Version 4: `queue/discard_max_bytes` of the disk; 0 when the device does not advertise discard.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub discard_max_bytes: u64,
+    /// Version 5: `diskseq` of the disk; 0 when the kernel does not report one.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub diskseq: u64,
     /// sysfs `device/type` for MMC hosts: `SD` or `MMC`.
     #[serde(default)]
     pub device_type: Option<String>,
@@ -200,7 +207,7 @@ fn default_sector() -> u32 {
 }
 
 #[allow(clippy::trivially_copy_pass_by_ref)] // the signature serde's `skip_serializing_if` requires
-fn is_zero(n: &u64) -> bool {
+pub(crate) fn is_zero(n: &u64) -> bool {
     *n == 0
 }
 

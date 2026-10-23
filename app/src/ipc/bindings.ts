@@ -6,7 +6,7 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	/**  Reads the OS once and classifies it. `async` so the sysfs/udev/proc reads run off the main thread. */
-	listDevices: () => typedError<DeviceList, string>(__TAURI_INVOKE("list_devices")),
+	listDevices: () => typedError<DeviceList_Serialize, string>(__TAURI_INVOKE("list_devices")),
 	/**
 	 *  Unmounts every mounted partition of the device with this by-id path, through the core (which refuses a protected
 	 *  device). An unmount raises no block uevent, so the monitor stays silent: on success the command itself emits a
@@ -17,7 +17,7 @@ export const commands = {
 
 /** Events */
 export const events = {
-	devicesChanged: makeEvent<DevicesChanged>("devices_changed"),
+	devicesChanged: makeEvent<DevicesChanged_Deserialize>("devices_changed"),
 };
 
 /* Types */
@@ -30,8 +30,45 @@ export type Block =
 /**  Over 512 GB: needs the explicit acknowledgement of PRD §5.2. */
 { block: "large_needs_ack"; capacity_bytes: number | null };
 
-export type Device = {
-	fingerprint: Fingerprint,
+export type Device = Device_Serialize | Device_Deserialize;
+
+export type DeviceEntry = DeviceEntry_Serialize | DeviceEntry_Deserialize;
+
+export type DeviceEntry_Deserialize = {
+	device: Device_Deserialize,
+	verdict: Verdict,
+};
+
+export type DeviceEntry_Serialize = {
+	device: Device_Serialize,
+	verdict: Verdict,
+};
+
+/**  What `list_devices` returns and the `Ok` event carries: the full list every time, never a delta. */
+export type DeviceList = DeviceList_Serialize | DeviceList_Deserialize;
+
+/**  What `list_devices` returns and the `Ok` event carries: the full list every time, never a delta. */
+export type DeviceList_Deserialize = {
+	/**  Every device with media, candidates and protected alike; the UI groups them by verdict. */
+	entries: DeviceEntry_Deserialize[],
+	/**  Reader slots with no card (PRD §4.3): shown as slots, never as devices. */
+	empty_slots: EmptySlot[],
+	/**  Set when hotplug updates are not running (the monitor could not start): the list is a one-time read. */
+	updates_unavailable: string | null,
+};
+
+/**  What `list_devices` returns and the `Ok` event carries: the full list every time, never a delta. */
+export type DeviceList_Serialize = {
+	/**  Every device with media, candidates and protected alike; the UI groups them by verdict. */
+	entries: DeviceEntry_Serialize[],
+	/**  Reader slots with no card (PRD §4.3): shown as slots, never as devices. */
+	empty_slots: EmptySlot[],
+	/**  Set when hotplug updates are not running (the monitor could not start): the list is a one-time read. */
+	updates_unavailable: string | null,
+};
+
+export type Device_Deserialize = {
+	fingerprint: Fingerprint_Deserialize,
 	display_tag: string,
 	media: Media,
 	removable_hint: boolean,
@@ -47,26 +84,40 @@ export type Device = {
 	platform: PlatformDetail,
 };
 
-export type DeviceEntry = {
-	device: Device,
-	verdict: Verdict,
-};
-
-/**  What `list_devices` returns and the `Ok` event carries: the full list every time, never a delta. */
-export type DeviceList = {
-	/**  Every device with media, candidates and protected alike; the UI groups them by verdict. */
-	entries: DeviceEntry[],
-	/**  Reader slots with no card (PRD §4.3): shown as slots, never as devices. */
-	empty_slots: EmptySlot[],
-	/**  Set when hotplug updates are not running (the monitor could not start): the list is a one-time read. */
-	updates_unavailable: string | null,
+export type Device_Serialize = {
+	fingerprint: Fingerprint_Serialize,
+	display_tag: string,
+	media: Media,
+	removable_hint: boolean,
+	read_only: boolean,
+	/**  The device advertises hardware discard (`queue/discard_max_bytes` above 0); `--method discard` needs it. */
+	discard_supported: boolean,
+	partitions: Partition[],
+	/**
+	 *  Where the whole device itself is mounted (a filesystem with no partition table); the partitions' own mounts
+	 *  are in `partitions`.
+	 */
+	mount_points: string[],
+	platform: PlatformDetail,
 };
 
 /**
  *  Emitted when the device set may have changed. `Ok` carries the full fresh list; `Error` means a refresh failed
  *  (the core refuses to classify from an incomplete snapshot), so whatever the UI shows may be out of date.
  */
-export type DevicesChanged = { status: "ok"; list: DeviceList } | { status: "error"; message: string };
+export type DevicesChanged = DevicesChanged_Serialize | DevicesChanged_Deserialize;
+
+/**
+ *  Emitted when the device set may have changed. `Ok` carries the full fresh list; `Error` means a refresh failed
+ *  (the core refuses to classify from an incomplete snapshot), so whatever the UI shows may be out of date.
+ */
+export type DevicesChanged_Deserialize = ({ status: "ok"; list: DeviceList_Deserialize }) & { message?: never } | ({ status: "error"; message: string }) & { list?: never };
+
+/**
+ *  Emitted when the device set may have changed. `Ok` carries the full fresh list; `Error` means a refresh failed
+ *  (the core refuses to classify from an incomplete snapshot), so whatever the UI shows may be out of date.
+ */
+export type DevicesChanged_Serialize = ({ status: "ok"; list: DeviceList_Serialize }) & { message?: never } | ({ status: "error"; message: string }) & { list?: never };
 
 /**  A reader slot with no card in it (PRD §4.3): shown as a slot, never as a device, never selectable. */
 export type EmptySlot = {
@@ -78,8 +129,24 @@ export type EmptySlot = {
 /**
  *  PRD §4.2. Compared by the helper right before it opens a device (M1), so it derives `Eq`. It travels in the helper
  *  protocol, so an unknown field (a smuggled path, say) is an error.
+ * 
+ *  `diskseq` was added later and is additive: omitted from JSON when 0, and read as 0 when absent, so older goldens,
+ *  history lines and fixtures parse unchanged. The converse does not hold: a helper built before the field rejects a
+ *  request that carries one (`deny_unknown_fields`), so the CLI and the helper ship together (a flag day, not a
+ *  protocol version bump); the skew fails closed, the helper ends on a protocol error before it opens anything.
  */
-export type Fingerprint = {
+export type Fingerprint = Fingerprint_Serialize | Fingerprint_Deserialize;
+
+/**
+ *  PRD §4.2. Compared by the helper right before it opens a device (M1), so it derives `Eq`. It travels in the helper
+ *  protocol, so an unknown field (a smuggled path, say) is an error.
+ * 
+ *  `diskseq` was added later and is additive: omitted from JSON when 0, and read as 0 when absent, so older goldens,
+ *  history lines and fixtures parse unchanged. The converse does not hold: a helper built before the field rejects a
+ *  request that carries one (`deny_unknown_fields`), so the CLI and the helper ship together (a flag day, not a
+ *  protocol version bump); the skew fails closed, the helper ends on a protocol error before it opens anything.
+ */
+export type Fingerprint_Deserialize = {
 	transport: Transport,
 	bus_path: string | null,
 	vendor: string | null,
@@ -88,6 +155,40 @@ export type Fingerprint = {
 	capacity_bytes: number | null,
 	logical_sector: number,
 	physical_sector: number,
+	/**
+	 *  The kernel's disk sequence number, which changes when the disk is instantiated again (a re-attached loop
+	 *  device, a replug); 0 where the kernel does not report one. It is what tells two serial-less devices of one
+	 *  model, size and bus path apart. Compared exactly, so 0 against non-zero differs (fail closed).
+	 */
+	diskseq?: number | null,
+	by_id: string | null,
+	sysfs_path: string,
+};
+
+/**
+ *  PRD §4.2. Compared by the helper right before it opens a device (M1), so it derives `Eq`. It travels in the helper
+ *  protocol, so an unknown field (a smuggled path, say) is an error.
+ * 
+ *  `diskseq` was added later and is additive: omitted from JSON when 0, and read as 0 when absent, so older goldens,
+ *  history lines and fixtures parse unchanged. The converse does not hold: a helper built before the field rejects a
+ *  request that carries one (`deny_unknown_fields`), so the CLI and the helper ship together (a flag day, not a
+ *  protocol version bump); the skew fails closed, the helper ends on a protocol error before it opens anything.
+ */
+export type Fingerprint_Serialize = {
+	transport: Transport,
+	bus_path: string | null,
+	vendor: string | null,
+	model: string | null,
+	serial: string | null,
+	capacity_bytes: number | null,
+	logical_sector: number,
+	physical_sector: number,
+	/**
+	 *  The kernel's disk sequence number, which changes when the disk is instantiated again (a re-attached loop
+	 *  device, a replug); 0 where the kernel does not report one. It is what tells two serial-less devices of one
+	 *  model, size and bus path apart. Compared exactly, so 0 against non-zero differs (fail closed).
+	 */
+	diskseq?: number | null,
 	by_id: string | null,
 	sysfs_path: string,
 };
