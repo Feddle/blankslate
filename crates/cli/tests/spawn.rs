@@ -5,7 +5,7 @@
 mod support;
 
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use blankslate::cancel::CancelToken;
 use blankslate::exit::Exit;
@@ -78,9 +78,12 @@ fn the_helper_ignores_sigint_so_a_terminal_ctrl_c_does_not_stop_it() {
     conn.send(&ClientMsg::bye()).unwrap();
 }
 
-/// The pid of our child process named `fake-helper`, once it has exec'd.
-fn helper_pid() -> String {
+/// The pid of our child process named `fake-helper` that was started with `script` as its `FAKE_HELPER_SCRIPT`, once it
+/// has exec'd. The tests in this file are threads of one process, so the parent pid alone also matches a sibling
+/// test's helper (which may have exited already).
+fn helper_pid(script: &Path) -> Option<String> {
     let me = std::process::id().to_string();
+    let want = format!("FAKE_HELPER_SCRIPT={}", script.display());
     for _ in 0..200 {
         for e in std::fs::read_dir("/proc").unwrap().flatten() {
             let Ok(stat) = std::fs::read_to_string(e.path().join("stat")) else {
@@ -89,13 +92,19 @@ fn helper_pid() -> String {
             let Some((head, rest)) = stat.rsplit_once(')') else {
                 continue;
             };
-            if head.ends_with("(fake-helper") && rest.split_whitespace().nth(1) == Some(me.as_str()) {
-                return e.file_name().to_string_lossy().into_owned();
+            if !head.ends_with("(fake-helper") || rest.split_whitespace().nth(1) != Some(me.as_str()) {
+                continue;
+            }
+            let Ok(environ) = std::fs::read(e.path().join("environ")) else {
+                continue;
+            };
+            if environ.split(|b| *b == 0).any(|var| var == want.as_bytes()) {
+                return Some(e.file_name().to_string_lossy().into_owned());
             }
         }
         std::thread::sleep(std::time::Duration::from_millis(25));
     }
-    panic!("no fake-helper child");
+    None
 }
 
 #[test]
@@ -122,16 +131,25 @@ fn a_real_sigint_at_the_helper_still_ends_in_a_cancelled_job() {
     let token = CancelToken::new();
     let t = token.clone();
     // What a terminal Ctrl-C does to the foreground group: SIGINT at the helper, and the CLI's handler trips.
+    // The token is tripped whatever happens to the kill, so a failure fails the test below instead of hanging `run`.
+    let script = helper.with_file_name("script.json");
     let killer = std::thread::spawn(move || {
-        let pid = helper_pid();
-        std::thread::sleep(std::time::Duration::from_millis(300));
-        let st = std::process::Command::new("kill")
-            .args(["-INT", &pid])
-            .status()
-            .unwrap();
-        assert!(st.success());
+        let killed = (|| {
+            let pid = helper_pid(&script).ok_or("no fake-helper child with this test's script")?;
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            let st = std::process::Command::new("kill")
+                .args(["-INT", &pid])
+                .status()
+                .map_err(|e| format!("kill: {e}"))?;
+            if st.success() {
+                Ok(())
+            } else {
+                Err(format!("kill -INT {pid}: {st}"))
+            }
+        })();
         std::thread::sleep(std::time::Duration::from_millis(200));
         t.trip();
+        killed
     });
     let platform = FixturePlatform(snap);
     let (mut out, mut err) = (Vec::new(), Vec::new());
@@ -156,7 +174,7 @@ fn a_real_sigint_at_the_helper_still_ends_in_a_cancelled_job() {
         },
         &a,
     );
-    killer.join().unwrap();
+    killer.join().unwrap().expect("the SIGINT reached this test's helper");
     assert_eq!(exit, Exit::Failed, "{}", String::from_utf8_lossy(&err));
     let lines = std::fs::read_to_string(&history).unwrap();
     assert!(lines.contains("\"outcome\":\"cancelled\""), "{lines}");

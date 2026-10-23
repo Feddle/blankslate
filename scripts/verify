@@ -52,15 +52,16 @@ cargo clippy --workspace --all-targets -- -D warnings
 step "cargo build --release"
 cargo build --release -p blankslate -p blankslate-helper
 
+# A hung test would hang verify, hence the timeouts here as on the loop suite.
 step "cargo test"
-BLANKSLATE_RELEASE_CHECK=1 cargo test --workspace
+BLANKSLATE_RELEASE_CHECK=1 timeout 1800 cargo test --workspace
 
 # The test-devices feature (PRD §11) is off by default, so the default run above never exercises it.
 step "cargo clippy and test, test-devices"
 cargo clippy -p blankslate-core -p blankslate --all-targets --features blankslate-core/test-devices,blankslate/test-devices -- -D warnings
-cargo test -p blankslate-core --features test-devices
+timeout 1800 cargo test -p blankslate-core --features test-devices
 # The wipe tests that spawn the scripted fake helper (crates/cli, required-features = ["test-devices"]).
-cargo test -p blankslate --features test-devices
+timeout 1800 cargo test -p blankslate --features test-devices
 
 # The loop-device suite: the real helper, built with test-devices (blankslate does not depend on it), against loops
 # from the wrapper. A hung job would hang verify, hence the timeout. The MB/s and dd lines print with --nocapture.

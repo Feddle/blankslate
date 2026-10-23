@@ -26,8 +26,8 @@ plumbing only (PRD §11). No new dependencies.
 
 ## Progress
 
-- [ ] `helper_pid` matches this test's script in `/proc/<pid>/environ`
-- [ ] Killer thread always trips the token and reports its failure through `join`
-- [ ] `timeout` around the unit-test stages in `scripts/verify`
-- [ ] 50-run loop of spawn.rs clean
+- [x] `helper_pid` matches this test's script in `/proc/<pid>/environ`
+- [x] Killer thread always trips the token and reports its failure through `join`
+- [x] `timeout` around the unit-test stages in `scripts/verify`
+- [x] 50-run loop of spawn.rs clean
 - [ ] `scripts/verify` green
