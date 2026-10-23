@@ -48,19 +48,19 @@ test that asserts both. A rule with no near miss or no trigger is a finding.
 
 ## Progress
 
-- [ ] Build the test-device debug binaries and the release binaries; note commit and load
-- [ ] Run list --all, show, --json on this machine (vda protected, snap loops refused, wrapper loops wipeable)
-- [ ] Dry run of a wipe on a wrapper loop
-- [ ] 4 loops wiped in parallel, zero with full verify; capture output, throughput and helper RSS
-- [ ] random with sampled verify on one loop
-- [ ] Stale fingerprint by detach/re-attach in the grace period: refused
-- [ ] Detach mid-wipe: record the outcome and make the story 9 judgement
-- [ ] `blankslate history` shows the jobs
-- [ ] Release build: `wipe --dry-run` against a wrapper loop refused; spawn uses pkexec
-- [ ] dd comparison and RSS figures recorded with load averages
-- [ ] Stories 1-9 reviewed item by item with evidence
-- [ ] §5.1 refusal table with fixture and near miss for every rule
-- [ ] File `-l m2` findings and name them; no loops left attached (`blankslate-loop list` empty)
-- [ ] Review written to bead notes of bs-dbh
-- [ ] Mark M1 done in PRD §12 only if nothing new misses
-- [ ] `scripts/verify` green (report wall time), rebase, push
+- [x] Build the test-device debug binaries and the release binaries; note commit and load
+- [x] Run list --all, show, --json on this machine (vda protected, snap loops refused, wrapper loops wipeable)
+- [x] Dry run of a wipe on a wrapper loop
+- [x] 4 loops wiped in parallel, zero with full verify; capture output, throughput and helper RSS
+- [x] random with sampled verify on one loop
+- [x] Stale fingerprint by detach/re-attach in the grace period: refused
+- [x] Detach mid-wipe: record the outcome and make the story 9 judgement
+- [x] `blankslate history` shows the jobs
+- [x] Release build: `wipe --dry-run` against a wrapper loop refused; spawn uses pkexec
+- [x] dd comparison and RSS figures recorded with load averages
+- [x] Stories 1-9 reviewed item by item with evidence
+- [x] §5.1 refusal table with fixture and near miss for every rule
+- [x] File `-l m2` findings and name them; no loops left attached (`blankslate-loop list` empty)
+- [x] Review written to bead notes of bs-dbh
+- [x] M1 NOT marked in PRD §12: bs-hxww is a new miss (same-size serial-less swap undetected); filed m2
+- [x] `scripts/verify` green (619 s wall, load 9-20), rebase; the land step pushes
