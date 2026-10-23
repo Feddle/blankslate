@@ -350,7 +350,7 @@ mod tests {
             b.diskseq = 301;
         }
         let s = scrub(&snap);
-        assert!(!s.block_devices.is_empty());
+        assert!(s.block_devices.len() > 1);
         assert!(s.block_devices.iter().all(|b| b.diskseq == 0));
     }
 
