@@ -602,3 +602,48 @@ fn a_batch_the_helper_refuses_whole_sends_no_start_and_the_next_batch_runs_on_th
         "no Start for a batch with nothing accepted, and the session lives on"
     );
 }
+
+#[test]
+fn is_ready_and_is_broken_follow_what_happened_to_the_helper() {
+    // A normal batch leaves the session ready.
+    let mut b = Bench::new();
+    let mut session = b.open(ScriptLink::new(vec![B::Done])).unwrap();
+    assert!(session.is_ready() && !session.is_broken());
+    session.run_batch(&plan_of(1), &mut b.ctx());
+    assert!(session.is_ready() && !session.is_broken());
+    session.close();
+
+    // A helper that dies mid-wipe breaks it.
+    let mut b = Bench::new();
+    let mut session = b.open(ScriptLink::new(vec![B::Die])).unwrap();
+    session.run_batch(&plan_of(1), &mut b.ctx());
+    assert!(!session.is_ready() && session.is_broken());
+    session.close();
+
+    // A plain session's whole-batch grace cancel says Bye: over, but not broken.
+    let mut b = Bench::new();
+    b.cancel.trip();
+    let token = b.cancel.clone();
+    let mut session = {
+        // Tripped only after the session is open (open itself refuses a tripped token).
+        let fresh = CancelToken::new();
+        let cell = RefCell::new(Some(ScriptLink::new(vec![B::Done])));
+        let spawn = || Ok(Box::new(cell.borrow_mut().take().unwrap()) as Box<dyn HelperLink>);
+        Session::open(&spawn, "core-test", &fresh).unwrap()
+    };
+    session.run_batch(&plan_of(1), &mut b.ctx());
+    assert!(token.is_set());
+    assert!(!session.is_ready() && !session.is_broken(), "a user cancel is not a broken helper");
+    session.close();
+}
+
+#[test]
+fn a_cancel_before_the_plan_is_answered_ends_the_session_without_breaking_it() {
+    let mut b = Bench::new();
+    let mut session = b.open(ScriptLink::new(vec![B::Done])).unwrap();
+    b.cancel.trip();
+    let end = session.run_batch(&plan_of(1), &mut b.ctx());
+    assert_eq!(outcomes(&end), [Outcome::Cancelled]);
+    assert!(!session.is_ready());
+    assert!(!session.is_broken());
+}

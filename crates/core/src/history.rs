@@ -9,13 +9,14 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
+use specta::Type;
 
 use crate::model::Fingerprint;
 use crate::protocol::{BadRange, JobId, Method, Verify, VerifyOutcome};
 
 pub const SCHEMA: u32 = 1;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum Outcome {
     Completed,
@@ -46,7 +47,7 @@ impl Outcome {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct Record {
     pub schema: u32,
     pub job_id: JobId,
@@ -59,6 +60,7 @@ pub struct Record {
     pub verify_result: Option<VerifyOutcome>,
     pub outcome: Outcome,
     pub reason: Option<String>,
+    #[specta(type = f64)]
     pub bytes_written: u64,
     pub bad_ranges: Vec<BadRange>,
     pub discard_secure: Option<bool>,

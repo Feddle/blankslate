@@ -389,6 +389,19 @@ impl Session {
         end
     }
 
+    /// The helper is there and idle: the next batch can run on this session.
+    #[must_use]
+    pub fn is_ready(&self) -> bool {
+        matches!(self.state, State::Ready)
+    }
+
+    /// The helper died or went quiet. A session that ended on the user's cancel before the plan was answered is over
+    /// but not broken.
+    #[must_use]
+    pub fn is_broken(&self) -> bool {
+        matches!(self.state, State::Broken)
+    }
+
     /// Says Bye, unless the session is already over.
     pub fn close(mut self) {
         if !matches!(self.state, State::Ended) {

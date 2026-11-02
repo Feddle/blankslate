@@ -12,6 +12,7 @@ use std::io::{self, BufRead};
 use serde::de::{self, Deserializer};
 use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
+use specta::Type;
 
 use crate::model::{Fingerprint, Verdict};
 
@@ -44,7 +45,7 @@ impl<'de> Deserialize<'de> for Version {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum Method {
     Quick,
@@ -54,7 +55,7 @@ pub enum Method {
     Discard,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum Verify {
     None,
@@ -144,7 +145,7 @@ pub enum Refusal {
     DiscardUnsupported,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Phase {
     Discard,
@@ -153,20 +154,24 @@ pub enum Phase {
     Verify,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(deny_unknown_fields)]
 pub struct BadRange {
+    #[specta(type = f64)]
     pub off: u64,
+    #[specta(type = f64)]
     pub len: u64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "result", rename_all = "snake_case", deny_unknown_fields)]
 pub enum VerifyOutcome {
     Skipped,
     Passed,
     Failed {
+        #[specta(type = f64)]
         mismatched_bytes: u64,
+        #[specta(type = Vec<f64>)]
         first_offsets: Vec<u64>,
         unreadable: Vec<BadRange>,
     },
