@@ -12,6 +12,7 @@ use blankslate_core::history::history_path;
 use blankslate_core::platform::spawn_helper;
 use blankslate_core::platform::{self, Platform};
 use blankslate_core::protocol::{Method, Verify};
+use blankslate_core::run::texts::method_help;
 use blankslate_core::scrub::scrub;
 use clap::{Parser, Subcommand, ValueEnum};
 
@@ -53,7 +54,7 @@ enum Command {
         device: String,
     },
     /// Erase one or more devices: confirm, count down 5 s, wipe in parallel, verify, record each job.
-    #[command(after_help = format!("{}\n\n{}", wipe::METHOD_HELP, exit::HELP))]
+    #[command(after_help = format!("{}\n\n{}", method_help(), exit::HELP))]
     Wipe {
         /// One or more devices: a by-id path, a display-tag suffix, a serial or a kernel name.
         #[arg(required = true)]
@@ -150,7 +151,7 @@ fn hostname() -> String {
 
 fn wipe_command(args: &WipeArgs) -> ExitCode {
     let cancel = CancelToken::new();
-    if let Err(e) = cancel.install() {
+    if let Err(e) = blankslate::cancel::install(&cancel) {
         eprintln!("blankslate: cannot handle Ctrl-C: {e}");
         return ExitCode::from(Exit::Discovery.code());
     }

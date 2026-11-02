@@ -122,13 +122,13 @@ design leaves open, the decisions made here, and the Progress checklist. Main is
 
 ## Progress
 
-- [ ] Move `confirm` checks to `core::confirm`; CLI re-uses them
-- [ ] `core::run::{link,cancel,clock}` moved; CLI re-exports; `CancelToken` job queue + unit tests
-- [ ] `core::run::texts` (`FLASH_NOTE`, method lines, `method_help`); CLI uses them
-- [ ] `core::run` driver: `Session::open/run_batch/close`, `RunCtx`, `Sink`, `RunEvent`, `Final/Cause`, `BatchEnd`,
+- [x] Move `confirm` checks to `core::confirm`; CLI re-uses them
+- [x] `core::run::{link,cancel,clock}` moved; CLI re-exports; `CancelToken` job queue + unit tests
+- [x] `core::run::texts` (`FLASH_NOTE`, method lines, `method_help`); CLI uses them
+- [x] `core::run` driver: `Session::open/run_batch/close`, `RunCtx`, `Sink`, `RunEvent`, `Final/Cause`, `BatchEnd`,
       `fail_batch`, `write_history`
-- [ ] `CliSink` + `run_exit`; `wipe.rs` reduced to args, resolution, prompts, rendering; `main.rs` opens/runs/closes
-- [ ] Test harness moved to `core/tests/common/script.rs`; CLI harness includes it
+- [x] `CliSink` + `run_exit`; `wipe.rs` reduced to args, resolution, prompts, rendering; `main.rs` opens/runs/closes
+- [x] Test harness moved to `core/tests/common/script.rs`; CLI harness includes it
 - [ ] `core/tests/run.rs` scenarios (list above)
 - [ ] `scripts/verify` green; diff shows no edited expected output in `crates/cli/tests/`
 - [ ] Rebase onto origin/main, push (landing, per the flow's later steps)

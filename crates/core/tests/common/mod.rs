@@ -4,6 +4,8 @@
 //! regenerate with `BLANKSLATE_UPDATE_FIXTURES=1 cargo test -p blankslate-core --test fixtures`.
 #![allow(dead_code, clippy::too_many_lines, clippy::too_many_arguments)]
 
+pub mod script;
+
 use std::path::PathBuf;
 
 use blankslate_core::{BtrfsFs, DmInfo, DmKind, MdInfo, MountEntry, SnapBlock, SystemSnapshot};

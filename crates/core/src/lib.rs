@@ -4,6 +4,7 @@
 //! [`discover`], [`empty_slots`] and [`classify`] do not.
 
 pub mod classify;
+pub mod confirm;
 pub mod discover;
 pub mod error;
 pub mod history;
@@ -11,6 +12,7 @@ pub mod jobs;
 pub mod model;
 pub mod platform;
 pub mod protocol;
+pub mod run;
 pub mod scrub;
 pub mod snapshot;
 pub mod unmount;

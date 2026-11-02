@@ -3,9 +3,11 @@
 
 use std::fmt::Write as _;
 
+use blankslate_core::run::texts::connection;
+pub use blankslate_core::run::texts::{block_text, reason_text};
 use blankslate_core::{
-    Block, Device, EmptySlot, HolderKind, Media, Partition, Reason, SystemSnapshot, Transport, Verdict, VirtualKind,
-    Warning, classify, discover, empty_slots, size_label,
+    Device, EmptySlot, Media, Partition, Reason, SystemSnapshot, Transport, Verdict, Warning, classify, discover,
+    empty_slots, size_label,
 };
 use serde::Serialize;
 
@@ -265,104 +267,10 @@ fn media(d: &Device) -> &'static str {
     }
 }
 
-fn connection(t: &Transport) -> String {
-    match t {
-        Transport::Usb { speed_mbps: None } => "USB".to_string(),
-        Transport::Usb { speed_mbps: Some(mbps) } => {
-            let name = match mbps {
-                12 => "USB 1.1",
-                480 => "USB 2",
-                5000 => "USB 3",
-                10_000 => "USB 3.1",
-                20_000 => "USB 3.2",
-                _ => "USB",
-            };
-            format!("{name} ({mbps} Mbit/s)")
-        }
-        Transport::SdMmc => "SD card slot".to_string(),
-        Transport::Emmc => "eMMC".to_string(),
-        Transport::Sata => "SATA".to_string(),
-        Transport::Nvme => "NVMe".to_string(),
-        Transport::Virtio => "virtio".to_string(),
-        Transport::Scsi => "SCSI".to_string(),
-        Transport::Virtual { virtual_kind } => format!("virtual ({})", virtual_name(virtual_kind)),
-        Transport::Other => "unknown bus".to_string(),
-    }
-}
-
 fn slot_kind(t: &Transport) -> String {
     match t {
         Transport::Usb { .. } => "USB card reader".to_string(),
         other => connection(other),
-    }
-}
-
-fn virtual_name(k: &VirtualKind) -> &'static str {
-    match k {
-        VirtualKind::Loop => "loop",
-        VirtualKind::Ram => "ram",
-        VirtualKind::Zram => "zram",
-        VirtualKind::Nbd => "nbd",
-        VirtualKind::DeviceMapper => "device-mapper",
-        VirtualKind::Md => "md",
-        VirtualKind::Optical => "optical",
-    }
-}
-
-#[must_use]
-pub fn reason_text(r: &Reason) -> String {
-    match r {
-        Reason::SystemDisk { mounts } if mounts.is_empty() => "system disk".to_string(),
-        Reason::SystemDisk { mounts } => format!("system disk (holds {})", mounts.join(", ")),
-        Reason::NotRemovable { transport } => format!("not removable ({})", connection(transport)),
-        Reason::Virtual { virtual_kind } => format!("virtual device ({})", virtual_name(virtual_kind)),
-        Reason::ReadOnly => "write-protected".to_string(),
-        Reason::NoMedium => "no medium".to_string(),
-        Reason::RunningFrom => "the system is running from it".to_string(),
-        Reason::Swap => "swap is on it".to_string(),
-        Reason::SystemUntraceable { mounts } => {
-            format!("could not trace the system mounts ({})", mounts.join(", "))
-        }
-        Reason::TooLarge { capacity_bytes } => format!("too large ({})", size_label(*capacity_bytes)),
-        Reason::Optical => "optical drive".to_string(),
-        Reason::InUse { holders } => format!(
-            "in use ({})",
-            holders
-                .iter()
-                .map(|h| format!("{} {}", holder_name(h.kind), h.name))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-    }
-}
-
-#[must_use]
-pub fn block_text(blocks: &[Block]) -> String {
-    blocks
-        .iter()
-        .map(|b| match b {
-            Block::Mounted { mount_points } => format!("mounted at {}", mount_points.join(", ")),
-            Block::OpenBy { processes } => format!(
-                "open by {}",
-                processes
-                    .iter()
-                    .map(|p| format!("{} ({})", p.comm, p.pid))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-            Block::LargeNeedsAck { capacity_bytes } => format!("large ({})", size_label(*capacity_bytes)),
-        })
-        .collect::<Vec<_>>()
-        .join("; ")
-}
-
-fn holder_name(k: HolderKind) -> &'static str {
-    match k {
-        HolderKind::Lvm => "LVM volume",
-        HolderKind::Md => "md array",
-        HolderKind::Luks => "LUKS mapping",
-        HolderKind::DeviceMapper => "device-mapper volume",
-        HolderKind::Other => "volume",
     }
 }
 
