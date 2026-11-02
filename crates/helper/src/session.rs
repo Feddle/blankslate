@@ -8,9 +8,9 @@
 //! `Idle` only, and takes a fresh snapshot. A `Plan` that accepts no job stays `Idle` (there is nothing to `Start`),
 //! and a batch whose every job has finished returns to `Idle`, so one session (one authorisation) serves several
 //! batches. `Cancel(All)` in `Planned` finishes the accepted jobs as cancelled and returns to `Idle`. `Bye` ends the
-//! session from any state after `Hello`, cancelling jobs still running. A caller that disappears (end of input without `Bye`) or an output
-//! that fails (a closed pipe) cancels every job, waits for their results and ends the session: a root process never
-//! keeps wiping with nobody to report to.
+//! session from any state after `Hello`, cancelling jobs still running. A caller that disappears (end of input
+//! without `Bye`) or an output that fails (a closed pipe) cancels every job, waits for their results and ends the
+//! session: a root process never keeps wiping with nobody to report to.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io::{self, BufRead, Write};

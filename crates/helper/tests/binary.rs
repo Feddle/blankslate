@@ -120,7 +120,7 @@ fn two_batches_in_one_process_job_ids_repeat_and_bye_exits_zero() {
         send(&mut stdin, &ClientMsg::plan(vec![request(1)]));
         assert_eq!(recv(&mut out), HelperMsg::refused(1, Refusal::NoSuchDevice));
     }
-    // A Cancel racing the end of a batch does nothing.
+    // Nothing is running, so the helper is Idle: a Cancel(All) does nothing and does not end the session.
     send(&mut stdin, &ClientMsg::cancel(CancelTarget::All));
     send(&mut stdin, &ClientMsg::bye());
     drop(stdin);

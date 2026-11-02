@@ -1254,6 +1254,8 @@ fn cancel_all_while_planned_finishes_the_accepted_jobs_as_cancelled_opens_nothin
             }
         }
         assert_eq!(opener.opened(), Vec::<String>::new());
+        // The cancelled batch's ids stay known until the next Plan: a late Cancel(Job) of one is a no-op, not an error.
+        c.send(&ClientMsg::cancel(CancelTarget::Job(1)));
         // Ready for another batch without a new session; ids are known afresh, so 1 and 2 may repeat.
         c.send(&ClientMsg::plan(vec![job(1, &fb, Method::Zero)]));
         c.accepted(&[1]);
