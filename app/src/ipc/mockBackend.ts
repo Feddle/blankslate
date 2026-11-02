@@ -139,7 +139,13 @@ export function mockBackend(requested: string | null): Backend {
     },
     onDevicesChanged: async (cb) => {
       subscriber = cb;
-      const timers = (scenario.steps ?? []).map((s) => setTimeout(() => cb(s.update), s.afterMs));
+      const timers = (scenario.steps ?? []).map((s) =>
+        setTimeout(() => {
+          // The mock's own list follows its updates, so a later `plan_batch` sees the same devices the UI does.
+          if (s.update.status === "ok") current = structuredClone(s.update.list);
+          cb(s.update);
+        }, s.afterMs),
+      );
       window.__blankslateMock = { push: cb, backend };
       return () => {
         subscriber = null;
@@ -162,8 +168,7 @@ export function mockBackend(requested: string | null): Backend {
       }
     },
     onBatchEvent: async (cb: (e: BatchEvent) => void) => {
-      batches.subscribe(cb);
-      return () => batches.subscribe(null);
+      return batches.subscribe(cb);
     },
   };
   return backend;

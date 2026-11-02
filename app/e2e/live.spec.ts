@@ -237,8 +237,11 @@ async function installTauriStub(page: Page, options: StubOptions) {
         // main.ts reads the settings before the first paint.
         if (cmd === "get_settings") return { settings: {}, notice: null };
         if (cmd === "plugin:event|listen") {
-          stub.listenedEvent = args.event;
-          stub.handlerId = args.handler;
+          // The window also listens to `batch_event` (the Erase sheet's simulated result); this stub fires devices only.
+          if (args.event === "devices_changed") {
+            stub.listenedEvent = args.event;
+            stub.handlerId = args.handler;
+          }
           return 77;
         }
         if (cmd === "plugin:event|unlisten") return undefined;
@@ -260,7 +263,7 @@ test.describe("tauriBackend", () => {
     await expect(page.getByRole("article")).toHaveCount(1);
     const stub = () => page.evaluate(() => (window as unknown as { __stub: { calls: string[]; listenedEvent: string } }).__stub);
     expect((await stub()).listenedEvent).toBe("devices_changed");
-    expect((await stub()).calls).toEqual(["get_settings", "plugin:event|listen", "list_devices"]);
+    expect((await stub()).calls.sort()).toEqual(["get_settings", "list_devices", "plugin:event|listen", "plugin:event|listen"]);
 
     await fire(page, ok(list([entry(sandisk), entry(builtInSd)])));
     await expect(page.getByRole("article")).toHaveCount(2);

@@ -1,16 +1,20 @@
 <script lang="ts">
-  import { setContext } from "svelte";
+  import { setContext, untrack } from "svelte";
   import { getBackend } from "./ipc";
   import type { DeviceList, DevicesChanged } from "./ipc/bindings";
   import { groupDevices } from "./lib/display";
   import DeviceGrid from "./lib/DeviceGrid.svelte";
   import EmptyState from "./lib/EmptyState.svelte";
+  import EraseSheet from "./lib/EraseSheet.svelte";
   import Notice from "./lib/Notice.svelte";
   import ProtectedGroup from "./lib/ProtectedGroup.svelte";
   import HistoryScreen from "./lib/HistoryScreen.svelte";
   import SettingsScreen from "./lib/SettingsScreen.svelte";
   import TabNav from "./lib/TabNav.svelte";
+  import SelectionBar from "./lib/SelectionBar.svelte";
   import { screen } from "./state/screen.svelte";
+  import { selection } from "./state/selection.svelte";
+  import { sheet } from "./state/sheet.svelte";
 
   const backend = getBackend();
   setContext("backend", backend);
@@ -56,10 +60,24 @@
     };
   });
 
+  // Erase sheet: what leaves or changes while ticked is dropped from the selection, with a line saying so.
+  $effect(() => {
+    if (state.status !== "ready") return;
+    const notes = untrack(() => selection.reconcile((state as { list: DeviceList }).list));
+    if (notes.length > 0) sheet.notes = [...sheet.notes, ...notes];
+  });
+  $effect(() => {
+    let stop: (() => void) | undefined;
+    backend.onBatchEvent((e) => {
+      if (e.event === "simulated") sheet.simulated = true;
+    }).then((u) => (stop = u));
+    return () => stop?.();
+  });
+
   const groups = $derived(state.status === "ready" ? groupDevices(state.list) : null);
 </script>
 
-<div class="mx-auto flex min-h-screen max-w-5xl flex-col gap-6 px-6 py-6">
+<div class="mx-auto flex min-h-screen max-w-5xl flex-col gap-6 px-6 py-6" inert={sheet.open}>
   <header class="flex items-center justify-between gap-4">
     <h1 class="text-2xl font-semibold">blankslate</h1>
     <TabNav />
@@ -82,6 +100,12 @@
       {#if state.stale}
         <Notice kind="stale" title="The device list may be out of date" detail={state.stale} />
       {/if}
+      {#each sheet.notes as note, i (i)}
+        <Notice kind="stale" title={note} />
+      {/each}
+      {#if sheet.simulated}
+        <Notice kind="stale" title="Simulated, no device was opened" detail="Nothing was written and nothing was recorded." />
+      {/if}
       {#if state.list.updates_unavailable}
         <Notice kind="stale" title="Devices will not update on their own" detail={state.list.updates_unavailable} />
       {/if}
@@ -93,6 +117,7 @@
       {#if groups.protectedEntries.length > 0}
         <ProtectedGroup entries={groups.protectedEntries} />
       {/if}
+      <SelectionBar onerase={() => { sheet.notes = []; sheet.simulated = false; sheet.open = true; }} />
     {/if}
     {:else if screen.current === "history"}
       <HistoryScreen />
@@ -102,3 +127,13 @@
   </div>
   </main>
 </div>
+
+{#if sheet.open}
+  <EraseSheet
+    onclose={() => (sheet.open = false)}
+    onstarted={() => {
+      sheet.open = false;
+      selection.clear();
+    }}
+  />
+{/if}

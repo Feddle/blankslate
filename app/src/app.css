@@ -26,6 +26,8 @@
   --color-warn-fg: var(--warn-fg);
   --color-grey-bg: var(--grey-bg);
   --color-grey-fg: var(--grey-fg);
+  --color-destructive: var(--destructive);
+  --color-on-destructive: var(--on-destructive);
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);

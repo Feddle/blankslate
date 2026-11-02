@@ -97,7 +97,7 @@ export class MockBatches {
   private nextBatch = 0;
   private plan: { id: number; devices: PlannedDevice[]; method: Method; verify: Verify; tags: string[] } | null = null;
   private running: Running | null = null;
-  private subscriber: ((e: BatchEvent) => void) | null = null;
+  private readonly subscribers = new Set<(e: BatchEvent) => void>();
   private opened = false;
   private history: Record_Serialize[];
 
@@ -109,12 +109,14 @@ export class MockBatches {
     this.history = structuredClone(history);
   }
 
-  subscribe(cb: ((e: BatchEvent) => void) | null) {
-    this.subscriber = cb;
+  /** Any number of listeners, like the Tauri event; returns the function that removes this one. */
+  subscribe(cb: (e: BatchEvent) => void): () => void {
+    this.subscribers.add(cb);
+    return () => void this.subscribers.delete(cb);
   }
 
   private emit(e: BatchEvent) {
-    this.subscriber?.(e);
+    for (const cb of [...this.subscribers]) cb(e);
   }
 
   private runFor(entry: DeviceEntry): DeviceRun {

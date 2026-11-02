@@ -2,8 +2,7 @@
  * Design tokens (PRD §9.2): one set of CSS custom properties for light and dark.
  * Colours are opaque hex so contrast is well defined (e2e/tokens.spec.ts checks every declared pair).
  * The dark values appear twice (system preference, explicit data-theme); the same spec asserts the two agree.
- * --destructive is reserved for erase actions and errors from M1 on: nothing in src/ may use it yet, and it is
- * deliberately not exposed to Tailwind in app.css.
+ * --destructive is reserved for erase actions and errors: only the erase components use it (tokens.spec.ts).
  */
 
 :root {

@@ -90,15 +90,16 @@ test("the two ways to get the dark theme agree, and the themes differ", async ({
   expect((await resolve(page, modes[1] as Mode))["--bg"]).toEqual(light["--bg"]);
 });
 
-test("the destructive colour is reserved: nothing in src/ uses it", () => {
+test("the destructive colour is reserved for the erase action: only these files use it", () => {
   const root = join(process.cwd(), "src");
-  const allowed = join(root, "styles", "tokens.css");
+  // The tokens, their Tailwind aliases, and the components that are the erase action itself (PRD 9.2).
+  const allowed = new Set(["styles/tokens.css", "app.css", "lib/SelectionBar.svelte", "lib/EraseSheet.svelte", "lib/HoldButton.svelte"]);
   const hits: string[] = [];
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir)) {
       const path = join(dir, entry);
       if (statSync(path).isDirectory()) walk(path);
-      else if (/\.(svelte|ts|css)$/.test(entry) && path !== allowed && /destructive/i.test(readFileSync(path, "utf8"))) {
+      else if (/\.(svelte|ts|css)$/.test(entry) && !allowed.has(relative(root, path)) && /destructive/i.test(readFileSync(path, "utf8"))) {
         hits.push(relative(root, path));
       }
     }

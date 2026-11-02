@@ -24,6 +24,8 @@ export interface DeviceSpec {
   transport: Transport;
   media: Media;
   readOnly?: boolean;
+  /** The device advertises hardware discard. */
+  discard?: boolean;
   partitions?: Partial<Partition>[];
 }
 
@@ -45,7 +47,7 @@ export function device(spec: DeviceSpec): Device {
     media: spec.media,
     removable_hint: spec.media === "usb_stick" || spec.media === "sd_card",
     read_only: spec.readOnly ?? false,
-    discard_supported: false,
+    discard_supported: spec.discard ?? false,
     partitions: (spec.partitions ?? []).map((p, i) => ({
       name: `${spec.id}${i + 1}`,
       fs_type: null,

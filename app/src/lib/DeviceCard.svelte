@@ -7,6 +7,7 @@
   import type { DeviceEntry } from "../ipc/bindings";
   import { blockFixText, blockLines, fixText, isGreyed, formatCapacity, mediaLabel, mountPoints, partitionLabels, transportLabel, verdictBadge } from "./display";
   import MediaIcon from "./MediaIcon.svelte";
+  import { isSelectable, selection } from "../state/selection.svelte";
 
   let { entry }: { entry: DeviceEntry } = $props();
 
@@ -52,12 +53,21 @@
 >
   <div class="flex min-w-0 items-center gap-3">
     <span class="text-muted" title={mediaLabel(device.media)}><MediaIcon media={device.media} /></span>
-    <div class="min-w-0">
+    <div class="min-w-0 flex-1">
       <h3 class="text-base font-semibold [overflow-wrap:anywhere]">{device.display_tag}</h3>
       <p class="truncate text-sm text-muted">
         {capacity} · {transportLabel(device.fingerprint.transport)}
       </p>
     </div>
+    {#if isSelectable(entry)}
+      <input
+        type="checkbox"
+        class="size-5 shrink-0"
+        aria-label={`Select ${device.display_tag}`}
+        checked={selection.has(entry)}
+        onchange={() => selection.toggle(entry)}
+      />
+    {/if}
   </div>
   {#if labels.length > 0}
     <ul class="flex min-w-0 flex-col gap-1 text-sm" aria-label="Partitions">
