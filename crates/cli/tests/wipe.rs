@@ -84,6 +84,12 @@ fn every_helper_outcome_prints_records_and_exits_as_specified() {
             "more than one",
         ),
         (
+            B::Refuse(Refusal::DiscardUnsupported),
+            "refused_by_helper",
+            Exit::Refused,
+            "does not support discard",
+        ),
+        (
             B::Refuse(Refusal::SnapshotFailed {
                 message: "no udev".into(),
             }),

@@ -82,6 +82,12 @@ impl LinuxPlatform {
             if let Some((dev, path)) = caller_exe(proc, ppid) {
                 out.push(locate(dev, Some(&path), mounts, blocks));
             }
+            // An AppImage runs from a FUSE mount, so the parent's exe names that mount, not the stick the image
+            // file lives on. The runtime exports `APPIMAGE=<path of the image>` to the app (bs-jbsa). The caller is
+            // untrusted, but this can only add a device to `running_from`, which only protects more.
+            if let Some((dev, path)) = caller_appimage(proc, ppid) {
+                out.push(locate(dev, Some(&path), mounts, blocks));
+            }
         }
         out.sort();
         out.dedup();
@@ -97,6 +103,22 @@ fn caller_exe(proc: &Path, ppid: u32) -> Option<(u64, PathBuf)> {
     let link = proc.join(ppid.to_string()).join("exe");
     let dev = fs::metadata(&link).ok()?.dev();
     Some((dev, fs::read_link(&link).ok()?))
+}
+
+/// The `st_dev` and path of the file `APPIMAGE=` names in `<proc>/<ppid>/environ`, or `None` when the variable is
+/// absent or empty, the environ is unreadable, or the file cannot be `stat`ed.
+fn caller_appimage(proc: &Path, ppid: u32) -> Option<(u64, PathBuf)> {
+    use std::os::unix::ffi::OsStrExt;
+    if ppid <= 1 {
+        return None;
+    }
+    let environ = fs::read(proc.join(ppid.to_string()).join("environ")).ok()?;
+    let value = environ
+        .split(|b| *b == 0)
+        .find_map(|entry| entry.strip_prefix(b"APPIMAGE="))
+        .filter(|v| !v.is_empty())?;
+    let path = PathBuf::from(std::ffi::OsStr::from_bytes(value));
+    Some((fs::metadata(&path).ok()?.dev(), path))
 }
 
 /// The `major:minor` to walk for a file on device `dev`. A filesystem with an anonymous device number (a nested
@@ -727,6 +749,54 @@ garbage line
                 "ppid {ppid}"
             );
         }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_callers_appimage_counts_when_its_environ_names_a_file() {
+        let dir = std::env::temp_dir().join(format!("bs-jbsa-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let stick = dir.join("stick");
+        fs::create_dir_all(&stick).unwrap();
+        let image = stick.join("app.AppImage");
+        fs::write(&image, b"").unwrap();
+        let mount = |mm: &str, point: &Path| MountEntry {
+            major_minor: mm.into(),
+            root: "/".into(),
+            mount_point: point.to_str().unwrap().into(),
+            fs_type: "vfat".into(),
+            source: "/dev/sdz1".into(),
+            super_options: String::new(),
+        };
+        let mounts = [mount("8:99", &stick)];
+        let environ = |pid: &str, bytes: &[u8]| {
+            fs::create_dir_all(dir.join(pid)).unwrap();
+            fs::write(dir.join(pid).join("environ"), bytes).unwrap();
+        };
+        let with_image = format!("HOME=/home/u\0APPIMAGE={}\0PATH=/usr/bin\0", image.display());
+        environ("4242", with_image.as_bytes());
+        environ("4243", b"HOME=/home/u\0APPIMAGE_EXTRACT=1\0PATH=/usr/bin\0");
+        environ("4244", b"APPIMAGE=\0");
+        environ(
+            "4245",
+            format!("APPIMAGE={}\0", stick.join("gone").display()).as_bytes(),
+        );
+        let helper = LinuxPlatform::default().with_caller();
+        let none = helper.running_from_at(&dir, 4299, &mounts, &[]).unwrap();
+        assert!(!none.contains(&"8:99".to_string()), "{none:?}");
+        let with = helper.running_from_at(&dir, 4242, &mounts, &[]).unwrap();
+        assert!(with.contains(&"8:99".to_string()), "{with:?}");
+        // No APPIMAGE (a lookalike name too), an empty one, a missing file, an unreadable environ: nothing added.
+        for ppid in [4243, 4244, 4245, 4299] {
+            assert_eq!(
+                helper.running_from_at(&dir, ppid, &mounts, &[]).unwrap(),
+                none,
+                "ppid {ppid}"
+            );
+        }
+        // Only a caller that was asked for counts.
+        let plain = LinuxPlatform::default();
+        assert_eq!(plain.running_from_at(&dir, 4242, &mounts, &[]).unwrap(), none);
         let _ = fs::remove_dir_all(&dir);
     }
 

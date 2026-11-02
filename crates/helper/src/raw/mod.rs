@@ -47,6 +47,11 @@ pub trait RawDevice: Send {
     fn classify(&self, err: &io::Error) -> IoFault;
     /// A cheap probe that does not touch data: true when the device has gone away.
     fn is_gone(&self) -> bool;
+    /// `BLKGETDISKSEQ` on the opened device: the kernel's sequence number for this disk instance. `None` when the
+    /// device cannot say (a regular file, or a kernel before 5.15 answering `ENOTTY`).
+    fn diskseq(&self) -> io::Result<Option<u64>> {
+        Ok(None)
+    }
 }
 
 /// Why a range was refused.

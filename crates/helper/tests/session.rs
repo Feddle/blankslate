@@ -929,3 +929,139 @@ fn an_output_that_fails_ends_the_session_after_the_jobs_stop() {
     assert_eq!(end, End::OutputClosed);
     assert!(handle.data().iter().any(|&b| b != 0));
 }
+
+// ---- bs-3yph: the opened device's own diskseq ----
+
+fn stick_with_diskseq(diskseq: u64) -> SystemSnapshot {
+    let mut snap = stick();
+    for b in &mut snap.block_devices {
+        if b.name == "sdb" {
+            b.diskseq = diskseq;
+        }
+    }
+    snap
+}
+
+/// Plans and starts one Zero job on `sdb` against a device reporting `reported`; returns what the caller saw after
+/// `Start`, the opener's log and the device handle.
+fn run_with_reported_diskseq(snap_seq: u64, reported: Option<u64>) -> (HelperMsg, Vec<String>, MemHandle) {
+    let snap = stick_with_diskseq(snap_seq);
+    let fp = fingerprint(&snap, "sdb");
+    let dev = MemDevice::scripted(
+        BYTES,
+        512,
+        blankslate_helper::testkit::Script {
+            diskseq: reported,
+            ..Default::default()
+        },
+    );
+    let handle = dev.handle();
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::with(vec![("sdb", Box::new(dev))]);
+    let mut seen = None;
+    session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Zero)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        loop {
+            let m = c.recv();
+            if matches!(m, HelperMsg::Refused { .. } | HelperMsg::Finished { .. }) {
+                seen = Some(m);
+                break;
+            }
+        }
+        c.send(&ClientMsg::bye());
+    });
+    (seen.unwrap(), opener.opened(), handle)
+}
+
+#[test]
+fn an_opened_device_with_the_fingerprints_diskseq_is_written() {
+    let (msg, _, handle) = run_with_reported_diskseq(77, Some(77));
+    assert!(matches!(msg, HelperMsg::Finished { .. }), "{msg:?}");
+    assert!(!handle.ops().is_empty());
+}
+
+#[test]
+fn an_opened_device_with_another_diskseq_is_refused_and_nothing_is_written() {
+    let (msg, opened, handle) = run_with_reported_diskseq(77, Some(78));
+    assert_eq!(
+        msg,
+        HelperMsg::refused(
+            1,
+            Refusal::FingerprintDiffers {
+                field: "diskseq".into()
+            }
+        )
+    );
+    assert_eq!(opened, ["sdb"]);
+    assert!(handle.ops().is_empty(), "{:?}", handle.ops());
+}
+
+#[test]
+fn a_device_that_cannot_report_a_diskseq_or_a_fingerprint_without_one_keeps_todays_behaviour() {
+    // The device says nothing: the job runs.
+    let (msg, _, handle) = run_with_reported_diskseq(77, None);
+    assert!(matches!(msg, HelperMsg::Finished { .. }), "{msg:?}");
+    assert!(!handle.ops().is_empty());
+    // The fingerprint has none (kernel before 5.15 at snapshot time): whatever the device reports is not compared.
+    let (msg, _, handle) = run_with_reported_diskseq(0, Some(5));
+    assert!(matches!(msg, HelperMsg::Finished { .. }), "{msg:?}");
+    assert!(!handle.ops().is_empty());
+}
+
+// ---- bs-gntl: the helper's own Discard gate ----
+
+fn stick_without_discard() -> SystemSnapshot {
+    let mut snap = stick();
+    for b in &mut snap.block_devices {
+        if b.name == "sdb" {
+            b.discard_max_bytes = 0;
+        }
+    }
+    snap
+}
+
+/// One job of `method` on `sdb` of `snap`; returns the first of Refused or Finished, the opener's log and the handle.
+fn run_one(snap: SystemSnapshot, method: Method) -> (HelperMsg, Vec<String>, MemHandle) {
+    let fp = fingerprint(&snap, "sdb");
+    let (dev, handle) = mem(BYTES);
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::with(vec![("sdb", dev)]);
+    let mut seen = None;
+    session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fp, method)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        loop {
+            let m = c.recv();
+            if matches!(m, HelperMsg::Refused { .. } | HelperMsg::Finished { .. }) {
+                seen = Some(m);
+                break;
+            }
+        }
+        c.send(&ClientMsg::bye());
+    });
+    (seen.unwrap(), opener.opened(), handle)
+}
+
+#[test]
+fn discard_on_a_device_without_discard_support_is_refused_before_anything_is_opened() {
+    let (msg, opened, handle) = run_one(stick_without_discard(), Method::Discard);
+    assert_eq!(msg, HelperMsg::refused(1, Refusal::DiscardUnsupported));
+    assert!(opened.is_empty(), "{opened:?}");
+    assert!(handle.ops().is_empty());
+}
+
+#[test]
+fn discard_on_a_supporting_device_and_other_methods_on_a_non_supporting_one_go_ahead() {
+    let (msg, opened, _) = run_one(stick(), Method::Discard);
+    assert!(matches!(msg, HelperMsg::Finished { .. }), "{msg:?}");
+    assert_eq!(opened, ["sdb"]);
+    let (msg, opened, handle) = run_one(stick_without_discard(), Method::Zero);
+    assert!(matches!(msg, HelperMsg::Finished { .. }), "{msg:?}");
+    assert_eq!(opened, ["sdb"]);
+    assert!(!handle.ops().is_empty());
+}

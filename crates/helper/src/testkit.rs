@@ -64,6 +64,7 @@ pub struct FileDevice {
     file: File,
     size: u64,
     sector: u32,
+    diskseq: Option<u64>,
 }
 
 impl FileDevice {
@@ -84,7 +85,12 @@ impl FileDevice {
             0xA5;
             usize::try_from(size).map_err(|_| io::ErrorKind::InvalidInput)?
         ])?;
-        Ok(Self { file, size, sector })
+        Ok(Self {
+            file,
+            size,
+            sector,
+            diskseq: None,
+        })
     }
 
     /// Opens an existing regular file. Anything else (a device node, a directory) is refused before it is
@@ -102,7 +108,15 @@ impl FileDevice {
             file,
             size: meta.len(),
             sector,
+            diskseq: None,
         })
+    }
+
+    /// Makes this stand-in report `seq` for `BLKGETDISKSEQ`.
+    #[must_use]
+    pub fn with_diskseq(mut self, seq: u64) -> Self {
+        self.diskseq = Some(seq);
+        self
     }
 }
 
@@ -142,6 +156,9 @@ impl RawDevice for FileDevice {
     fn is_gone(&self) -> bool {
         false
     }
+    fn diskseq(&self) -> io::Result<Option<u64>> {
+        Ok(self.diskseq)
+    }
 }
 
 /// Which discards a `MemDevice` supports.
@@ -175,6 +192,8 @@ pub struct Script {
     pub interrupt_first_writes: u32,
     /// A write covering `offset` sets the flag, as a user pressing cancel mid-pass would.
     pub cancel_on_write: Option<(Arc<AtomicBool>, u64)>,
+    /// What `BLKGETDISKSEQ` reports on the opened device; `None` is a device that cannot say.
+    pub diskseq: Option<u64>,
 }
 
 impl Default for Script {
@@ -191,6 +210,7 @@ impl Default for Script {
             fail_flush: false,
             interrupt_first_writes: 0,
             cancel_on_write: None,
+            diskseq: None,
         }
     }
 }
@@ -433,5 +453,9 @@ impl RawDevice for MemDevice {
 
     fn is_gone(&self) -> bool {
         self.shared.lock().unwrap().vanished
+    }
+
+    fn diskseq(&self) -> io::Result<Option<u64>> {
+        Ok(self.script.diskseq)
     }
 }

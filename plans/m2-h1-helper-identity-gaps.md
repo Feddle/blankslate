@@ -65,13 +65,13 @@ the decisions made, and the Progress checklist. Supersedes bs-3yph, bs-jbsa, bs-
 
 ## Progress
 
-- [ ] raw: `BLKGETDISKSEQ`, `RawDevice::diskseq` default, `LinuxDevice` override, SAFETY comment widened
-- [ ] testkit: `Script.diskseq`, `MemDevice` and `FileDevice` values
-- [ ] session.rs: diskseq re-check on the opened device, stale comment rewritten
-- [ ] session tests for diskseq (match, mismatch with no write, None, 0)
-- [ ] core platform: `caller_appimage` and `running_from_at` wiring
-- [ ] fake-proc tests for APPIMAGE
-- [ ] protocol: `Refusal::DiscardUnsupported`, golden, `protocol.rs` wiring
-- [ ] session.rs: Discard gate before open; session tests
-- [ ] CLI text for the new refusal, and its test
+- [x] raw: `BLKGETDISKSEQ`, `RawDevice::diskseq` default, `LinuxDevice` override, SAFETY comment widened
+- [x] testkit: `Script.diskseq`, `MemDevice` and `FileDevice` values
+- [x] session.rs: diskseq re-check on the opened device, stale comment rewritten
+- [x] session tests for diskseq (match, mismatch with no write, None, 0)
+- [x] core platform: `caller_appimage` and `running_from_at` wiring
+- [x] fake-proc tests for APPIMAGE
+- [x] protocol: `Refusal::DiscardUnsupported`, golden, `protocol.rs` wiring
+- [x] session.rs: Discard gate before open; session tests
+- [x] CLI text for the new refusal, and its test
 - [ ] `scripts/verify` green (detached, from its log); rebase onto origin/main; push to main

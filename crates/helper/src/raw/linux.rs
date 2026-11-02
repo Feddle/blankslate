@@ -20,6 +20,8 @@ const BLKDISCARD: u64 = 0x1277;
 const BLKPBSZGET: u64 = 0x127b;
 const BLKSECDISCARD: u64 = 0x127d;
 const BLKGETSIZE64: u64 = 0x8008_1272;
+/// `_IOR(0x12, 128, __u64)`, Linux 5.15 and later.
+const BLKGETDISKSEQ: u64 = 0x8008_1280;
 
 /// `O_RDWR | O_EXCL | O_DIRECT | O_CLOEXEC`: exclusive (EBUSY if mounted or claimed), unbuffered, not inherited.
 pub fn open_flags() -> i32 {
@@ -94,8 +96,8 @@ fn not_a_block_device() -> io::Error {
 
 fn ioctl_u64(file: &File, request: u64) -> io::Result<u64> {
     let mut value: u64 = 0;
-    // SAFETY: `request` is a read-only size query that writes one `u64` through the pointer, which points at a
-    // live local; the fd is valid for the lifetime of `file`.
+    // SAFETY: `request` is a read-only query (`BLKGETSIZE64` or `BLKGETDISKSEQ`) that writes one `u64` through
+    // the pointer, which points at a live local; the fd is valid for the lifetime of `file`.
     let rc = unsafe { libc::ioctl(file.as_raw_fd(), request as _, &raw mut value) };
     if rc < 0 {
         Err(io::Error::last_os_error())
@@ -200,6 +202,17 @@ impl RawDevice for LinuxDevice {
         }
     }
 
+    fn diskseq(&self) -> io::Result<Option<u64>> {
+        if !self.block {
+            return Ok(None);
+        }
+        match ioctl_u64(&self.file, BLKGETDISKSEQ) {
+            Ok(n) => Ok(Some(n)),
+            Err(e) if e.raw_os_error() == Some(libc::ENOTTY) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
     fn is_gone(&self) -> bool {
         // A removed disk reports capacity 0 (or fails the query); a regular file never goes away.
         self.block && ioctl_u64(&self.file, BLKGETSIZE64).map_or(true, |size| size == 0)
@@ -250,6 +263,14 @@ mod tests {
             dev.discard(0, 512, true).unwrap_err().kind(),
             io::ErrorKind::Unsupported
         );
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_regular_file_has_no_diskseq() {
+        let (file, path) = temp_file(4096);
+        let dev = LinuxDevice::from_file(file).unwrap();
+        assert_eq!(dev.diskseq().unwrap(), None);
         let _ = std::fs::remove_file(path);
     }
 

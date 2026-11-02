@@ -151,6 +151,10 @@ fn goldens() -> Vec<(&'static str, Msg)> {
             )),
         ),
         (
+            "refused_discard_unsupported",
+            Msg::Helper(HelperMsg::refused(8, Refusal::DiscardUnsupported)),
+        ),
+        (
             "progress",
             Msg::Helper(HelperMsg::Progress {
                 v: blankslate_core::protocol::Version,

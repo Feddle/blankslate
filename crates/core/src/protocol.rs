@@ -140,6 +140,8 @@ pub enum Refusal {
     SnapshotFailed { message: String },
     /// The device could not be opened (busy, gone, not permitted).
     OpenFailed { message: String },
+    /// A discard job on a device that, in the helper's own snapshot, cannot discard.
+    DiscardUnsupported,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -185,6 +185,11 @@ fn final_of_refusal(r: &Refusal) -> Final {
         ),
         Refusal::NotWipeable { verdict } => (Outcome::RefusedByHelper, Exit::Refused, verdict_text(verdict)),
         Refusal::Duplicate => (Outcome::RefusedByHelper, Exit::Refused, "listed twice".into()),
+        Refusal::DiscardUnsupported => (
+            Outcome::RefusedByHelper,
+            Exit::Refused,
+            "the device does not support discard".into(),
+        ),
         Refusal::Ambiguous => (
             Outcome::RefusedByHelper,
             Exit::Refused,

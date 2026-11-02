@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use blankslate_core::platform::Platform;
 use blankslate_core::protocol::{
-    self as wire, CancelTarget, ClientMsg, FrameError, HelperMsg, JobId, JobRequest, ParseError, Refusal,
+    self as wire, CancelTarget, ClientMsg, FrameError, HelperMsg, JobId, JobRequest, Method, ParseError, Refusal,
 };
 use blankslate_core::{Fingerprint, classify, discover};
 
@@ -320,20 +320,31 @@ impl<P: Platform, O: DeviceOpener, W: Write> Run<'_, '_, P, O, W> {
         let devices = discover(&snapshot);
         let i = bind(&devices, &job.fingerprint, Some(&job.kernel_name))?;
         admit(&classify(&snapshot, &devices[i]), job.spec.ack_large)?;
+        // The helper's own snapshot decides, never the caller's word: a discard on a device that cannot do one
+        // is refused before anything is opened (bs-gntl).
+        if job.spec.method == Method::Discard && !devices[i].discard_supported {
+            return Err(Refusal::DiscardUnsupported);
+        }
         let dev = self
             .session
             .opener
             .open(&devices[i].platform.kernel_name)
             .map_err(|e| Refusal::OpenFailed { message: e.to_string() })?;
         // The node may no longer be the device the snapshot described (a replug reusing the kernel name): what was
-        // opened must still have the capacity and sector size the fingerprint says, or it is dropped unwritten.
-        // A same-size replacement is caught by `diskseq` in the bind above; the window left is the one between that
-        // snapshot and this open, where `O_EXCL` is the backstop (re-check on the opened device: bs-3yph).
+        // opened must still be the device the fingerprint says, or it is dropped unwritten. The snapshot's `diskseq`
+        // catches a same-size replacement at the bind above; asking the opened device for its own `diskseq` closes
+        // the window between that snapshot and this open (bs-3yph). A device that cannot report one (`None`) or a
+        // fingerprint without one (0) falls back to capacity, sector size and `O_EXCL`.
         let fp = &job.fingerprint;
+        let seq = dev
+            .diskseq()
+            .map_err(|e| Refusal::OpenFailed { message: e.to_string() })?;
         let field = if dev.size() != fp.capacity_bytes {
             Some("capacity_bytes")
         } else if dev.logical_sector() != fp.logical_sector {
             Some("logical_sector")
+        } else if fp.diskseq != 0 && seq.is_some_and(|n| n != fp.diskseq) {
+            Some("diskseq")
         } else {
             None
         };
