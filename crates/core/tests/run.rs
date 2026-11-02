@@ -633,7 +633,10 @@ fn is_ready_and_is_broken_follow_what_happened_to_the_helper() {
     };
     session.run_batch(&plan_of(1), &mut b.ctx());
     assert!(token.is_set());
-    assert!(!session.is_ready() && !session.is_broken(), "a user cancel is not a broken helper");
+    assert!(
+        !session.is_ready() && !session.is_broken(),
+        "a user cancel is not a broken helper"
+    );
     session.close();
 }
 

@@ -138,11 +138,11 @@ running". Builders in `scenarioKit.ts`: `batchScript`, `deviceRun`, `historyReco
 ## Progress
 
 - [x] Core: `Session::is_ready`/`is_broken` with tests; `Type` derives on the wire types (decisions 2, 3)
-- [ ] `settings.rs` with tests (decision 13)
-- [ ] `wipe.rs`: `Ports`, `Wipe` state, worker thread, `BatchEvent`, coalescing sink (decisions 1, 4, 8, 9, 10, 11)
-- [ ] `wipe.rs`: `plan_batch`, `start_batch` checks, `simulate`, cancel commands, `read_history` (decisions 5, 6, 7, 12)
-- [ ] Rust unit tests for every case under Testing
-- [ ] Wiring: `lib.rs`, `build.rs`, `capabilities/default.json`, `Cargo.toml`, permission guard, regenerated bindings
+- [x] `settings.rs` with tests (decision 13)
+- [x] `wipe.rs`: `Ports`, `Wipe` state, worker thread, `BatchEvent`, coalescing sink (decisions 1, 4, 8, 9, 10, 11)
+- [x] `wipe.rs`: `plan_batch`, `start_batch` checks, `simulate`, cancel commands, `read_history` (decisions 5, 6, 7, 12)
+- [x] Rust unit tests for every case under Testing
+- [x] Wiring: `lib.rs`, `build.rs`, `capabilities/default.json`, `Cargo.toml`, permission guard, regenerated bindings
       (decision 14)
 - [ ] Frontend: `backend.ts`, `tauriBackend.ts`
 - [ ] Mock: `mockBackend.ts`, `scenarioKit.ts`, batch scenarios, Playwright smoke spec

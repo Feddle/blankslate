@@ -13,14 +13,87 @@ export const commands = {
 	 *  fresh `devices_changed`. Returns the mount points released.
 	 */
 	unmount: (byId: string) => typedError<string[], string>(__TAURI_INVOKE("unmount", { byId })),
+	/**  Takes a fresh snapshot, admits each selected device through the core's gate and keeps the plan for `start_batch`. */
+	planBatch: (byIds: string[], method: Method, verify: "none" | "sampled" | "full" | null) => typedError<BatchPlan_Serialize, PlanError>(__TAURI_INVOKE("plan_batch", { byIds, method, verify })),
+	/**
+	 *  Confirms the current plan (the core checks the typed answers) and starts it, or ends it at once if `simulate`.
+	 *  Returns the batch id that `cancel_job` and `cancel_all` take.
+	 */
+	startBatch: (planId: number, answer: string, acks: LargeAck[], simulate: boolean) => typedError<number, StartError>(__TAURI_INVOKE("start_batch", { planId, answer, acks, simulate })),
+	/**  Cancels one job of the running batch; a stale `batch_id` is ignored. */
+	cancelJob: (batchId: number, jobId: number) => __TAURI_INVOKE<void>("cancel_job", { batchId, jobId }),
+	/**  Cancels every job of the running batch; a stale `batch_id` is ignored. */
+	cancelAll: (batchId: number) => __TAURI_INVOKE<void>("cancel_all", { batchId }),
+	/**  The history, newest first, filtered by the device the user named. */
+	readHistory: (query: string) => typedError<HistoryPage_Serialize, string>(__TAURI_INVOKE("read_history", { query })),
+	getSettings: () => __TAURI_INVOKE<Loaded>("get_settings"),
+	setSettings: (settings: Settings) => typedError<null, string>(__TAURI_INVOKE("set_settings", { settings })),
 };
 
 /** Events */
 export const events = {
+	batchEvent: makeEvent<BatchEvent>("batch_event"),
 	devicesChanged: makeEvent<DevicesChanged_Deserialize>("devices_changed"),
 };
 
 /* Types */
+export type BadRange = {
+	off: number | null,
+	len: number | null,
+};
+
+/**  What a running batch tells the window, in the order things happen. Sent as the `batch_event` event. */
+export type BatchEvent = 
+/**  One more second of the grace period is starting. */
+{ event: "countdown"; seconds_left: number } | 
+/**  The grace period ran out; the helper is about to be told to start. */
+{ event: "grace_over" } | 
+/**  Everything was cancelled in the grace period; nothing was written. */
+{ event: "grace_cancelled" } | 
+/**  `Start` was sent: the wipe has begun. */
+{ event: "started" } | 
+/**  At most 10 per second per job. */
+{ event: "progress"; job_id: number; phase: Phase; done: number | null; total: number | null; speed_bps: number | null; eta_s: number | null } | 
+/**  A job ended and its history line is written. */
+{ event: "finished"; job_id: number; outcome: Outcome; reason: string | null; verify: VerifyOutcome | null; bad_ranges: BadRange[]; bytes_written: number | null; discard_secure: boolean | null } | 
+/**  The helper refused a job (comes before that job's `Finished`). */
+{ event: "refused"; job_id: number; reason: string } | 
+/**  Everything was asked to cancel. `first` is the first request; later ones mean the user is waiting. */
+{ event: "cancel_requested"; first: boolean } | 
+/**  One job was asked to cancel; it ends when the helper answers. */
+{ event: "job_cancel_requested"; job_id: number } | 
+/**  A warning outside any one job: a helper error, a failed history write. */
+{ event: "notice"; message: string } | 
+/**  The batch is over: every job has an outcome and the next batch may start. */
+{ event: "ended"; batch_id: number; broke: Broke | null } | 
+/**  A simulated batch ended at the confirmation: nothing was opened, written or recorded. */
+{ event: "simulated"; batch_id: number };
+
+/**  What `plan_batch` returns. */
+export type BatchPlan = BatchPlan_Serialize | BatchPlan_Deserialize;
+
+/**  What `plan_batch` returns. */
+export type BatchPlan_Deserialize = {
+	/**  Pass it to `start_batch`. A new plan makes older ids stale, and a started plan is used up. */
+	plan_id: number,
+	method: Method,
+	verify: Verify,
+	devices: PlannedDevice_Deserialize[],
+	methods: MethodText[],
+	flash_note: string,
+};
+
+/**  What `plan_batch` returns. */
+export type BatchPlan_Serialize = {
+	/**  Pass it to `start_batch`. A new plan makes older ids stale, and a started plan is used up. */
+	plan_id: number,
+	method: Method,
+	verify: Verify,
+	devices: PlannedDevice_Serialize[],
+	methods: MethodText[],
+	flash_note: string,
+};
+
 /**  Something the user can fix, or confirm, before the device is wipeable (PRD §5.2). Sorted and without repeats. */
 export type Block = 
 /**  The disk or a partition is mounted (not at an essential mount point, which would be `Protected`). */
@@ -29,6 +102,16 @@ export type Block =
 { block: "open_by"; processes: OpenProcess[] } | 
 /**  Over 512 GB: needs the explicit acknowledgement of PRD §5.2. */
 { block: "large_needs_ack"; capacity_bytes: number | null };
+
+/**
+ *  How a batch ended badly, for the notice on the Done screen. `None` in [`BatchEvent::Ended`] means the helper was
+ *  fine (jobs may still have failed).
+ */
+export type Broke = 
+/**  The helper could not be authorised (polkit said no or was dismissed). */
+"not_authorised" | 
+/**  The helper could not be started, died, or went quiet. */
+"helper_failed";
 
 export type Device = Device_Serialize | Device_Deserialize;
 
@@ -193,6 +276,25 @@ export type Fingerprint_Serialize = {
 	sysfs_path: string,
 };
 
+/**  What `read_history` returns. */
+export type HistoryPage = HistoryPage_Serialize | HistoryPage_Deserialize;
+
+/**  What `read_history` returns. */
+export type HistoryPage_Deserialize = {
+	/**  Newest first. */
+	records: Record_Deserialize[],
+	/**  Lines that could not be read (another schema, or damaged). */
+	skipped: number,
+};
+
+/**  What `read_history` returns. */
+export type HistoryPage_Serialize = {
+	/**  Newest first. */
+	records: Record_Serialize[],
+	/**  Lines that could not be read (another schema, or damaged). */
+	skipped: number,
+};
+
 /**  A device stacked on a disk or one of its partitions, by kernel name (`dm-0`, `md0`). */
 export type Holder = {
 	kind: HolderKind,
@@ -202,7 +304,28 @@ export type Holder = {
 /**  What sits on top of a device that is in use (PRD §5.1 rule 4). */
 export type HolderKind = "lvm" | "md" | "luks" | "device_mapper" | "other";
 
+/**  The typed text of a large device's acknowledgement. */
+export type LargeAck = {
+	job_id: number,
+	answer: string,
+};
+
+/**  What `get_settings` returns. `notice` is set only when the file exists but could not be used. */
+export type Loaded = {
+	settings: Settings,
+	notice: string | null,
+};
+
 export type Media = "usb_stick" | "sd_card" | "disk" | "optical" | "virtual";
+
+export type Method = "quick" | "zero" | "random" | "multipass" | "discard";
+
+/**  A method and the core's one-line text for it. */
+export type MethodText = {
+	method: Method,
+	name: string,
+	text: string,
+};
 
 /**  A process holding a device open, as far as the user running the tool can see (`/proc/<pid>/fd`). */
 export type OpenProcess = {
@@ -210,12 +333,40 @@ export type OpenProcess = {
 	comm: string,
 };
 
+export type Outcome = "completed" | "completed_bad_ranges" | "verify_failed" | "failed" | "cancelled" | "removed" | "unresponsive" | "refused_by_helper" | "refused_before_helper";
+
 export type Partition = {
 	name: string,
 	fs_type: string | null,
 	label: string | null,
 	capacity_bytes: number | null,
 	mount_points: string[],
+};
+
+export type Phase = { kind: "discard" } | { kind: "pass"; n: number; of: number } | { kind: "flush" } | { kind: "verify" };
+
+/**  Why `plan_batch` refused. Every variant carries the text to show. */
+export type PlanError = { kind: "nothing_selected"; message: string } | { kind: "not_connected"; by_id: string; message: string } | { kind: "not_wipeable"; by_id: string; message: string } | { kind: "discard_unsupported"; message: string } | { kind: "other"; message: string };
+
+/**  One device of a planned batch: the display data the sheet shows, as the core classified it. */
+export type PlannedDevice = PlannedDevice_Serialize | PlannedDevice_Deserialize;
+
+/**  One device of a planned batch: the display data the sheet shows, as the core classified it. */
+export type PlannedDevice_Deserialize = {
+	job_id: number,
+	device: Device_Deserialize,
+	/**  Needs the over-512 GB acknowledgement (the gate said so). */
+	large: boolean,
+	discard_supported: boolean,
+};
+
+/**  One device of a planned batch: the display data the sheet shows, as the core classified it. */
+export type PlannedDevice_Serialize = {
+	job_id: number,
+	device: Device_Serialize,
+	/**  Needs the over-512 GB acknowledgement (the gate said so). */
+	large: boolean,
+	discard_supported: boolean,
 };
 
 /**  Linux specifics the core's callers may show but never decide on. */
@@ -246,6 +397,67 @@ export type Reason = { reason: "system_disk"; mounts: string[] } | { reason: "no
 /**  An optical drive (PRD §5.2). Not a `Virtual` device: it is a real drive, just not one blankslate wipes. */
 { reason: "optical" };
 
+export type Record = Record_Serialize | Record_Deserialize;
+
+export type Record_Deserialize = {
+	schema: number,
+	job_id: number,
+	started: string,
+	ended: string,
+	display_tag: string,
+	fingerprint: Fingerprint_Deserialize,
+	method: Method,
+	verify: Verify,
+	verify_result: VerifyOutcome | null,
+	outcome: Outcome,
+	reason: string | null,
+	bytes_written: number | null,
+	bad_ranges: BadRange[],
+	discard_secure: boolean | null,
+	app_version: string,
+	hostname: string,
+};
+
+export type Record_Serialize = {
+	schema: number,
+	job_id: number,
+	started: string,
+	ended: string,
+	display_tag: string,
+	fingerprint: Fingerprint_Serialize,
+	method: Method,
+	verify: Verify,
+	verify_result: VerifyOutcome | null,
+	outcome: Outcome,
+	reason: string | null,
+	bytes_written: number | null,
+	bad_ranges: BadRange[],
+	discard_secure: boolean | null,
+	app_version: string,
+	hostname: string,
+};
+
+export type Settings = {
+	theme?: Theme,
+	method?: Method,
+	/**  `None`: the method's own default (full for zero and random, sampled for the others). */
+	verify?: Verify | null,
+	reduce_motion?: boolean,
+};
+
+/**  Why `start_batch` refused. The window branches on `kind` and shows `message`, which is the core's text. */
+export type StartError = 
+/**  The typed count or suffix does not match. The plan stays current, so the answer can be retyped. */
+{ kind: "wrong_answer"; message: string } | { kind: "missing_large_ack"; job_id: number; message: string } | { kind: "wrong_large_ack"; job_id: number; message: string } | 
+/**  An acknowledgement for a device that does not need one (or is not in the plan). */
+{ kind: "ack_not_needed"; job_id: number; message: string } | 
+/**  The plan was replaced by a newer one, or was already used. */
+{ kind: "plan_not_current"; message: string } | { kind: "wipe_running"; message: string } | 
+/**  A planned device is gone, differs or is no longer admitted. The plan is dropped. */
+{ kind: "devices_changed"; message: string } | { kind: "other"; message: string };
+
+export type Theme = "system" | "light" | "dark";
+
 export type Transport = { kind: "usb"; speed_mbps: number | null } | 
 /**  An SD card (sysfs `device/type` is `SD`). */
 { kind: "sd_mmc" } | 
@@ -259,6 +471,10 @@ export type Verdict =
 { verdict: "blocked"; blocks: Block[]; warnings: Warning[] } | 
 /**  Never, whatever the user says. */
 { verdict: "protected"; reason: Reason };
+
+export type Verify = "none" | "sampled" | "full";
+
+export type VerifyOutcome = { result: "skipped" } | { result: "passed" } | { result: "failed"; mismatched_bytes: number | null; first_offsets: (number | null)[]; unreadable: BadRange[] };
 
 export type VirtualKind = "loop" | "ram" | "zram" | "nbd" | "device_mapper" | "md" | "optical";
 

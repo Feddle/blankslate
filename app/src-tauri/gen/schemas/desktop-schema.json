@@ -177,10 +177,52 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the cancel_all command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-cancel-all",
+          "markdownDescription": "Enables the cancel_all command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the cancel_job command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-cancel-job",
+          "markdownDescription": "Enables the cancel_job command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-settings",
+          "markdownDescription": "Enables the get_settings command without any pre-configured scope."
+        },
+        {
           "description": "Enables the list_devices command without any pre-configured scope.",
           "type": "string",
           "const": "allow-list-devices",
           "markdownDescription": "Enables the list_devices command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the plan_batch command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-plan-batch",
+          "markdownDescription": "Enables the plan_batch command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the read_history command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-read-history",
+          "markdownDescription": "Enables the read_history command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-settings",
+          "markdownDescription": "Enables the set_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the start_batch command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-start-batch",
+          "markdownDescription": "Enables the start_batch command without any pre-configured scope."
         },
         {
           "description": "Enables the unmount command without any pre-configured scope.",
@@ -189,10 +231,52 @@
           "markdownDescription": "Enables the unmount command without any pre-configured scope."
         },
         {
+          "description": "Denies the cancel_all command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-cancel-all",
+          "markdownDescription": "Denies the cancel_all command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the cancel_job command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-cancel-job",
+          "markdownDescription": "Denies the cancel_job command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-settings",
+          "markdownDescription": "Denies the get_settings command without any pre-configured scope."
+        },
+        {
           "description": "Denies the list_devices command without any pre-configured scope.",
           "type": "string",
           "const": "deny-list-devices",
           "markdownDescription": "Denies the list_devices command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the plan_batch command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-plan-batch",
+          "markdownDescription": "Denies the plan_batch command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the read_history command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-read-history",
+          "markdownDescription": "Denies the read_history command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_settings command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-settings",
+          "markdownDescription": "Denies the set_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the start_batch command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-start-batch",
+          "markdownDescription": "Denies the start_batch command without any pre-configured scope."
         },
         {
           "description": "Denies the unmount command without any pre-configured scope.",
