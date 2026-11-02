@@ -114,4 +114,4 @@ in `crates/cli/tests/` or `crates/core/tests/protocol/`.
 - [x] helper tests: Cancel(All) in Planned; Cancel(Job) in Planned and unknown in Idle stay errors; fix the out-of-order list
 - [x] real-binary two-batch test in helper/tests/binary.rs; core scripted refused-whole + second batch test
 - [x] `cargo test -p blankslate-helper` green
-- [ ] `scripts/verify` green (detached), result and wall time with load average recorded
+- [x] `scripts/verify` green (detached): "verify: all green", about 865 s wall, load average 0.83 at the end (2.82 at the start; nproc 6). The wrapper wrote no exit= line (session restart); the loop suite passed 8 of 8.
