@@ -14,7 +14,7 @@ use blankslate_core::run::{
     BatchEnd, CancelToken, Cause, End, HelperLink, HistoryCfg, OpenError, RunCtx, RunEvent, Session, Sink, fail_batch,
 };
 use blankslate_core::{Error, Verdict, classify, discover};
-use common::script::{B, FakeClock, ScriptLink};
+use common::script::{B, FakeClock, PlannedCancel, ScriptLink};
 
 static COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
@@ -363,25 +363,25 @@ fn assert_cancelled_and_broken(
 
 #[test]
 fn a_reusable_session_whose_helper_exits_on_the_grace_cancel_is_broken() {
-    let (mut b, end, session, sent) = broken_by_grace_cancel(|l| l.close_on_planned_cancel = true);
+    let (mut b, end, session, sent) = broken_by_grace_cancel(|l| l.planned_cancel = PlannedCancel::Close);
     assert_cancelled_and_broken(&mut b, &end, session, &sent, "exited");
 }
 
 #[test]
 fn a_reusable_session_whose_helper_stays_silent_after_the_grace_cancel_gives_up_and_is_broken() {
-    let (mut b, end, session, sent) = broken_by_grace_cancel(|l| l.silent_on_planned_cancel = true);
+    let (mut b, end, session, sent) = broken_by_grace_cancel(|l| l.planned_cancel = PlannedCancel::Silent);
     assert_cancelled_and_broken(&mut b, &end, session, &sent, "did not answer");
 }
 
 #[test]
 fn a_reusable_session_whose_helper_reports_an_error_on_the_grace_cancel_is_broken() {
-    let (mut b, end, session, sent) = broken_by_grace_cancel(|l| l.error_on_planned_cancel = true);
+    let (mut b, end, session, sent) = broken_by_grace_cancel(|l| l.planned_cancel = PlannedCancel::Error);
     assert_cancelled_and_broken(&mut b, &end, session, &sent, "boom");
 }
 
 #[test]
 fn a_reusable_session_whose_read_fails_after_the_grace_cancel_is_broken() {
-    let (mut b, end, session, sent) = broken_by_grace_cancel(|l| l.fail_on_planned_cancel = true);
+    let (mut b, end, session, sent) = broken_by_grace_cancel(|l| l.planned_cancel = PlannedCancel::ReadFails);
     assert_cancelled_and_broken(&mut b, &end, session, &sent, "");
 }
 
