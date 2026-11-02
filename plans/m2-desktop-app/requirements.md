@@ -4,9 +4,9 @@ phase: requirements
 rig: blankslate
 rig_root: /home/noble-four/projects/blankslate
 artifact_root: /home/noble-four/projects/blankslate/plans
-status: draft
+status: approved
 created_at: '2026-11-02T14:30:00Z'
-updated_at: '2026-11-02T14:30:00Z'
+updated_at: '2026-11-02T14:09:00Z'
 ---
 
 # Requirements: M2 The desktop app
