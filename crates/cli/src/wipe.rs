@@ -11,7 +11,7 @@ use std::io::{BufRead, Write};
 use std::path::PathBuf;
 
 use blankslate_core::history::Outcome;
-use blankslate_core::jobs::{Admission, Job, Plan, PlanError, admission, plan};
+use blankslate_core::jobs::{self, Admission, Job, Plan, PlanError, admission, plan};
 use blankslate_core::platform::Platform;
 use blankslate_core::protocol::{BadRange, JobId, Method, Phase, Verify, VerifyOutcome};
 use blankslate_core::run::{
@@ -496,10 +496,7 @@ pub fn run(env: &mut Env<'_>, args: &Args) -> Exit {
         );
     }
     let method = args.method;
-    let verify = args.verify.unwrap_or(match method {
-        Method::Zero | Method::Random => Verify::Full,
-        _ => Verify::Sampled,
-    });
+    let verify = args.verify.unwrap_or(jobs::default_verify(method));
 
     // 1. Resolve, snapshot, classify.
     let snapshot = match env.platform.snapshot() {

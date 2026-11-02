@@ -8,7 +8,6 @@ use blankslate::exit::{self, Exit};
 use blankslate::link::{HelperLink, Threaded};
 use blankslate::run::{CliError, Opts, run, show, unmount};
 use blankslate::wipe::{self, Args as WipeArgs, Format, SystemClock};
-use blankslate_core::history::history_path;
 use blankslate_core::platform::spawn_helper;
 use blankslate_core::platform::{self, Platform};
 use blankslate_core::protocol::{Method, Verify};
@@ -134,21 +133,6 @@ enum FormatArg {
     Exfat,
 }
 
-fn history_file() -> Option<PathBuf> {
-    history_path(
-        std::env::var("XDG_DATA_HOME").ok().as_deref(),
-        std::env::var("HOME").ok().as_deref(),
-    )
-}
-
-fn hostname() -> String {
-    std::fs::read_to_string("/proc/sys/kernel/hostname")
-        .map(|s| s.trim().to_string())
-        .ok()
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "unknown".into())
-}
-
 fn wipe_command(args: &WipeArgs) -> ExitCode {
     let cancel = CancelToken::new();
     if let Err(e) = blankslate::cancel::install(&cancel) {
@@ -156,6 +140,7 @@ fn wipe_command(args: &WipeArgs) -> ExitCode {
         return ExitCode::from(Exit::Discovery.code());
     }
     let platform = platform::current();
+    let cfg = blankslate_core::run::HistoryCfg::from_env(env!("CARGO_PKG_VERSION"));
     let stdin = std::io::stdin();
     let mut env = wipe::Env {
         platform: &platform,
@@ -167,8 +152,8 @@ fn wipe_command(args: &WipeArgs) -> ExitCode {
         out_tty: std::io::stdout().is_terminal(),
         out: &mut std::io::stdout().lock(),
         err: &mut std::io::stderr().lock(),
-        history: history_file(),
-        hostname: hostname(),
+        history: cfg.path,
+        hostname: cfg.hostname,
         grace_secs: 5,
     };
     ExitCode::from(wipe::run(&mut env, args).code())
@@ -261,7 +246,9 @@ fn main() -> ExitCode {
         }),
         Some(Command::History { json, device }) => ExitCode::from(
             blankslate::history_cmd::run(
-                history_file().as_deref(),
+                blankslate_core::run::HistoryCfg::from_env(env!("CARGO_PKG_VERSION"))
+                    .path
+                    .as_deref(),
                 json,
                 device.as_deref(),
                 &mut std::io::stdout().lock(),

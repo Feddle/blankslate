@@ -173,3 +173,12 @@ fn history_matches_tag_suffix_serial_and_by_id_but_not_kernel_names() {
         assert!(!history::matches(&r, q), "{q}");
     }
 }
+
+#[test]
+fn the_default_verify_follows_the_method() {
+    use blankslate_core::jobs::default_verify;
+    assert_eq!(default_verify(Method::Zero), Verify::Full);
+    assert_eq!(default_verify(Method::Random), Verify::Full);
+    assert_eq!(default_verify(Method::Quick), Verify::Sampled);
+    assert_eq!(default_verify(Method::Multipass), Verify::Sampled);
+}

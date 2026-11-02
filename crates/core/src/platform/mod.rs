@@ -20,6 +20,16 @@ pub use spawn::{
     HELPER_INSTALL_PATH, HelperConn, HelperRx, HelperTx, Launch, is_not_authorised, launch_plan, spawn_helper,
 };
 
+/// The machine's host name for the history header, `"unknown"` when it cannot be read.
+#[must_use]
+pub fn hostname() -> String {
+    std::fs::read_to_string("/proc/sys/kernel/hostname")
+        .map(|s| s.trim().to_string())
+        .ok()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "unknown".into())
+}
+
 /// The platform this build runs on.
 #[cfg(target_os = "linux")]
 #[must_use]

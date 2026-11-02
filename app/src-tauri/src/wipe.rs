@@ -414,15 +414,6 @@ pub fn shutdown(wipe: &Wipe, deadline: Duration) -> bool {
 // ---------------------------------------------------------------------------------------------------------------
 // plan_batch
 
-/// The verify level a method gets when none is chosen (PRD §13.3), the CLI's rule.
-#[must_use]
-pub fn default_verify(method: Method) -> Verify {
-    match method {
-        Method::Zero | Method::Random => Verify::Full,
-        _ => Verify::Sampled,
-    }
-}
-
 fn snapshot_error(e: &Error) -> String {
     format!("Could not read the system: {e}")
 }
@@ -472,7 +463,7 @@ pub fn plan_batch(
         }
         picked.push((device, verdict));
     }
-    let verify = verify.unwrap_or_else(|| default_verify(method));
+    let verify = verify.unwrap_or_else(|| jobs::default_verify(method));
     let refs: Vec<(&Device, &Verdict)> = picked.iter().map(|(d, v)| (*d, v)).collect();
     let plan = jobs::plan(&refs, method, verify).map_err(|e| match e {
         jobs::PlanError::DiscardUnsupported { .. } => PlanError::DiscardUnsupported { message: e.to_string() },
@@ -587,13 +578,15 @@ pub fn start_batch(
     acks: &[LargeAck],
     simulate: bool,
 ) -> Result<u32, StartError> {
-    if wipe.is_shut_down() {
-        return Err(StartError::Other {
-            message: "The app is closing.".into(),
-        });
-    }
     let (batch_id, plan, token) = {
         let mut inner = wipe.shared.lock();
+        // Checked under the lock that sets `running`, and `shutdown` sets the flag under the same lock: a start that
+        // gets here either sees the flag or has `running` set before `shutdown` looks at it.
+        if wipe.is_shut_down() {
+            return Err(StartError::Other {
+                message: "The app is closing.".into(),
+            });
+        }
         match inner.plan.as_ref() {
             Some(s) if s.plan_id == plan_id => {}
             _ => return Err(StartError::not_current()),
@@ -830,10 +823,45 @@ fn serve(shared: &Shared, rx: &Receiver<Work>) {
     let mut session: Option<Session> = None;
     while let Ok(work) = rx.recv() {
         let Work::Batch(b) = work else { break };
-        let result = catch_unwind(AssertUnwindSafe(|| run_one(&mut session, &b)));
+        // Which jobs have had their `Finished` go out, so a panic can settle the rest.
+        let settled: Arc<Mutex<Vec<u32>>> = Arc::default();
+        let mut tracked = b.ports.clone();
+        let (inner_emit, seen) = (Arc::clone(&b.ports.emit), Arc::clone(&settled));
+        tracked.emit = Arc::new(move |e| {
+            if let BatchEvent::Finished { job_id, .. } = &e {
+                seen.lock().unwrap_or_else(PoisonError::into_inner).push(*job_id);
+            }
+            inner_emit(e);
+        });
+        let run = Batch {
+            id: b.id,
+            plan: b.plan.clone(),
+            token: b.token.clone(),
+            ports: tracked,
+        };
+        let result = catch_unwind(AssertUnwindSafe(|| run_one(&mut session, &run)));
         let broke = result.unwrap_or_else(|_| {
-            // A panic in the driver: the helper's state is unknown. Drop the session (which ends the helper).
+            // A panic in the driver: the helper's state is unknown. Drop the session (which ends the helper), and give
+            // every job that has no outcome yet a failed one, so the window does not show it running for ever.
             session = None;
+            let done = settled.lock().unwrap_or_else(PoisonError::into_inner).clone();
+            let open: Vec<u32> = b.plan.jobs.iter().map(|j| j.job_id).filter(|id| !done.contains(id)).collect();
+            if !open.is_empty() {
+                (b.ports.emit)(BatchEvent::Notice {
+                    message: "The wipe stopped unexpectedly; the jobs still open were marked failed and no history was written for them.".into(),
+                });
+            }
+            for job_id in open {
+                (b.ports.emit)(BatchEvent::Finished {
+                    job_id,
+                    outcome: Outcome::Failed,
+                    reason: Some("The wipe stopped unexpectedly.".into()),
+                    verify: None,
+                    bad_ranges: vec![],
+                    bytes_written: 0,
+                    discard_secure: None,
+                });
+            }
             Some(Broke::HelperFailed)
         });
         // Order matters: the flag is cleared before `ended` goes out, so the window may start the next batch at once.

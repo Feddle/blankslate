@@ -422,14 +422,6 @@ fn plan_batch_returns_the_cores_display_data_and_texts() {
 }
 
 #[test]
-fn the_default_verify_follows_the_method() {
-    assert_eq!(default_verify(Method::Zero), Verify::Full);
-    assert_eq!(default_verify(Method::Random), Verify::Full);
-    assert_eq!(default_verify(Method::Quick), Verify::Sampled);
-    assert_eq!(default_verify(Method::Multipass), Verify::Sampled);
-}
-
-#[test]
 fn plan_batch_refuses_what_the_core_refuses() {
     let b = Bench::new(TWO, &[Mode::Done]);
     let plan = |ids: &[&str], m| {
@@ -765,6 +757,55 @@ fn a_panic_in_the_worker_still_ends_the_batch_and_clears_the_flag() {
     start_batch(&b.wipe, &ports, plan.plan_id, "2", &[], false).unwrap();
     assert_eq!(b.wait_ended(0), Some(Broke::HelperFailed));
     assert!(!b.wipe.is_running());
+}
+
+#[test]
+fn a_panic_mid_batch_gives_every_unsettled_job_a_failed_outcome() {
+    static BOOM: AtomicUsize = AtomicUsize::new(0);
+    let b = Bench::with_snapshot(fixture(TWO), &[Mode::Hang], |e| {
+        let first_start = matches!(e, BatchEvent::Started) && BOOM.fetch_add(1, Ordering::SeqCst) == 0;
+        assert!(!first_start, "boom mid-batch");
+    });
+    let plan = b.plan(2);
+    start_batch(&b.wipe, &b.ports, plan.plan_id, "2", &[], false).unwrap();
+    assert_eq!(b.wait_ended(0), Some(Broke::HelperFailed));
+    assert!(!b.wipe.is_running());
+    let events = b.events.lock().unwrap().clone();
+    let mut failed: Vec<u32> = events
+        .iter()
+        .filter_map(|e| match e {
+            BatchEvent::Finished {
+                job_id,
+                outcome: Outcome::Failed,
+                ..
+            } => Some(*job_id),
+            _ => None,
+        })
+        .collect();
+    failed.sort_unstable();
+    assert_eq!(failed, vec![1, 2], "one failed Finished per job, none missing");
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, BatchEvent::Notice { message } if message.contains("no history"))),
+        "the notice says no history was written"
+    );
+}
+
+#[test]
+fn a_start_that_meets_shutdown_while_waiting_for_the_lock_does_not_run() {
+    let b = Bench::new(TWO, &[Mode::Done]);
+    let plan = b.plan(2);
+    let guard = b.wipe.shared.lock();
+    let (wipe, ports, id) = (Arc::clone(&b.wipe), b.ports.clone(), plan.plan_id);
+    let t = thread::spawn(move || start_batch(&wipe, &ports, id, "2", &[], false));
+    thread::sleep(Duration::from_millis(150));
+    // What `shutdown` does once nothing runs: set the flag while holding the lock.
+    b.wipe.force_shut_down();
+    drop(guard);
+    assert!(matches!(t.join().unwrap(), Err(StartError::Other { .. })));
+    assert!(!b.wipe.is_running());
+    assert_eq!(b.spawner.calls.load(Ordering::SeqCst), 0, "no helper was started");
 }
 
 #[test]

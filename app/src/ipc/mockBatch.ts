@@ -84,6 +84,8 @@ interface JobState {
 
 interface Running {
   batchId: number;
+  method: Method;
+  verify: Verify;
   jobs: JobState[];
   timer: ReturnType<typeof setTimeout> | null;
   tripped: boolean;
@@ -178,7 +180,7 @@ export class MockBatches {
       setTimeout(() => this.emit({ event: "simulated", batch_id: batchId }), 0);
       return batchId;
     }
-    this.running = { batchId, jobs: [], timer: null, tripped: false, trippedFirst: false };
+    this.running = { batchId, method: plan.method, verify: plan.verify, jobs: [], timer: null, tripped: false, trippedFirst: false };
     const run = this.running;
     run.jobs = plan.devices.map((d) => {
       const entry = this.entries().find((e) => e.device.fingerprint.sysfs_path === d.device.fingerprint.sysfs_path) ?? {
@@ -357,8 +359,8 @@ export class MockBatches {
       ended: now,
       display_tag: j.entry.device.display_tag,
       fingerprint: structuredClone(j.entry.device.fingerprint) as Record_Serialize["fingerprint"],
-      method: "zero",
-      verify: "full",
+      method: this.running?.method ?? "zero",
+      verify: this.running?.verify ?? "full",
       verify_result: verify,
       outcome,
       reason,

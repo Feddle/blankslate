@@ -143,6 +143,21 @@ pub struct HistoryCfg {
     pub app_version: String,
 }
 
+impl HistoryCfg {
+    /// The history of the current user on this machine: the XDG path, the host name, and the caller's version.
+    #[must_use]
+    pub fn from_env(app_version: &str) -> Self {
+        Self {
+            path: history::history_path(
+                std::env::var("XDG_DATA_HOME").ok().as_deref(),
+                std::env::var("HOME").ok().as_deref(),
+            ),
+            hostname: crate::platform::hostname(),
+            app_version: app_version.to_string(),
+        }
+    }
+}
+
 /// Appends one job's record. `Err` is the notice to show: the wipe has already happened, so a failed write only warns.
 ///
 /// # Errors

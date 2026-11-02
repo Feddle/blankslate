@@ -8,7 +8,6 @@ mod wipe;
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 
-use blankslate_core::history;
 use blankslate_core::platform::{Platform, WatchHandle, current, spawn_helper};
 use blankslate_core::run::{HelperLink, HistoryCfg, SystemClock, Threaded};
 use blankslate_core::unmount::{UnmountError, unmount_device};
@@ -101,16 +100,7 @@ fn real_ports(app: &tauri::AppHandle) -> Ports {
 }
 
 fn history_cfg() -> HistoryCfg {
-    HistoryCfg {
-        path: history::history_path(
-            std::env::var("XDG_DATA_HOME").ok().as_deref(),
-            std::env::var("HOME").ok().as_deref(),
-        ),
-        hostname: std::fs::read_to_string("/proc/sys/kernel/hostname")
-            .map(|h| h.trim().to_string())
-            .unwrap_or_default(),
-        app_version: env!("CARGO_PKG_VERSION").to_string(),
-    }
+    HistoryCfg::from_env(env!("CARGO_PKG_VERSION"))
 }
 
 /// Takes a fresh snapshot, admits each selected device through the core's gate and keeps the plan for `start_batch`.
@@ -168,14 +158,14 @@ fn read_history(query: String) -> Result<HistoryPage, String> {
     wipe::read_history(&history_cfg(), &query)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 #[specta::specta]
 fn get_settings() -> Loaded {
     settings::load(settings::env_path().as_deref())
 }
 
 #[allow(clippy::needless_pass_by_value)]
-#[tauri::command]
+#[tauri::command(async)]
 #[specta::specta]
 fn set_settings(settings: Settings) -> Result<(), String> {
     settings::save(settings::env_path().as_deref(), &settings)

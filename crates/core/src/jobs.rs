@@ -6,6 +6,16 @@
 use crate::model::{Block, Device, Fingerprint, Verdict};
 use crate::protocol::{JobId, JobRequest, Method, Verify};
 
+/// The verify level a method gets when none is chosen (PRD §13.3): full for the methods that write everything,
+/// sampled for the rest. The CLI and the app both take it from here.
+#[must_use]
+pub fn default_verify(method: Method) -> Verify {
+    match method {
+        Method::Zero | Method::Random => Verify::Full,
+        _ => Verify::Sampled,
+    }
+}
+
 /// What a verdict means for a wipe request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Admission {
