@@ -130,5 +130,5 @@ design leaves open, the decisions made here, and the Progress checklist. Main is
 - [x] `CliSink` + `run_exit`; `wipe.rs` reduced to args, resolution, prompts, rendering; `main.rs` opens/runs/closes
 - [x] Test harness moved to `core/tests/common/script.rs`; CLI harness includes it
 - [x] `core/tests/run.rs` scenarios (list above)
-- [ ] `scripts/verify` green; diff shows no edited expected output in `crates/cli/tests/`
+- [x] `scripts/verify` green; diff shows no edited expected output in `crates/cli/tests/`
 - [ ] Rebase onto origin/main, push (landing, per the flow's later steps)
