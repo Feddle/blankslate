@@ -15,19 +15,20 @@ created_beads_at: '2026-11-02T15:21:44Z'
 # Tasks: M2 The desktop app
 
 There is one convoy, **M2 — The desktop app**, with 9 beads. Each bead's design is in `implementation-plan.md`, under
-the section with the same key. Four open beads are folded in:
+the section with the same key. Five open beads are folded in:
 
 | Open bead | Folded into | Closed |
 |---|---|---|
 | bs-3yph | H1 | when H1 is created |
 | bs-jbsa | H1 | when H1 is created |
+| bs-gntl | H1 | when folded in (operator 2026-11-02) |
 | bs-ranv | X | by X, with the real-stick result |
 | bs-szur | X | by X, with the card-swap result |
 
 | Key | Bead | Depends on | Group |
 |---|---|---|---|
 | D1 | The run driver moves into the core; the CLI's output does not change | — | 1 |
-| H1 | Helper: `diskseq` on the opened device (bs-3yph), the AppImage caller (bs-jbsa) | — | 1 |
+| H1 | Helper: `diskseq` on the opened device (bs-3yph), the AppImage caller (bs-jbsa), Discard gate (bs-gntl) | — | 1 |
 | P1 | `scripts/host/install-helper` and the release build recipe | — | 1 |
 | H2 | Helper serves several batches in one session | D1, H1 | 2 |
 | A1 | App backend (commands, `batch_event`, settings, history) and the mock backend | D1, H2 | 3 |
@@ -66,7 +67,7 @@ convoys:
       real devices; real sticks wipe in parallel from the CLI with full verify through pkexec and the installed
       helper; Playwright covers every screen; the operator signs off the look. Operator decisions 2026-11-02: USB
       passthrough for real devices; the helper is installed by hand with sudo; the look is signed off only at the
-      exit; the helper serves several batches per session; one batch at a time. Folds in bs-3yph, bs-jbsa (H1),
+      exit; the helper serves several batches per session; one batch at a time. Folds in bs-3yph, bs-jbsa, bs-gntl (H1),
       bs-ranv and bs-szur (X).
     beads:
       - key: D1
@@ -114,13 +115,13 @@ convoys:
         verification: ["cargo test -p blankslate-core", "cargo test -p blankslate", "scripts/verify"]
 
       - key: H1
-        title: "Helper identity gaps — BLKGETDISKSEQ re-check on the opened device (bs-3yph), APPIMAGE from the caller's environ (bs-jbsa)"
+        title: "Helper identity gaps — BLKGETDISKSEQ re-check on the opened device (bs-3yph), APPIMAGE from the caller's environ (bs-jbsa), Discard gate (bs-gntl)"
         type: feature
         priority: 1
         description: |
           Close the last windows between "the device you confirmed" and "the device that is written". The design is
           in plans/m2-desktop-app/implementation-plan.md section "H1". The spec is PRD §4.2, §5.1 rules 4 and 7, and
-          requirements story 7. Supersedes bs-3yph and bs-jbsa.
+          requirements story 7. Supersedes bs-3yph, bs-jbsa and bs-gntl.
 
           - bs-3yph:
             - crates/helper/src/raw/linux.rs: BLKGETDISKSEQ = 0x8008_1280 (_IOR(0x12, 128, __u64)) through
@@ -139,13 +140,18 @@ convoys:
               None, or 0 in the fingerprint, keeps today's behaviour;
             - running_from_at with a fake proc root: APPIMAGE on a stick's partition gives RunningFrom; an environ
               without it changes nothing.
+          - bs-gntl: session.rs open_job, after bind and admit and before opening, refuses a Method::Discard job on a
+            device whose own-snapshot discard_supported is false with a new Refusal::DiscardUnsupported
+            ("discard_unsupported"); protocol v1 golden refused_discard_unsupported.json; CLI text for it; session
+            tests (refused with nothing opened or written; supporting device and other methods go ahead).
 
           No new dependencies.
         acceptance_criteria:
           - "a diskseq mismatch on the opened device is refused as fingerprint_differs (diskseq) before any write, tested on MemDevice"
           - "a caller whose environ holds APPIMAGE on a stick makes that stick RunningFrom, tested with a fake proc root"
+          - "Discard for a device whose own snapshot lacks discard support is refused as discard_unsupported before anything is opened, tested in session tests; the new refusal has a protocol v1 golden"
           - "unsafe stays only in crates/helper/src/raw/linux.rs; scripts/verify (with the loop suite) is green"
-        files: [crates/helper/src/raw/linux.rs, crates/helper/src/raw/mod.rs, crates/helper/src/testkit.rs, crates/helper/src/session.rs, crates/helper/tests/session.rs, crates/core/src/platform/linux.rs]
+        files: [crates/helper/src/raw/linux.rs, crates/helper/src/raw/mod.rs, crates/helper/src/testkit.rs, crates/helper/src/session.rs, crates/helper/tests/session.rs, crates/core/src/platform/linux.rs, crates/core/src/protocol.rs, crates/core/tests/protocol.rs, crates/core/tests/protocol/]
         verification: ["cargo test -p blankslate-helper", "cargo test -p blankslate-core", "scripts/verify"]
 
       - key: P1
@@ -450,7 +456,7 @@ convoys:
 |---|---|---|---|
 | M2 | convoy | bs-ukzy | M2 — The desktop app: erase sheet, live parallel progress, done, history, settings; real sticks from the CLI and the app |
 | D1 | bead | bs-jhxy | Run driver into the core — Session/run_batch/Sink, per-job cancel, confirm checks and texts; CLI renders it with unchanged output |
-| H1 | bead | bs-980h | Helper identity gaps — BLKGETDISKSEQ re-check on the opened device (bs-3yph), APPIMAGE from the caller's environ (bs-jbsa) |
+| H1 | bead | bs-980h | Helper identity gaps — BLKGETDISKSEQ re-check on the opened device (bs-3yph), APPIMAGE from the caller's environ (bs-jbsa), Discard gate (bs-gntl) |
 | P1 | bead | bs-t70y | scripts/host/install-helper (install, uninstall, check; refuses test-devices builds) and the release build recipe |
 | H2 | bead | bs-5uxc | Helper serves several batches in one session — Done back to Idle, fresh snapshot per Plan, still one batch at a time |
 | A1 | bead | bs-16ge | App backend — plan_batch/start_batch/cancel_*/read_history/settings commands, batch_event, permissions, bindings; mock backend batch scripts |

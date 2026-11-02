@@ -159,7 +159,7 @@ The aim is one implementation of "confirm, ask the helper, count down, start, fo
     - two `run_batch` calls on one `Session`, against a script that answers both.
 - **Dependencies:** none.
 
-### H1 — The helper closes the last identity gaps (PRD §4.2, §5.1.4, §5.1.7; bs-3yph, bs-jbsa; story 7)
+### H1 — The helper closes the last identity gaps (PRD §4.2, §5.1.4, §5.1.7; bs-3yph, bs-jbsa, bs-gntl; story 7)
 
 - **bs-3yph:**
   - `raw/linux.rs` gets `BLKGETDISKSEQ = 0x8008_1280` (`_IOR(0x12, 128, __u64)`) and a `diskseq()` read through
@@ -178,6 +178,16 @@ The aim is one implementation of "confirm, ask the helper, count down, start, fo
   - An unreadable environ or a missing file is skipped, as for other callers. Only `/proc/self/exe` is mandatory.
   - Tests use `running_from_at` with a fake proc root: an environ with `APPIMAGE` on a stick's partition makes the
     stick `Protected: running from`; an environ without it changes nothing.
+- **bs-gntl** (operator 2026-11-02):
+  - The CLI already refuses discard where `Device.discard_supported` is false (bs-a2g7), but the helper's own gate
+    does not re-check it. In `open_job`, after `bind` and `admit` and before the device is opened, a job whose
+    method is `Method::Discard` on a device whose `discard_supported` is false in the helper's own snapshot gets
+    a new `Refusal::DiscardUnsupported` (wire `"refusal": "discard_unsupported"`), with nothing opened or written.
+  - The new variant gets a protocol v1 golden, `crates/core/tests/protocol/refused_discard_unsupported.json`, wired
+    into `crates/core/tests/protocol.rs` beside the other refusals. Callers that render refusals (the CLI) get a
+    plain text for it.
+  - Tests in `crates/helper/tests/session.rs`: Discard on a device without discard support is refused and nothing
+    is opened or written; Discard on a supporting device and other methods on a non-supporting one go ahead.
 - **Dependencies:** none.
 
 ### H2 — The helper serves several batches in one session (PRD §3.1; story 2, operator 2026-11-02)
