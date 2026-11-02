@@ -194,6 +194,8 @@ pub struct Script {
     pub cancel_on_write: Option<(Arc<AtomicBool>, u64)>,
     /// What `BLKGETDISKSEQ` reports on the opened device; `None` is a device that cannot say.
     pub diskseq: Option<u64>,
+    /// `BLKGETDISKSEQ` fails with an I/O error instead of answering.
+    pub diskseq_fails: bool,
 }
 
 impl Default for Script {
@@ -211,6 +213,7 @@ impl Default for Script {
             interrupt_first_writes: 0,
             cancel_on_write: None,
             diskseq: None,
+            diskseq_fails: false,
         }
     }
 }
@@ -456,6 +459,9 @@ impl RawDevice for MemDevice {
     }
 
     fn diskseq(&self) -> io::Result<Option<u64>> {
+        if self.script.diskseq_fails {
+            return Err(io::Error::other("diskseq query failed"));
+        }
         Ok(self.script.diskseq)
     }
 }

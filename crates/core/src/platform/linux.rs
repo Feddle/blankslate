@@ -118,6 +118,14 @@ fn caller_appimage(proc: &Path, ppid: u32) -> Option<(u64, PathBuf)> {
         .find_map(|entry| entry.strip_prefix(b"APPIMAGE="))
         .filter(|v| !v.is_empty())?;
     let path = PathBuf::from(std::ffi::OsStr::from_bytes(value));
+    // A relative value means relative to the caller's working directory, not the helper's: resolve it through
+    // `<proc>/<ppid>/cwd`, which `stat` follows. An unreadable cwd leaves it unresolved and skipped.
+    let path = if path.is_relative() {
+        // Canonical, so the path names the file itself and not a route through `<proc>`.
+        fs::canonicalize(proc.join(ppid.to_string()).join("cwd").join(path)).ok()?
+    } else {
+        path
+    };
     Some((fs::metadata(&path).ok()?.dev(), path))
 }
 
@@ -797,6 +805,67 @@ garbage line
         // Only a caller that was asked for counts.
         let plain = LinuxPlatform::default();
         assert_eq!(plain.running_from_at(&dir, 4242, &mounts, &[]).unwrap(), none);
+        // A relative APPIMAGE is the caller's: it is resolved against that process's cwd, not the helper's.
+        let cwd = dir.join("4246");
+        fs::create_dir_all(&cwd).unwrap();
+        fs::write(dir.join("4246").join("environ"), b"APPIMAGE=stick/app.AppImage\0").unwrap();
+        std::os::unix::fs::symlink(&dir, cwd.join("cwd")).unwrap();
+        let rel = helper.running_from_at(&dir, 4246, &mounts, &[]).unwrap();
+        assert!(rel.contains(&"8:99".to_string()), "{rel:?}");
+        // Without a readable cwd it is skipped, never looked up against the helper's own directory.
+        fs::create_dir_all(dir.join("4247")).unwrap();
+        fs::write(dir.join("4247").join("environ"), b"APPIMAGE=stick/app.AppImage\0").unwrap();
+        assert_eq!(helper.running_from_at(&dir, 4247, &mounts, &[]).unwrap(), none);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_stick_holding_the_callers_appimage_is_protected_as_running_from() {
+        let dir = std::env::temp_dir().join(format!("bs-jbsa-classify-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let stick = dir.join("stick");
+        fs::create_dir_all(&stick).unwrap();
+        let image = stick.join("app.AppImage");
+        fs::write(&image, b"").unwrap();
+        fs::create_dir_all(dir.join("4242")).unwrap();
+        fs::write(
+            dir.join("4242").join("environ"),
+            format!("APPIMAGE={}\0", image.display()),
+        )
+        .unwrap();
+        // The fixture's stick partition is 8:17; the image's file system stands in for it through its mount point.
+        let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+        let text = fs::read_to_string(root.join("../../fixtures/snapshots/usb-stick-mounted.json")).unwrap();
+        let mut snap: SystemSnapshot = serde_json::from_str(&text).unwrap();
+        let mut mounts = snap.mounts.clone();
+        for m in &mut mounts {
+            if m.major_minor == "8:17" {
+                m.mount_point = stick.to_str().unwrap().into();
+            }
+        }
+        let verdict = |snap: &SystemSnapshot| {
+            let devices = crate::discover(snap);
+            let sdb = devices.iter().find(|d| d.platform.kernel_name == "sdb").unwrap();
+            crate::classify(snap, sdb)
+        };
+        let helper = LinuxPlatform::default().with_caller();
+        snap.running_from = helper
+            .running_from_at(&dir, 4299, &mounts, &snap.block_devices)
+            .unwrap();
+        assert!(
+            !matches!(verdict(&snap), crate::model::Verdict::Protected { .. }),
+            "{:?}",
+            verdict(&snap)
+        );
+        snap.running_from = helper
+            .running_from_at(&dir, 4242, &mounts, &snap.block_devices)
+            .unwrap();
+        assert_eq!(
+            verdict(&snap),
+            crate::model::Verdict::Protected {
+                reason: crate::model::Reason::RunningFrom
+            }
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
