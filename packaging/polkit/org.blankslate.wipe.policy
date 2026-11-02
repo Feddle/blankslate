@@ -2,7 +2,7 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <!--
-  Reference file for the packager (PRD 3.1). Nothing in this repository installs it.
+  Reference file for the packager (PRD 3.1). The operator installs it by hand with scripts/host/install-helper.
   Install to /usr/share/polkit-1/actions/ together with the helper at the path below.
   blankslate runs `pkexec /usr/libexec/blankslate/blankslate-helper`; this action is what pkexec asks for.
 -->

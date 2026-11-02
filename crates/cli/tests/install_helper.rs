@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 const MARKER: &str = "BLANKSLATE_TEST_DEVICES_BUILD";
 const DIRECT_SPAWN: &str = "BLANKSLATE_HELPER";
-const HELPER_DEST: &str = "/usr/libexec/blankslate/blankslate-helper";
+const HELPER_DEST: &str = blankslate_core::platform::HELPER_INSTALL_PATH;
 
 fn script() -> PathBuf {
     PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../scripts/host/install-helper")
@@ -152,4 +152,38 @@ fn install_and_uninstall_refuse_without_root() {
         before,
         "a refused run touched {HELPER_DEST}"
     );
+}
+
+#[test]
+fn the_scripts_helper_dest_is_the_path_pkexec_launches() {
+    let text = std::fs::read_to_string(script()).unwrap();
+    assert!(
+        text.lines().any(|l| l == format!("HELPER_DEST={HELPER_DEST}")),
+        "install-helper's HELPER_DEST differs from spawn.rs HELPER_INSTALL_PATH ({HELPER_DEST})"
+    );
+}
+
+#[test]
+fn check_refuses_the_real_test_devices_helper() {
+    // The debug build holds the marker (scripts/verify builds it before this runs); a renamed marker fails here.
+    let exe = std::env::current_exe().unwrap();
+    let Some(helper) = exe
+        .parent()
+        .and_then(|p| p.parent())
+        .map(|p| p.join("blankslate-helper"))
+    else {
+        return;
+    };
+    if !helper.exists() {
+        eprintln!("skipped: no debug helper at {}", helper.display());
+        return;
+    }
+    let data = std::fs::read(&helper).unwrap();
+    if !data.windows(MARKER.len()).any(|w| w == MARKER.as_bytes()) {
+        eprintln!("skipped: {} is not a test-devices build", helper.display());
+        return;
+    }
+    let out = run(&["check".as_ref(), helper.as_ref()]);
+    assert_eq!(code(&out), 1, "{}", stderr(&out));
+    assert!(stderr(&out).contains(MARKER), "{}", stderr(&out));
 }

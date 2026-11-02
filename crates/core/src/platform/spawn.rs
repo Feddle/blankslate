@@ -1,5 +1,6 @@
 //! Starting the helper (PRD §3.1): `pkexec` on the fixed install path. The polkit action that authorises it is the
-//! reference file `packaging/polkit/org.blankslate.wipe.policy`; nothing here installs it.
+//! reference file `packaging/polkit/org.blankslate.wipe.policy`; only `scripts/host/install-helper` (run by the operator
+//! with sudo) installs it.
 //!
 //! A `test-devices` build (PRD §11) may instead run the helper as the user, from `$BLANKSLATE_HELPER` or beside the
 //! running executable. That path is compiled out of every other build, and tests check it.

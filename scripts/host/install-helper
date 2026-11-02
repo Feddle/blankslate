@@ -48,11 +48,21 @@ case $cmd in
     ;;
   install)
     [[ $# -eq 2 ]] || usage
-    scan "$2"
+    [[ -f $2 && -r $2 ]] || { echo "install-helper: cannot read $2" >&2; exit 2; }
+    # Scan one private copy and install that same copy: the file named on the command line (in a user-writable
+    # target dir) can change between a scan and a copy, so the scanned bytes are the installed bytes.
+    work=$(mktemp -d)
+    trap 'rm -rf -- "$work"' EXIT
+    cp -- "$2" "$work/helper"
+    scan "$work/helper"
     need_root install
     [[ -f $POLICY_SRC ]] || { echo "install-helper: missing $POLICY_SRC" >&2; exit 2; }
-    install -D -o root -g root -m 0755 -- "$2" "$HELPER_DEST"
-    install -D -o root -g root -m 0644 -- "$POLICY_SRC" "$POLICY_DEST"
+    install -D -o root -g root -m 0755 -- "$work/helper" "$HELPER_DEST"
+    if ! install -D -o root -g root -m 0644 -- "$POLICY_SRC" "$POLICY_DEST"; then
+      rm -f -- "$HELPER_DEST"
+      echo "install-helper: installing $POLICY_DEST failed; removed $HELPER_DEST again, nothing is installed" >&2
+      exit 1
+    fi
     echo "installed $HELPER_DEST"
     echo "installed $POLICY_DEST"
     echo "sha256 $(sha256sum -- "$HELPER_DEST" | cut -d' ' -f1)"
@@ -60,10 +70,15 @@ case $cmd in
   uninstall)
     [[ $# -eq 1 ]] || usage
     need_root uninstall
-    rm -f -- "$HELPER_DEST" "$POLICY_DEST"
+    for f in "$HELPER_DEST" "$POLICY_DEST"; do
+      if [[ -e $f ]]; then
+        rm -f -- "$f"
+        echo "removed $f"
+      else
+        echo "absent  $f"
+      fi
+    done
     rmdir -- "$(dirname "$HELPER_DEST")" 2>/dev/null || true
-    echo "removed $HELPER_DEST"
-    echo "removed $POLICY_DEST"
     ;;
   *) usage ;;
 esac
