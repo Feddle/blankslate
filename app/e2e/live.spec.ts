@@ -234,6 +234,8 @@ async function installTauriStub(page: Page, options: StubOptions) {
           if (opts.listError !== undefined) throw opts.listError;
           return opts.list;
         }
+        // main.ts reads the settings before the first paint.
+        if (cmd === "get_settings") return { settings: {}, notice: null };
         if (cmd === "plugin:event|listen") {
           stub.listenedEvent = args.event;
           stub.handlerId = args.handler;
@@ -258,7 +260,7 @@ test.describe("tauriBackend", () => {
     await expect(page.getByRole("article")).toHaveCount(1);
     const stub = () => page.evaluate(() => (window as unknown as { __stub: { calls: string[]; listenedEvent: string } }).__stub);
     expect((await stub()).listenedEvent).toBe("devices_changed");
-    expect((await stub()).calls).toEqual(["plugin:event|listen", "list_devices"]);
+    expect((await stub()).calls).toEqual(["get_settings", "plugin:event|listen", "list_devices"]);
 
     await fire(page, ok(list([entry(sandisk), entry(builtInSd)])));
     await expect(page.getByRole("article")).toHaveCount(2);

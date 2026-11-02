@@ -7,6 +7,9 @@
   import EmptyState from "./lib/EmptyState.svelte";
   import Notice from "./lib/Notice.svelte";
   import ProtectedGroup from "./lib/ProtectedGroup.svelte";
+  import HistoryScreen from "./lib/HistoryScreen.svelte";
+  import SettingsScreen from "./lib/SettingsScreen.svelte";
+  import TabNav from "./lib/TabNav.svelte";
   import { screen } from "./state/screen.svelte";
 
   const backend = getBackend();
@@ -59,6 +62,7 @@
 <div class="mx-auto flex min-h-screen max-w-5xl flex-col gap-6 px-6 py-6">
   <header class="flex items-center justify-between gap-4">
     <h1 class="text-2xl font-semibold">blankslate</h1>
+    <TabNav />
     {#if backend.kind === "mock"}
       <p class="rounded-sm bg-warn-bg px-3 py-1 text-sm font-medium text-warn-fg" role="status" data-testid="mock-banner">
         Mock data (scenario: {backend.label})
@@ -66,7 +70,8 @@
     {/if}
   </header>
 
-  <main class="flex flex-1 flex-col gap-4">
+  <main class="flex flex-1 flex-col">
+  <div class="flex flex-1 flex-col gap-4" role="tabpanel" id="screen-panel" aria-labelledby={`tab-${screen.current}`}>
     {#if screen.current === "devices"}
     <h2 class="text-lg font-medium">Devices</h2>
     {#if state.status === "loading"}
@@ -89,6 +94,11 @@
         <ProtectedGroup entries={groups.protectedEntries} />
       {/if}
     {/if}
+    {:else if screen.current === "history"}
+      <HistoryScreen />
+    {:else}
+      <SettingsScreen />
     {/if}
+  </div>
   </main>
 </div>

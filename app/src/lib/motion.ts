@@ -1,9 +1,10 @@
 import { cubicOut } from "svelte/easing";
 import type { TransitionConfig } from "svelte/transition";
+import { settings } from "../state/settings.svelte";
 
-/** JS-driven transitions and springs must consult this: they do not read the CSS --dur-* tokens. */
+/** JS-driven transitions and springs must consult this: they do not read the CSS --dur-* tokens. True when the Reduce motion setting or the system says so. */
 export function prefersReducedMotion(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return settings.value.reduce_motion || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 /** `ms`, or 0 under reduce motion. Read when a transition starts, so a changed setting applies at once. */

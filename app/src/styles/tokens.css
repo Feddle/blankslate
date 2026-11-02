@@ -110,3 +110,10 @@
     --dur-slow: 0ms;
   }
 }
+
+/* The same switch from the Reduce motion setting (src/state/settings.svelte.ts sets the attribute). */
+:root[data-reduce-motion="true"] {
+  --dur-fast: 0ms;
+  --dur-base: 0ms;
+  --dur-slow: 0ms;
+}

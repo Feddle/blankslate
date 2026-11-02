@@ -106,14 +106,23 @@ file an m2 bead rather than widening this one.
 
 ## Progress
 
-- [ ] Screen state and `TabNav` (keyboard-operable tab list), wired into the `App.svelte` header and switch
-- [ ] `state/settings.svelte.ts` (load, save with revert, apply to `<html>`) and async `main.ts` (no flash)
-- [ ] `motion.ts` honours the setting; `tokens.css` `data-reduce-motion` block
-- [ ] Mock: settings kept in `sessionStorage`; new history/settings scenarios registered
-- [ ] `HistoryScreen.svelte` (rows, search, empty, unreadable notice, refresh on show and `ended`)
-- [ ] `SettingsScreen.svelte` (theme, method, verify, reduce motion, large-device paragraph, corrupt notice)
-- [ ] `e2e/history.spec.ts`
-- [ ] `e2e/settings.spec.ts`
-- [ ] Screenshots, both themes, both sizes
-- [ ] `bun run check`, `lint`, `test:e2e` green; `scripts/verify` green (result, wall time, load average recorded)
+- [x] Screen state and `TabNav` (keyboard-operable tab list), wired into the `App.svelte` header and switch
+- [x] `state/settings.svelte.ts` (load, save with revert, apply to `<html>`) and async `main.ts` (no flash)
+- [x] `motion.ts` honours the setting; `tokens.css` `data-reduce-motion` block
+- [x] Mock: settings kept in `sessionStorage`; new history/settings scenarios registered
+- [x] `HistoryScreen.svelte` (rows, search, empty, unreadable notice, refresh on show and `ended`)
+- [x] `SettingsScreen.svelte` (theme, method, verify, reduce motion, large-device paragraph, corrupt notice)
+- [x] `e2e/history.spec.ts`
+- [x] `e2e/settings.spec.ts`
+- [x] Screenshots, both themes, both sizes
+- [x] `bun run check`, `lint`, `test:e2e` green; `scripts/verify` green (result, wall time, load average recorded)
 - [ ] Rebase onto origin/main (U1/U2 `App.svelte` merge), re-verify if the rebase brought commits, push to main
+
+## Notes from implementation
+
+- `app/screenshots/` is gitignored (as for M0/M1); the screenshots are written by the specs, not committed.
+- The JS side of reduce motion (`motionMs`) has no e2e: `motion.ts` imports `.svelte.ts` state, which Playwright's
+  node side cannot load, and the built bundle exposes no module. The CSS side and the `data-reduce-motion` attribute are
+  tested.
+- `getBackend()` is now memoised (main.ts and App share one mock).
+- The Rebase/land item is the land step's (the bead says not to push).

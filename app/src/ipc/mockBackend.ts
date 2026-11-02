@@ -64,6 +64,17 @@ declare global {
 }
 
 /** The batch commands of a backend that has no scenario: every one rejects with the reason. */
+const SETTINGS_KEY = "blankslate.mock.settings";
+
+/** The mock keeps saved settings for the tab, so a reload shows them like the core's settings.json would. */
+function savedSettings(): Settings {
+  try {
+    return JSON.parse(sessionStorage.getItem(SETTINGS_KEY) ?? "{}") as Settings;
+  } catch {
+    return {};
+  }
+}
+
 function unavailable(reason: string): Pick<Backend, "planBatch" | "startBatch" | "cancelJob" | "cancelAll" | "readHistory" | "getSettings" | "setSettings" | "onBatchEvent"> {
   const no = async (): Promise<never> => {
     throw new Error(reason);
@@ -104,7 +115,7 @@ export function mockBackend(requested: string | null): Backend {
   let subscriber: ((update: DevicesChanged) => void) | null = null;
   const script = scenario.batch ?? { fallback: { rate: 1_000_000_000, end: "completed" as const } };
   const batches = new MockBatches(() => current.entries, script, script.history ?? []);
-  let stored: Settings = { ...defaultSettings, ...script.settings };
+  let stored: Settings = { ...defaultSettings, ...script.settings, ...savedSettings() };
   const backend: Backend = {
     kind: "mock",
     label: name,
@@ -144,6 +155,11 @@ export function mockBackend(requested: string | null): Backend {
     getSettings: async () => ({ settings: structuredClone(stored), notice: script.settingsNotice ?? null }),
     setSettings: async (settings) => {
       stored = structuredClone(settings);
+      try {
+        sessionStorage.setItem(SETTINGS_KEY, JSON.stringify(stored));
+      } catch {
+        // No storage (private mode): the settings last until reload.
+      }
     },
     onBatchEvent: async (cb: (e: BatchEvent) => void) => {
       batches.subscribe(cb);
