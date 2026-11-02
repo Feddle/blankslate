@@ -93,6 +93,9 @@ pub struct ScriptLink {
     pub on_recv: Option<Responder>,
     idle: usize,
     finished: Vec<JobId>,
+    started: bool,
+    /// The helper exits instead of answering a `Cancel(All)` that arrives before `Start`.
+    pub close_on_planned_cancel: bool,
 }
 
 /// A terminal event the script can queue.
@@ -111,6 +114,8 @@ impl ScriptLink {
             on_recv: None,
             idle: 0,
             finished: vec![],
+            started: false,
+            close_on_planned_cancel: false,
         }
     }
 
@@ -131,6 +136,8 @@ impl ScriptLink {
             ClientMsg::Hello { .. } => self.queue.push_back(Ok(HelperMsg::ready("test"))),
             ClientMsg::Plan { jobs, .. } => {
                 self.jobs.clone_from(jobs);
+                self.finished.clear();
+                self.started = false;
                 for (i, j) in jobs.iter().enumerate() {
                     match self.behaviours.get(i) {
                         Some(B::Refuse(r)) => self.queue.push_back(Ok(HelperMsg::refused(j.job_id, r.clone()))),
@@ -138,7 +145,27 @@ impl ScriptLink {
                     }
                 }
             }
-            ClientMsg::Start { .. } => self.start(),
+            ClientMsg::Start { .. } => {
+                self.started = true;
+                self.start();
+            }
+            ClientMsg::Cancel {
+                target: CancelTarget::All,
+                ..
+            } if !self.started => {
+                // Planned: every accepted job ends as cancelled, none was opened.
+                if self.close_on_planned_cancel {
+                    self.queue.push_back(Err(Recv2::Closed));
+                    return;
+                }
+                let ids: Vec<(usize, JobId)> = self.jobs.iter().map(|j| j.job_id).enumerate().collect();
+                for (i, id) in ids {
+                    if !matches!(self.behaviours.get(i), Some(B::Refuse(_))) && !self.finished.contains(&id) {
+                        let r = report(0, VerifyOutcome::Skipped, vec![]);
+                        self.finish(id, JobOutcome::Cancelled { report: r });
+                    }
+                }
+            }
             ClientMsg::Cancel { target, .. } => {
                 let ids: Vec<JobId> = self.jobs.iter().map(|j| j.job_id).collect();
                 for (i, id) in ids.into_iter().enumerate() {

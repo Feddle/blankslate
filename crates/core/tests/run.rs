@@ -261,6 +261,78 @@ fn every_job_cancelled_in_the_grace_period_is_a_whole_batch_cancel_that_ends_the
 }
 
 #[test]
+fn every_job_cancelled_in_the_grace_period_keeps_a_reusable_session_ready_for_the_next_batch() {
+    let mut b = Bench::new();
+    cancel_job_at_sleep(&b, 2, 1);
+    let token = b.cancel.clone();
+    let prev = b.clock.on_sleep.borrow_mut().take().unwrap();
+    let mut prev = prev;
+    *b.clock.on_sleep.borrow_mut() = Some(Box::new(move |n| {
+        prev(n);
+        if n == 4 {
+            token.cancel_job(2);
+        }
+    }));
+    let link = ScriptLink::new(vec![B::Done, B::Done]);
+    let sent = link.sent.clone();
+    let mut session = b.open(link).unwrap().reusable();
+    let end = session.run_batch(&plan_of(2), &mut b.ctx());
+    assert_eq!(end.end, End::Summary);
+    assert_eq!(outcomes(&end), [Outcome::Cancelled, Outcome::Cancelled]);
+    assert_eq!(end.jobs[0].fin.reason.as_deref(), Some("cancelled in the grace period"));
+    assert!(b.history().iter().all(|l| l["bytes_written"] == 0));
+    assert_eq!(kinds(&sent.borrow()), ["hello", "plan", "cancel(all)"]);
+    // The session is still open: the next batch runs on it, and close says the one Bye.
+    b.clock.on_sleep.borrow_mut().take();
+    let again = session.run_batch(&plan_of(2), &mut b.ctx());
+    assert_eq!(outcomes(&again), [Outcome::Completed, Outcome::Completed]);
+    session.close();
+    let k = kinds(&sent.borrow());
+    assert_eq!(&k[..4], ["hello", "plan", "cancel(all)", "plan"]);
+    assert_eq!(k.iter().filter(|m| *m == "bye").count(), 1);
+    assert_eq!(k.last().map(String::as_str), Some("bye"));
+}
+
+#[test]
+fn a_reusable_session_stays_ready_when_the_token_cancels_the_grace_period() {
+    let mut b = Bench::new();
+    let token = b.cancel.clone();
+    *b.clock.on_sleep.borrow_mut() = Some(Box::new(move |n| {
+        if n == 5 {
+            token.trip();
+        }
+    }));
+    let link = ScriptLink::new(vec![B::Done, B::Done]);
+    let sent = link.sent.clone();
+    let mut session = b.open(link).unwrap().reusable();
+    let end = session.run_batch(&plan_of(2), &mut b.ctx());
+    assert_eq!(outcomes(&end), [Outcome::Cancelled, Outcome::Cancelled]);
+    assert_eq!(kinds(&sent.borrow()), ["hello", "plan", "cancel(all)"]);
+    assert!(b.rec.events.iter().any(|e| matches!(e, RunEvent::GraceCancelled)));
+    session.close();
+    assert_eq!(kinds(&sent.borrow()).last().map(String::as_str), Some("bye"));
+}
+
+#[test]
+fn a_reusable_session_whose_helper_exits_on_the_grace_cancel_is_broken() {
+    let mut b = Bench::new();
+    let token = b.cancel.clone();
+    *b.clock.on_sleep.borrow_mut() = Some(Box::new(move |n| {
+        if n == 5 {
+            token.trip();
+        }
+    }));
+    let mut link = ScriptLink::new(vec![B::Done, B::Done]);
+    link.close_on_planned_cancel = true;
+    let mut session = b.open(link).unwrap().reusable();
+    let end = session.run_batch(&plan_of(2), &mut b.ctx());
+    assert_eq!(end.end, End::Summary);
+    assert_eq!(outcomes(&end), [Outcome::Cancelled, Outcome::Cancelled]);
+    let again = session.run_batch(&plan_of(2), &mut b.ctx());
+    assert_eq!(again.end, End::Aborted(Cause::Failed));
+}
+
+#[test]
 fn cancelling_everything_in_the_grace_period_writes_nothing() {
     let mut b = Bench::new();
     let token = b.cancel.clone();

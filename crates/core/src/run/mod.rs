@@ -301,6 +301,8 @@ enum State {
 pub struct Session {
     link: Box<dyn HelperLink>,
     state: State,
+    /// A whole-batch cancel in the grace period keeps the session (`Cancel(All)`, drain, `Ready`) instead of `Bye`.
+    reusable: bool,
 }
 
 impl Session {
@@ -333,6 +335,7 @@ impl Session {
                     return Ok(Session {
                         link,
                         state: State::Ready,
+                        reusable: false,
                     });
                 }
                 Recv::Msg(HelperMsg::Error { message, .. }) => {
@@ -349,6 +352,14 @@ impl Session {
                 Recv::Closed => return Err(helper(Cause::Discovery, "the helper exited before saying ready")),
             }
         }
+    }
+
+    /// Keeps the session for the next batch after a whole-batch cancel in the grace period: the driver sends
+    /// `Cancel(All)`, reads the `Finished` messages and stays ready. Without this (the CLI) that cancel says `Bye`.
+    #[must_use]
+    pub fn reusable(mut self) -> Self {
+        self.reusable = true;
+        self
     }
 
     /// Runs one batch from the `Plan` to the last job's end. No `Hello` and no `Bye`: [`Session::close`] says Bye.
@@ -403,8 +414,12 @@ impl Session {
             return Ok(b.end(End::Summary));
         }
         if b.grace() {
-            self.bye();
-            b.settle_pending(&Final::cancelled("cancelled in the grace period"));
+            if self.reusable {
+                self.cancel_planned(b);
+            } else {
+                self.bye();
+                b.settle_pending(&Final::cancelled("cancelled in the grace period"));
+            }
             return Ok(b.end(End::Summary));
         }
         let begun = b.ctx.clock.unix_secs();
@@ -422,6 +437,45 @@ impl Session {
             self.state = State::Broken;
         }
         Ok(b.end(End::Summary))
+    }
+
+    /// `Cancel(All)` while the helper is only planned: it answers `Finished(cancelled)` per accepted job and goes
+    /// back to idle, so the session stays `Ready`. If the helper goes away first, the jobs are still cancelled
+    /// (nothing was written) and the session is `Broken`.
+    fn cancel_planned(&mut self, b: &mut Batch<'_, '_>) {
+        let cancelled = Final::cancelled("cancelled in the grace period");
+        if self.link.send(&ClientMsg::cancel(CancelTarget::All)).is_err() {
+            b.notice("the helper went away before the cancel");
+            b.settle_pending(&cancelled);
+            self.state = State::Broken;
+            return;
+        }
+        while b.pending() {
+            match self.link.recv(TICK) {
+                Recv::Msg(HelperMsg::Finished { job_id, .. }) => {
+                    if let Some(i) = b.index(job_id) {
+                        b.settle(i, &cancelled, None);
+                    }
+                }
+                Recv::Msg(HelperMsg::Refused { job_id, refusal, .. }) => b.refuse(job_id, &refusal),
+                Recv::Msg(HelperMsg::Error { message, .. }) => {
+                    b.notice(&format!("the helper reported: {message}"));
+                    b.settle_pending(&cancelled);
+                    self.state = State::Broken;
+                }
+                Recv::Msg(_) | Recv::Timeout => {}
+                Recv::Closed => {
+                    b.notice("the helper exited before the cancel was answered");
+                    b.settle_pending(&cancelled);
+                    self.state = State::Broken;
+                }
+                Recv::Failed(e) => {
+                    b.notice(&e.to_string());
+                    b.settle_pending(&cancelled);
+                    self.state = State::Broken;
+                }
+            }
+        }
     }
 
     /// Waits for an `Accepted` or `Refused` per job.

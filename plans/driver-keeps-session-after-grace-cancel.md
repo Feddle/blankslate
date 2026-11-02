@@ -57,8 +57,8 @@ the helper accepts `Cancel(All)` in `Planned`, answers `Finished(cancelled)` per
 
 ## Progress
 
-- [ ] `Session::reusable` + field; non-reusable path unchanged
-- [ ] `cancel_planned` drain and its failure handling; branch in `drive`
-- [ ] Scripted helper answers `Cancel(All)` in Planned (if needed)
-- [ ] Tests: non-reusable guard, reusable cancel + second batch, token variant, helper dies
+- [x] `Session::reusable` + field; non-reusable path unchanged
+- [x] `cancel_planned` drain and its failure handling; branch in `drive`
+- [x] Scripted helper answers `Cancel(All)` in Planned (if needed)
+- [x] Tests: non-reusable guard, reusable cancel + second batch, token variant, helper dies
 - [ ] `scripts/verify` green (detached, logged); CLI tests untouched
