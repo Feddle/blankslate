@@ -49,8 +49,8 @@ log; report result, wall time and load average.
 
 ## Progress
 
-- [ ] `scripts/host/install-helper` with install, uninstall, check; executable bit committed
-- [ ] `crates/cli/tests/install_helper.rs`
-- [ ] README "Real-device run" section; recipe commands run in the worktree
-- [ ] `scripts/verify` green
+- [x] `scripts/host/install-helper` with install, uninstall, check; executable bit committed
+- [x] `crates/cli/tests/install_helper.rs`
+- [x] README "Real-device run" section; recipe commands run in the worktree
+- [x] `scripts/verify` green
 - [ ] rebase onto origin/main, push to main

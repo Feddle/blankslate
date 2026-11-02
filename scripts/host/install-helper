@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Reference copy of the operator's by-hand install of the real helper and its polkit action (PRD §3.1, §10).
+# Agents never run `install` or `uninstall` (no root). `check` needs no root.
+#
+#   install-helper install <release helper>   (as root) scan, then install the helper and the polkit action
+#   install-helper uninstall                  (as root) remove both
+#   install-helper check <binary>             marker scan only
+#
+# Exit codes: 0 ok, 1 refused (test-devices marker, or not root), 2 usage or unreadable file.
+set -euo pipefail
+
+HELPER_DEST=/usr/libexec/blankslate/blankslate-helper
+POLICY_DEST=/usr/share/polkit-1/actions/org.blankslate.wipe.policy
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+POLICY_SRC="$HERE/../../packaging/polkit/org.blankslate.wipe.policy"
+
+# The same two strings as crates/cli/tests/release_build.rs: a release helper holds neither.
+MARKERS=(BLANKSLATE_TEST_DEVICES_BUILD BLANKSLATE_HELPER)
+
+usage() {
+  echo "usage: $0 install <release helper> | uninstall | check <binary>" >&2
+  exit 2
+}
+
+scan() {
+  local bin=$1 marker
+  [[ -f $bin && -r $bin ]] || { echo "install-helper: cannot read $bin" >&2; exit 2; }
+  for marker in "${MARKERS[@]}"; do
+    if grep -qaF -- "$marker" "$bin"; then
+      echo "install-helper: refusing $bin: it holds $marker (a test-devices build)" >&2
+      exit 1
+    fi
+  done
+}
+
+need_root() {
+  [[ $(id -u) -eq 0 ]] || { echo "install-helper: $1 needs root (run it with sudo)" >&2; exit 1; }
+}
+
+[[ $# -ge 1 ]] || usage
+cmd=$1
+
+case $cmd in
+  check)
+    [[ $# -eq 2 ]] || usage
+    scan "$2"
+    echo "ok: $2 holds no test-devices marker"
+    ;;
+  install)
+    [[ $# -eq 2 ]] || usage
+    scan "$2"
+    need_root install
+    [[ -f $POLICY_SRC ]] || { echo "install-helper: missing $POLICY_SRC" >&2; exit 2; }
+    install -D -o root -g root -m 0755 -- "$2" "$HELPER_DEST"
+    install -D -o root -g root -m 0644 -- "$POLICY_SRC" "$POLICY_DEST"
+    echo "installed $HELPER_DEST"
+    echo "installed $POLICY_DEST"
+    echo "sha256 $(sha256sum -- "$HELPER_DEST" | cut -d' ' -f1)"
+    ;;
+  uninstall)
+    [[ $# -eq 1 ]] || usage
+    need_root uninstall
+    rm -f -- "$HELPER_DEST" "$POLICY_DEST"
+    rmdir -- "$(dirname "$HELPER_DEST")" 2>/dev/null || true
+    echo "removed $HELPER_DEST"
+    echo "removed $POLICY_DEST"
+    ;;
+  *) usage ;;
+esac
