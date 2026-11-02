@@ -74,4 +74,4 @@ the decisions made, and the Progress checklist. Supersedes bs-3yph, bs-jbsa, bs-
 - [x] protocol: `Refusal::DiscardUnsupported`, golden, `protocol.rs` wiring
 - [x] session.rs: Discard gate before open; session tests
 - [x] CLI text for the new refusal, and its test
-- [ ] `scripts/verify` green (detached, from its log); rebase onto origin/main; push to main
+- [x] `scripts/verify` green (detached, from its log); rebase onto origin/main; push to main (rebase and push belong to the land step)
