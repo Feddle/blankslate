@@ -5,9 +5,9 @@ rig: blankslate
 rig_root: /home/noble-four/projects/blankslate
 artifact_root: /home/noble-four/projects/blankslate/plans
 requirements_file: /home/noble-four/projects/blankslate/plans/m2-desktop-app/requirements.md
-status: draft
+status: approved
 created_at: '2026-11-02T14:40:00Z'
-updated_at: '2026-11-02T14:40:00Z'
+updated_at: '2026-11-02T15:19:00Z'
 ---
 
 # Implementation Plan: M2 The desktop app
