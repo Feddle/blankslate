@@ -51,6 +51,47 @@ design leaves open, the decisions made here, and the Progress checklist. Main is
    `crates/cli/tests/support/harness.rs` includes it with `#[path]` and keeps `Case`, `Args`, `FixturePlatform`; no
    `wipe.rs` test or snapshot is touched. If any expected output must change, that is a finding: stop, do not edit.
 
+## Amendments after plan review (bs-tckm; these override the Decisions above where they differ)
+
+1. **Ends.** `BatchEnd { jobs: Vec<JobEnd>, end: End }`, `End::{Summary, Aborted(Cause)}`. `Summary` = the CLI prints the
+   summary and exits `run_exit(jobs)` (cancel paths, all-refused, helper-broke, normal finish). `Aborted(cause)` = no
+   summary, exit from the cause: `Discovery` -> 5, `NotAuthorised` -> 4 (the review said 5; `exit.rs` says 4),
+   `Failed` -> 1 (abort before Start). `Broke` is dropped. Abort paths leave the `Session` ended with no `Bye`, so
+   `close()` sends nothing; `Session` states are `Ready`, `Broken` (helper died mid-wipe: `close()` still sends the
+   `Bye` today's CLI sends), `Ended { bye_sent }`. A cancel before Start sends its `Bye` at once and ends the Session.
+   All-refused leaves it `Ready` (one `Bye`, from `close()`). Pinned by wipe.rs tests:
+   `every_helper_outcome_prints_records_and_exits_as_specified`, `a_helper_that_cannot_be_authorised_is_exit_4_and_recorded_failed`,
+   `a_helper_that_dies_mid_wipe_fails_every_open_job_with_exit_1`, `ctrl_c_while_waiting_for_ready_cancels_without_a_plan`,
+   `ctrl_c_while_waiting_for_accepted_starts_no_write`, `ctrl_c_in_the_grace_period_starts_no_write`,
+   `ctrl_c_mid_wipe_cancels_every_job_and_waits_for_them`, `human_summary_for_a_mixed_run`.
+2. **Grace-time job cancel does not settle early.** The helper rejects `Cancel` in Planned, so the driver records the
+   request, sends `Cancel(Job)` right after `Start`, and the job's history line comes from the helper's
+   `Finished{Cancelled, report}` (real bytes). The sink gets `JobCancelRequested` at once. Fallback "cancelled in the
+   grace period" (0 bytes) applies only if the helper closes or errors before answering, or if every pending job was
+   cancelled in grace (then it is a whole-batch grace cancel and nothing was started). `run.rs` has a scenario where a
+   grace-cancelled job reports bytes.
+3. **`RunEvent::Tick`** on every `Recv::Timeout` in the wipe loop (sink: `draw(false)`), and **`GraceOver`** after the
+   last countdown second (sink: erases the countdown line when tty or json), before `unix_secs` and `Start`.
+4. **Orders (driver constraints):** `settle` = `unix_secs`, history write (its `Notice("could not write ..")`),
+   `Finished`, in that order. `Refused` event before its settle. Spawn failure: settle pending, then `Notice`.
+   `abort`: `Notice`, then settle pending. Broke in the wipe loop: `Notice`, then settle pending. Cancel while waiting
+   for Ready: `Bye`, settle with "cancelled before the helper was ready", no notice. `OpenError` has separate variants:
+   `Cancelled(reason)`, `Spawn(msg)` (settle, then notice), `Helper { cause, message }` (notice, then settle).
+   `fail_batch` calls `unix_secs` once at its start, as `session()` did.
+5. **Queue hygiene.** `run_batch` clears the job-cancel queue at entry and at every exit. The whole-batch count is
+   not reset: a tripped token stays tripped, so a front end uses a fresh token per batch. Test: a late `cancel_job(3)`
+   from batch 1 does not touch batch 2.
+6. **H2 hand-off** posted as a comment on bs-5uxc: the helper must accept `Cancel(All)` (or a Bye-less return to Idle)
+   in Planned. Until then a whole-batch grace cancel ends the Session (`End::Summary`, Session `Ended`), and A1 must
+   open a new Session for the next batch; once H2 lands, A1 keeps the Session. The CLI wire sequence is unchanged.
+7. (a) `Broke` removed (see 1). (b) `RunCtx.history: HistoryCfg { path, hostname, app_version }`, the CLI passes its own
+   `CARGO_PKG_VERSION`. (c) Only `crates/cli/tests/support/harness.rs` is touched in the tests dir (imports and the
+   `#[path]` include); `git diff d3f78c0 -- crates/cli/tests` must show nothing else.
+- Also: `reason_text`, `block_text`, `connection`, `virtual_name` and `holder_name` move from `cli/src/list.rs` into
+  `core::run::texts` (the core's refusal reasons use them; the app shows the same words); the CLI re-exports them.
+- `wipe::run` still owns `Session::open`/`run_batch`/`close` because the tests call `wipe::run(&mut Env, &Args)`;
+  `main` only builds the `Env`, as now.
+
 ## Files
 
 - new: `crates/core/src/run/{mod,link,cancel,clock,texts}.rs`, `crates/core/src/confirm.rs`,
