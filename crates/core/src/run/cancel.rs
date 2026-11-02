@@ -89,10 +89,10 @@ mod tests {
         t.clone().cancel_job(1);
         t.cancel_job(3);
         assert_eq!(t.take_jobs(), [3, 1]);
-        assert!(t.take_jobs().is_empty());
+        assert_eq!(t.take_jobs(), Vec::<JobId>::new());
         t.cancel_job(2);
         t.clear_jobs();
-        assert!(t.take_jobs().is_empty());
+        assert_eq!(t.take_jobs(), Vec::<JobId>::new());
         assert!(!t.is_set(), "a job cancel is not a cancel of everything");
     }
 }

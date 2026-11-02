@@ -66,6 +66,8 @@ pub enum B {
     Hang,
     /// The helper dies right after `Start`.
     Die,
+    /// The helper sends an `Error` right after `Start`.
+    HelperError(String),
 }
 
 pub fn report(bytes: u64, verify: VerifyOutcome, bad: Vec<BadRange>) -> Report {
@@ -219,6 +221,11 @@ impl ScriptLink {
                 B::Die => {
                     self.queue.clear();
                     self.queue.push_back(Err(Recv2::Closed));
+                    return;
+                }
+                B::HelperError(message) => {
+                    self.queue.clear();
+                    self.queue.push_back(Ok(HelperMsg::error(message)));
                     return;
                 }
                 B::Hang | B::Refuse(_) | B::RefuseAtStart(_) => {}
