@@ -1,6 +1,20 @@
 // Builders for mock scenarios. They return the generated binding types, so a scenario that drifts from the core's wire
 // shape fails `bun run check` (the bindings themselves are pinned by a Rust test).
-import type { Device, DeviceEntry, DeviceList, EmptySlot, Media, Partition, Transport, Verdict } from "./bindings";
+import type {
+  BadRange,
+  Device,
+  DeviceEntry,
+  DeviceList,
+  EmptySlot,
+  Media,
+  Partition,
+  Record_Serialize,
+  Settings,
+  Transport,
+  Verdict,
+  VerifyOutcome,
+} from "./bindings";
+import type { BatchScript, DeviceEnd, DeviceRun } from "./mockBackend";
 
 export interface DeviceSpec {
   /** Becomes the sysfs path (the card key) and kernel name. */
@@ -117,3 +131,48 @@ export const bigDisk: DeviceSpec = {
   media: "usb_stick",
   partitions: [{ label: "BACKUP", fs_type: "ntfs" }],
 };
+
+// --- batch scripts -------------------------------------------------------------------------------------------------
+
+
+/** How one device behaves in a mock batch: bytes per second of mock time, and how it ends. */
+export function deviceRun(rate: number, end: DeviceEnd = "completed", extra: Partial<DeviceRun> = {}): DeviceRun {
+  return { rate, end, ...extra };
+}
+
+/** A batch script. `runs` is keyed by the device spec `id` (`sdb`); devices without one use `fallback`. */
+export function batchScript(script: Partial<BatchScript> = {}): BatchScript {
+  return { fallback: deviceRun(1_000_000_000), ...script };
+}
+
+const noBadRanges: BadRange[] = [];
+
+/** One history line for a device spec, as `read_history` returns it (newest first in the scenario's list). */
+export function historyRecord(spec: DeviceSpec, over: Partial<Record_Serialize> = {}): Record_Serialize {
+  const verify: VerifyOutcome = { result: "passed" };
+  return {
+    schema: 1,
+    job_id: 1,
+    started: "2026-10-30T09:00:00Z",
+    ended: "2026-10-30T09:12:40Z",
+    display_tag: spec.tag,
+    fingerprint: device(spec).fingerprint as Record_Serialize["fingerprint"],
+    method: "zero",
+    verify: "full",
+    verify_result: verify,
+    outcome: "completed",
+    reason: null,
+    bytes_written: spec.bytes,
+    bad_ranges: noBadRanges,
+    discard_secure: null,
+    app_version: "mock",
+    hostname: "mock-host",
+    ...over,
+  };
+}
+
+export const defaultSettings: Required<Settings> = { theme: "system", method: "zero", verify: null, reduce_motion: false };
+
+export function settings(over: Partial<Settings> = {}): Settings {
+  return { ...defaultSettings, ...over };
+}

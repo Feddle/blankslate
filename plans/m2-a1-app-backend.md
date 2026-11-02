@@ -144,7 +144,7 @@ running". Builders in `scenarioKit.ts`: `batchScript`, `deviceRun`, `historyReco
 - [x] Rust unit tests for every case under Testing
 - [x] Wiring: `lib.rs`, `build.rs`, `capabilities/default.json`, `Cargo.toml`, permission guard, regenerated bindings
       (decision 14)
-- [ ] Frontend: `backend.ts`, `tauriBackend.ts`
-- [ ] Mock: `mockBackend.ts`, `scenarioKit.ts`, batch scenarios, Playwright smoke spec
+- [x] Frontend: `backend.ts`, `tauriBackend.ts`
+- [x] Mock: `mockBackend.ts`, `scenarioKit.ts`, batch scenarios, Playwright smoke spec
 - [ ] `scripts/verify` green; result and wall time with the 1-minute load average reported on the bead
 - [ ] Delete this plan file in the final commit once the work is verified (as `bs-ypju` did)

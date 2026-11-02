@@ -1,11 +1,44 @@
 import type { Backend } from "./backend";
-import type { DeviceList, DevicesChanged } from "./bindings";
+import type { BatchEvent, DeviceList, DevicesChanged, Record_Serialize, Settings } from "./bindings";
+import { MockBatches } from "./mockBatch";
+import { defaultSettings } from "./scenarioKit";
+
+/** How a mock device ends its batch. `refused` is the helper's refusal at the plan. */
+export type DeviceEnd = "completed" | "bad_ranges" | "verify_failed" | "failed" | "removed_at" | "unresponsive" | "refused";
+
+export interface DeviceRun {
+  /** Bytes per second of mock time; the write takes capacity / rate. */
+  rate: number;
+  end: DeviceEnd;
+  /** For `failed`, `removed_at` and `unresponsive`: how far into the write it happens (0 to 1; default 0.5). */
+  at?: number;
+  reason?: string;
+}
+
+/** What a mock batch does. Build with `batchScript` in `scenarioKit.ts`. */
+export interface BatchScript {
+  /** Per device, keyed by the spec id (`sdb`). */
+  runs?: Record<string, DeviceRun>;
+  /** For devices without an entry in `runs`. */
+  fallback: DeviceRun;
+  /** `refused`: the helper cannot be authorised; the batch ends at once with `not_authorised`. */
+  auth?: "refused";
+  /** Seconds of grace (default 5; 0 skips the countdown). */
+  graceSecs?: number;
+  /** History lines, newest first. A finished job adds one at the front. */
+  history?: Record_Serialize[];
+  historySkipped?: number;
+  settings?: Settings;
+  /** The notice `get_settings` returns (a damaged file). */
+  settingsNotice?: string;
+}
 
 /** A scenario: the first list (or an error), plus updates delivered after subscribing. */
 export interface Scenario {
   list?: DeviceList;
   error?: string;
   steps?: { afterMs: number; update: DevicesChanged }[];
+  batch?: BatchScript;
 }
 
 const files = import.meta.glob<{ default: Scenario }>("./scenarios/*.ts", { eager: true });
@@ -20,12 +53,31 @@ export const defaultScenario = "mixed";
 /** Playwright pushes `devices_changed` payloads through this; it exists only on the mock backend. */
 export interface MockControl {
   push(update: DevicesChanged): void;
+  /** The mock backend itself, so a spec can drive the commands without a screen. */
+  backend: Backend;
 }
 
 declare global {
   interface Window {
     __blankslateMock?: MockControl;
   }
+}
+
+/** The batch commands of a backend that has no scenario: every one rejects with the reason. */
+function unavailable(reason: string): Pick<Backend, "planBatch" | "startBatch" | "cancelJob" | "cancelAll" | "readHistory" | "getSettings" | "setSettings" | "onBatchEvent"> {
+  const no = async (): Promise<never> => {
+    throw new Error(reason);
+  };
+  return {
+    planBatch: no,
+    startBatch: no,
+    cancelJob: no,
+    cancelAll: no,
+    readHistory: no,
+    getSettings: no,
+    setSettings: no,
+    onBatchEvent: async () => () => {},
+  };
 }
 
 export function mockBackend(requested: string | null): Backend {
@@ -44,12 +96,16 @@ export function mockBackend(requested: string | null): Backend {
         throw new Error(`Unknown mock scenario "${name}"`);
       },
       onDevicesChanged: async () => () => {},
+      ...unavailable(`Unknown mock scenario "${name}" (known: ${known})`),
     };
   }
   // The mock's own copy of the list, so an unmount can change it. Updates from `steps` carry their own lists.
   let current: DeviceList = structuredClone(scenario.list ?? { entries: [], empty_slots: [], updates_unavailable: null });
   let subscriber: ((update: DevicesChanged) => void) | null = null;
-  return {
+  const script = scenario.batch ?? { fallback: { rate: 1_000_000_000, end: "completed" as const } };
+  const batches = new MockBatches(() => current.entries, script, script.history ?? []);
+  let stored: Settings = { ...defaultSettings, ...script.settings };
+  const backend: Backend = {
     kind: "mock",
     label: name,
     listDevices: async () => {
@@ -73,12 +129,26 @@ export function mockBackend(requested: string | null): Backend {
     onDevicesChanged: async (cb) => {
       subscriber = cb;
       const timers = (scenario.steps ?? []).map((s) => setTimeout(() => cb(s.update), s.afterMs));
-      window.__blankslateMock = { push: cb };
+      window.__blankslateMock = { push: cb, backend };
       return () => {
         subscriber = null;
         timers.forEach(clearTimeout);
         delete window.__blankslateMock;
       };
     },
+    planBatch: async (byIds, method, verify) => batches.planBatch(byIds, method, verify),
+    startBatch: async (planId, answer, acks, simulate) => batches.startBatch(planId, answer, acks, simulate),
+    cancelJob: async (batchId, jobId) => batches.cancelJob(batchId, jobId),
+    cancelAll: async (batchId) => batches.cancelAll(batchId),
+    readHistory: async (query) => batches.readHistory(query),
+    getSettings: async () => ({ settings: structuredClone(stored), notice: script.settingsNotice ?? null }),
+    setSettings: async (settings) => {
+      stored = structuredClone(settings);
+    },
+    onBatchEvent: async (cb: (e: BatchEvent) => void) => {
+      batches.subscribe(cb);
+      return () => batches.subscribe(null);
+    },
   };
+  return backend;
 }
