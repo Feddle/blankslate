@@ -29,6 +29,8 @@ use crate::jobs::{Job, Plan};
 use crate::protocol::{CancelTarget, ClientMsg, HelperMsg, JobId, JobOutcome, Phase, Refusal, Report, VerifyOutcome};
 
 const TICK: Duration = Duration::from_millis(50);
+/// How many ticks (10 s) a helper gets to answer a `Cancel(All)` sent in the grace period.
+const CANCEL_ANSWER_TICKS: u32 = 200;
 
 /// Why a job ended, in the driver's own vocabulary. Front ends map it to their own (the CLI to an exit code).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -291,7 +293,8 @@ impl OpenError {
 enum State {
     /// Ready for a batch.
     Ready,
-    /// The helper died mid-wipe. `close` still says Bye, as the CLI always has.
+    /// The helper died or went quiet (mid-wipe, or when a grace-period cancel was sent). `close` still says Bye, as
+    /// the CLI always has.
     Broken,
     /// Over: a `Bye` went out, or the run aborted. Nothing more is sent.
     Ended,
@@ -363,6 +366,9 @@ impl Session {
     }
 
     /// Runs one batch from the `Plan` to the last job's end. No `Hello` and no `Bye`: [`Session::close`] says Bye.
+    ///
+    /// A whole-batch cancel in the grace period ends a plain session with `Bye`. A [`Session::reusable`] one sends
+    /// `Cancel(All)`, settles the jobs from the helper's `Finished` messages and stays ready for the next batch.
     ///
     /// The job-cancel queue of `ctx.cancel` is emptied when the batch starts and when it ends.
     pub fn run_batch(&mut self, batch: &Plan, ctx: &mut RunCtx<'_>) -> BatchEnd {
@@ -450,6 +456,7 @@ impl Session {
             self.state = State::Broken;
             return;
         }
+        let mut quiet = 0;
         while b.pending() {
             match self.link.recv(TICK) {
                 Recv::Msg(HelperMsg::Finished { job_id, .. }) => {
@@ -463,7 +470,15 @@ impl Session {
                     b.settle_pending(&cancelled);
                     self.state = State::Broken;
                 }
-                Recv::Msg(_) | Recv::Timeout => {}
+                Recv::Msg(_) => {}
+                Recv::Timeout => {
+                    quiet += 1;
+                    if quiet >= CANCEL_ANSWER_TICKS {
+                        b.notice("the helper did not answer the cancel");
+                        b.settle_pending(&cancelled);
+                        self.state = State::Broken;
+                    }
+                }
                 Recv::Closed => {
                     b.notice("the helper exited before the cancel was answered");
                     b.settle_pending(&cancelled);

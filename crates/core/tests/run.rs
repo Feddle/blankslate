@@ -5,6 +5,7 @@
 mod common;
 
 use std::cell::RefCell;
+use std::rc::Rc;
 
 use blankslate_core::history::Outcome;
 use blankslate_core::jobs::{Plan, plan};
@@ -313,8 +314,10 @@ fn a_reusable_session_stays_ready_when_the_token_cancels_the_grace_period() {
     assert_eq!(kinds(&sent.borrow()).last().map(String::as_str), Some("bye"));
 }
 
-#[test]
-fn a_reusable_session_whose_helper_exits_on_the_grace_cancel_is_broken() {
+/// A reusable session, the token tripped in the grace period, and a helper that misbehaves when told `Cancel(All)`.
+fn broken_by_grace_cancel(
+    tweak: impl FnOnce(&mut ScriptLink),
+) -> (Bench, BatchEnd, Session, Rc<RefCell<Vec<ClientMsg>>>) {
     let mut b = Bench::new();
     let token = b.cancel.clone();
     *b.clock.on_sleep.borrow_mut() = Some(Box::new(move |n| {
@@ -323,13 +326,95 @@ fn a_reusable_session_whose_helper_exits_on_the_grace_cancel_is_broken() {
         }
     }));
     let mut link = ScriptLink::new(vec![B::Done, B::Done]);
-    link.close_on_planned_cancel = true;
+    tweak(&mut link);
+    let sent = link.sent.clone();
+    let mut session = b.open(link).unwrap().reusable();
+    let end = session.run_batch(&plan_of(2), &mut b.ctx());
+    (b, end, session, sent)
+}
+
+fn assert_cancelled_and_broken(
+    b: &mut Bench,
+    end: &BatchEnd,
+    mut session: Session,
+    sent: &Rc<RefCell<Vec<ClientMsg>>>,
+    notice: &str,
+) {
+    assert_eq!(end.end, End::Summary);
+    assert_eq!(outcomes(end), [Outcome::Cancelled, Outcome::Cancelled]);
+    assert!(b.history().iter().all(|l| l["bytes_written"] == 0));
+    assert_eq!(b.history().len(), 2);
+    assert!(
+        b.rec
+            .events
+            .iter()
+            .any(|e| matches!(e, RunEvent::Notice(n) if n.contains(notice))),
+        "a notice mentioning {notice:?}"
+    );
+    let again = session.run_batch(&plan_of(2), &mut b.ctx());
+    assert_eq!(again.end, End::Aborted(Cause::Failed));
+    session.close();
+    assert_eq!(
+        kinds(&sent.borrow()).last().map(String::as_str),
+        Some("bye"),
+        "close still says Bye"
+    );
+}
+
+#[test]
+fn a_reusable_session_whose_helper_exits_on_the_grace_cancel_is_broken() {
+    let (mut b, end, session, sent) = broken_by_grace_cancel(|l| l.close_on_planned_cancel = true);
+    assert_cancelled_and_broken(&mut b, &end, session, &sent, "exited");
+}
+
+#[test]
+fn a_reusable_session_whose_helper_stays_silent_after_the_grace_cancel_gives_up_and_is_broken() {
+    let (mut b, end, session, sent) = broken_by_grace_cancel(|l| l.silent_on_planned_cancel = true);
+    assert_cancelled_and_broken(&mut b, &end, session, &sent, "did not answer");
+}
+
+#[test]
+fn a_reusable_session_whose_helper_reports_an_error_on_the_grace_cancel_is_broken() {
+    let (mut b, end, session, sent) = broken_by_grace_cancel(|l| l.error_on_planned_cancel = true);
+    assert_cancelled_and_broken(&mut b, &end, session, &sent, "boom");
+}
+
+#[test]
+fn a_reusable_session_whose_read_fails_after_the_grace_cancel_is_broken() {
+    let (mut b, end, session, sent) = broken_by_grace_cancel(|l| l.fail_on_planned_cancel = true);
+    assert_cancelled_and_broken(&mut b, &end, session, &sent, "");
+}
+
+#[test]
+fn a_reusable_session_whose_grace_cancel_cannot_be_sent_is_broken() {
+    let (mut b, end, session, sent) = broken_by_grace_cancel(|l| l.fail_cancel_send = true);
+    assert_cancelled_and_broken(&mut b, &end, session, &sent, "went away");
+}
+
+#[test]
+fn a_reusable_session_cancels_the_accepted_jobs_of_a_partly_refused_batch_and_stays_ready() {
+    let mut b = Bench::new();
+    let token = b.cancel.clone();
+    *b.clock.on_sleep.borrow_mut() = Some(Box::new(move |n| {
+        if n == 5 {
+            token.trip();
+        }
+    }));
+    let link = ScriptLink::new(vec![B::Refuse(Refusal::NoSuchDevice), B::Done]);
+    let sent = link.sent.clone();
     let mut session = b.open(link).unwrap().reusable();
     let end = session.run_batch(&plan_of(2), &mut b.ctx());
     assert_eq!(end.end, End::Summary);
-    assert_eq!(outcomes(&end), [Outcome::Cancelled, Outcome::Cancelled]);
-    let again = session.run_batch(&plan_of(2), &mut b.ctx());
-    assert_eq!(again.end, End::Aborted(Cause::Failed));
+    assert_ne!(
+        outcomes(&end)[0],
+        Outcome::Cancelled,
+        "the refused job keeps its refusal"
+    );
+    assert_eq!(outcomes(&end)[1], Outcome::Cancelled);
+    assert_eq!(b.history().len(), 2);
+    assert_eq!(kinds(&sent.borrow()), ["hello", "plan", "cancel(all)"]);
+    session.close();
+    assert_eq!(kinds(&sent.borrow()).last().map(String::as_str), Some("bye"));
 }
 
 #[test]

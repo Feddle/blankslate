@@ -61,4 +61,4 @@ the helper accepts `Cancel(All)` in `Planned`, answers `Finished(cancelled)` per
 - [x] `cancel_planned` drain and its failure handling; branch in `drive`
 - [x] Scripted helper answers `Cancel(All)` in Planned (if needed)
 - [x] Tests: non-reusable guard, reusable cancel + second batch, token variant, helper dies
-- [ ] `scripts/verify` green (detached, logged); CLI tests untouched
+- [x] `scripts/verify` green (detached, logged); CLI tests untouched

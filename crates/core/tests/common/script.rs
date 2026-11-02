@@ -96,6 +96,14 @@ pub struct ScriptLink {
     started: bool,
     /// The helper exits instead of answering a `Cancel(All)` that arrives before `Start`.
     pub close_on_planned_cancel: bool,
+    /// The helper stays alive and says nothing to a `Cancel(All)` that arrives before `Start`.
+    pub silent_on_planned_cancel: bool,
+    /// The helper reports an error to it.
+    pub error_on_planned_cancel: bool,
+    /// The read fails after it.
+    pub fail_on_planned_cancel: bool,
+    /// Sending any `Cancel` fails (the message is still recorded).
+    pub fail_cancel_send: bool,
 }
 
 /// A terminal event the script can queue.
@@ -116,6 +124,10 @@ impl ScriptLink {
             finished: vec![],
             started: false,
             close_on_planned_cancel: false,
+            silent_on_planned_cancel: false,
+            error_on_planned_cancel: false,
+            fail_on_planned_cancel: false,
+            fail_cancel_send: false,
         }
     }
 
@@ -156,6 +168,17 @@ impl ScriptLink {
                 // Planned: every accepted job ends as cancelled, none was opened.
                 if self.close_on_planned_cancel {
                     self.queue.push_back(Err(Recv2::Closed));
+                    return;
+                }
+                if self.silent_on_planned_cancel {
+                    return;
+                }
+                if self.error_on_planned_cancel {
+                    self.queue.push_back(Ok(HelperMsg::error("boom".to_string())));
+                    return;
+                }
+                if self.fail_on_planned_cancel {
+                    self.queue.push_back(Err(Recv2::Failed(Error::NotAuthorised)));
                     return;
                 }
                 let ids: Vec<(usize, JobId)> = self.jobs.iter().map(|j| j.job_id).enumerate().collect();
@@ -265,6 +288,9 @@ impl HelperLink for ScriptLink {
     fn send(&mut self, msg: &ClientMsg) -> Result<(), Error> {
         self.sent.borrow_mut().push(msg.clone());
         self.respond(msg);
+        if self.fail_cancel_send && matches!(msg, ClientMsg::Cancel { .. }) {
+            return Err(Error::NotAuthorised);
+        }
         Ok(())
     }
 
