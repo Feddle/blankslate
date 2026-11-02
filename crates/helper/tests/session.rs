@@ -980,7 +980,7 @@ fn run_with_reported_diskseq(snap_seq: u64, reported: Option<u64>) -> (HelperMsg
 fn an_opened_device_with_the_fingerprints_diskseq_is_written() {
     let (msg, _, handle) = run_with_reported_diskseq(77, Some(77));
     assert!(matches!(msg, HelperMsg::Finished { .. }), "{msg:?}");
-    assert!(!handle.ops().is_empty());
+    assert!(!handle.ops().is_empty(), "the job wrote to the device");
 }
 
 #[test]
@@ -1004,11 +1004,11 @@ fn a_device_that_cannot_report_a_diskseq_or_a_fingerprint_without_one_keeps_toda
     // The device says nothing: the job runs.
     let (msg, _, handle) = run_with_reported_diskseq(77, None);
     assert!(matches!(msg, HelperMsg::Finished { .. }), "{msg:?}");
-    assert!(!handle.ops().is_empty());
+    assert!(!handle.ops().is_empty(), "the job wrote to the device");
     // The fingerprint has none (kernel before 5.15 at snapshot time): whatever the device reports is not compared.
     let (msg, _, handle) = run_with_reported_diskseq(0, Some(5));
     assert!(matches!(msg, HelperMsg::Finished { .. }), "{msg:?}");
-    assert!(!handle.ops().is_empty());
+    assert!(!handle.ops().is_empty(), "the job wrote to the device");
 }
 
 // ---- bs-gntl: the helper's own Discard gate ----
@@ -1052,7 +1052,7 @@ fn discard_on_a_device_without_discard_support_is_refused_before_anything_is_ope
     let (msg, opened, handle) = run_one(stick_without_discard(), Method::Discard);
     assert_eq!(msg, HelperMsg::refused(1, Refusal::DiscardUnsupported));
     assert!(opened.is_empty(), "{opened:?}");
-    assert!(handle.ops().is_empty());
+    assert!(handle.ops().is_empty(), "nothing was opened, so nothing was written");
 }
 
 #[test]
@@ -1063,5 +1063,5 @@ fn discard_on_a_supporting_device_and_other_methods_on_a_non_supporting_one_go_a
     let (msg, opened, handle) = run_one(stick_without_discard(), Method::Zero);
     assert!(matches!(msg, HelperMsg::Finished { .. }), "{msg:?}");
     assert_eq!(opened, ["sdb"]);
-    assert!(!handle.ops().is_empty());
+    assert!(!handle.ops().is_empty(), "the job wrote to the device");
 }
