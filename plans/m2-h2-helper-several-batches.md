@@ -37,6 +37,16 @@ leaves open and the decisions made. No wire change, `Version` stays 1, no new de
    `AwaitHello -> Idle -> Planned -> Running -> Idle ...` with "one batch at a time: `Plan` is accepted in `Idle`
    only; a settled batch returns to `Idle`".
 
+9. **A `Plan` that accepts no job stays `Idle`** (plan review 1). The driver sends neither `Start` nor `Bye` for a batch
+   the helper refused whole, so `Planned` there would make the next `Plan` an error. A `Start` after it is an error
+   (`Start` in `Idle`); "plan twice" is only an error once a job was accepted.
+10. **The driver change for a whole-batch grace cancel is bead bs-ypju** (plan review 3, option b), blocking A1. The
+    helper side is here and tested; `drive()` is untouched, as are the CLI's tests. `Cancel(Job)` in `Planned` staying an
+    error is safe: the driver sends job cancels only after `Start` (`send_job_cancels`).
+11. **`Cancel(All)` after the batch** (plan review 4a): the driver sends `Cancel(All)` only inside `wipe_loop` while a job
+    is pending, and nothing after the last `Finished` is read, so it cannot send one after the batch's end; one that
+    races the end lands in `Idle` before the next `Plan` on the same ordered pipe and does nothing.
+
 ## Finding: "the real helper binary on files" cannot be done as the bead words it
 
 `blankslate-helper` main wires `platform::current_with_helper` (a `/sys` snapshot) and `SystemOpener` (`/dev/<name>`).
@@ -55,7 +65,9 @@ anyone. Instead:
   `binary.rs` pattern reads `CARGO_BIN_EXE_…` at run time). If that needs a core change beyond a test, stop and
   file a bead.
 
-Whether the operator wants more (a bead-level reading of "on files") is for the plan review.
+The real-binary case therefore lives in `crates/helper/tests/binary.rs` (plan review 2), where `CARGO_BIN_EXE` is
+available; core cannot depend on the helper binary. `core/tests/run.rs` keeps a scripted-helper case for a
+refused-whole batch followed by a second batch. "On files" is not done, for the reason above.
 
 ## Files
 
@@ -95,11 +107,11 @@ in `crates/cli/tests/` or `crates/core/tests/protocol/`.
 
 ## Progress
 
-- [ ] session.rs: drop `Done`, `settle()` -> `Idle`, `known` cleared at `Plan`, module comment
-- [ ] session.rs: `Cancel` accepted in `Idle` (All; known ids) and `Cancel(All)` in `Planned`
-- [ ] helper tests: two batches, the second on a wiped device
-- [ ] helper tests: Plan while Running refused; Cancel after settle; Bye between batches
-- [ ] helper tests: Cancel(All) in Planned; Cancel(Job) in Planned and unknown in Idle stay errors; fix the out-of-order list
-- [ ] core run test: two batches on one `Session` against the real helper binary (refused jobs)
-- [ ] `cargo test -p blankslate-helper` green
+- [x] session.rs: drop `Done`, `settle()` -> `Idle`, `known` cleared at `Plan`, module comment
+- [x] session.rs: `Cancel` accepted in `Idle` (All; known ids) and `Cancel(All)` in `Planned`
+- [x] helper tests: two batches, the second on a wiped device
+- [x] helper tests: Plan while Running refused; Cancel after settle; Bye between batches
+- [x] helper tests: Cancel(All) in Planned; Cancel(Job) in Planned and unknown in Idle stay errors; fix the out-of-order list
+- [x] real-binary two-batch test in helper/tests/binary.rs; core scripted refused-whole + second batch test
+- [x] `cargo test -p blankslate-helper` green
 - [ ] `scripts/verify` green (detached), result and wall time with load average recorded

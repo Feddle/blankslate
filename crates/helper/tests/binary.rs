@@ -1,10 +1,14 @@
-//! The built helper binary over real pipes (PRD §3.1). These paths never reach a snapshot and never touch `/dev`.
+//! The built helper binary over real pipes (PRD §3.1). Nothing here opens `/dev`; the batch test reads the host's
+//! sysfs through the helper's snapshot, and plans only a device no host has, so nothing is ever opened.
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
-use blankslate_core::protocol::{ClientMsg, HelperMsg, MAX_LINE, encode, parse_helper};
+use blankslate_core::protocol::{
+    CancelTarget, ClientMsg, HelperMsg, JobRequest, MAX_LINE, Method, Refusal, Verify, encode, parse_helper,
+};
+use blankslate_core::{Fingerprint, Transport};
 
 fn helper_path() -> PathBuf {
     // Cargo sets this for integration tests at run time as well; read it then, because a test binary reused from
@@ -76,4 +80,51 @@ fn end_of_input_without_bye_exits_non_zero() {
     assert!(matches!(recv(&mut out), HelperMsg::Ready { .. }));
     drop(stdin);
     assert_eq!(child.wait().unwrap().code(), Some(3));
+}
+
+/// A fingerprint no real device has (a made-up bus path and serial), so the helper's own snapshot refuses it.
+fn unknown_device() -> Fingerprint {
+    Fingerprint {
+        transport: Transport::Sata,
+        bus_path: Some("pci-0000:ff:ff.7-nowhere".into()),
+        vendor: Some("NoSuch".into()),
+        model: Some("Nothing".into()),
+        serial: Some("blankslate-h2-test-0000".into()),
+        capacity_bytes: 1 << 20,
+        logical_sector: 512,
+        physical_sector: 512,
+        diskseq: 0,
+        by_id: None,
+        sysfs_path: "/sys/devices/nowhere".into(),
+    }
+}
+
+fn request(id: u32) -> JobRequest {
+    JobRequest {
+        job_id: id,
+        fingerprint: unknown_device(),
+        method: Method::Quick,
+        verify: Verify::Sampled,
+        ack_large: false,
+    }
+}
+
+/// One session serves several batches (H2, bs-5uxc): the first batch's only job is refused, so the helper has nothing
+/// to start, and the second batch reuses job id 1 in the same process, which then ends with `Bye` and exit 0.
+#[test]
+fn two_batches_in_one_process_job_ids_repeat_and_bye_exits_zero() {
+    let (child, mut stdin, mut out) = spawn();
+    send(&mut stdin, &ClientMsg::hello("test"));
+    assert!(matches!(recv(&mut out), HelperMsg::Ready { .. }));
+    for _ in 0..2 {
+        send(&mut stdin, &ClientMsg::plan(vec![request(1)]));
+        assert_eq!(recv(&mut out), HelperMsg::refused(1, Refusal::NoSuchDevice));
+    }
+    // A Cancel racing the end of a batch does nothing.
+    send(&mut stdin, &ClientMsg::cancel(CancelTarget::All));
+    send(&mut stdin, &ClientMsg::bye());
+    drop(stdin);
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{:?}", output.status);
+    assert!(output.stderr.is_empty(), "{}", String::from_utf8_lossy(&output.stderr));
 }

@@ -146,6 +146,11 @@ impl FakeOpener {
     fn opened(&self) -> Vec<String> {
         self.opened.lock().unwrap().clone()
     }
+
+    /// Makes `kernel_name` openable again (a device is handed out once).
+    fn put(&self, kernel_name: &str, dev: Box<dyn RawDevice>) {
+        self.devices.lock().unwrap().insert(kernel_name.to_string(), dev);
+    }
 }
 
 impl DeviceOpener for FakeOpener {
@@ -752,20 +757,28 @@ fn messages_out_of_order_end_the_session_with_an_error() {
         ("bye before hello", vec![ClientMsg::bye()]),
         ("start before plan", vec![ClientMsg::hello("t"), ClientMsg::start()]),
         (
-            "cancel before start",
-            vec![ClientMsg::hello("t"), ClientMsg::cancel(CancelTarget::All)],
+            "cancel of a job never planned, before any plan",
+            vec![ClientMsg::hello("t"), ClientMsg::cancel(CancelTarget::Job(1))],
+        ),
+        (
+            "cancel of one job while only planned",
+            vec![
+                ClientMsg::hello("t"),
+                ClientMsg::plan(vec![job(1, &fp, Method::Quick)]),
+                ClientMsg::cancel(CancelTarget::Job(1)),
+            ],
         ),
         ("hello twice", vec![ClientMsg::hello("t"), ClientMsg::hello("t")]),
         (
-            "plan twice",
+            "plan twice without a start",
             vec![
                 ClientMsg::hello("t"),
-                ClientMsg::plan(vec![]),
                 ClientMsg::plan(vec![job(1, &fp, Method::Quick)]),
+                ClientMsg::plan(vec![job(2, &fp, Method::Quick)]),
             ],
         ),
         (
-            "start twice",
+            "start after a plan that accepted nothing",
             vec![
                 ClientMsg::hello("t"),
                 ClientMsg::plan(vec![]),
@@ -1064,4 +1077,191 @@ fn discard_on_a_supporting_device_and_other_methods_on_a_non_supporting_one_go_a
     assert!(matches!(msg, HelperMsg::Finished { .. }), "{msg:?}");
     assert_eq!(opened, ["sdb"]);
     assert!(!handle.ops().is_empty(), "the job wrote to the device");
+}
+
+// ---- several batches in one session (H2, bs-5uxc) ----
+
+#[test]
+fn two_batches_in_one_session_the_second_on_a_device_the_first_wiped() {
+    let snap = stick();
+    let fp = fingerprint(&snap, "sdb");
+    let (d1, h1) = mem(BYTES);
+    let (d2, h2) = mem(BYTES);
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::with(vec![("sdb", d1)]);
+    let end = session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Zero)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        assert!(matches!(c.finished(&[1])[&1], JobOutcome::Done { .. }));
+        // The same job id, the same device, planned again on a fresh snapshot.
+        opener.put("sdb", d2);
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Zero)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        assert!(matches!(c.finished(&[1])[&1], JobOutcome::Done { .. }));
+        c.send(&ClientMsg::bye());
+    });
+    assert_eq!(end, End::Bye);
+    assert_eq!(opener.opened(), ["sdb", "sdb"]);
+    assert!(h1.data().iter().all(|&b| b == 0) && h2.data().iter().all(|&b| b == 0));
+    // Plan, then Start's re-check, for each batch: a snapshot per step, none carried over.
+    assert_eq!(platform.calls.load(Ordering::SeqCst), 4);
+}
+
+#[test]
+fn a_plan_while_running_is_refused_as_out_of_order_and_the_running_job_is_cancelled() {
+    let snap = with_second_stick(stick(), false);
+    let (fb, fc) = (fingerprint(&snap, "sdb"), fingerprint(&snap, "sdc"));
+    let (db, _hb, gate) = gated(BYTES);
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::with(vec![("sdb", db)]);
+    let end = session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fb, Method::Multipass)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        gate.wait_entered();
+        c.send(&ClientMsg::plan(vec![job(2, &fc, Method::Quick)]));
+        gate.release();
+        let mut saw_error = false;
+        let mut cancelled = false;
+        while let Ok(m) = c.rx.recv_timeout(Duration::from_secs(10)) {
+            match m {
+                HelperMsg::Error { .. } => saw_error = true,
+                HelperMsg::Finished { job_id: 1, result, .. } => {
+                    cancelled = matches!(result, JobOutcome::Cancelled { .. });
+                }
+                _ => {}
+            }
+        }
+        assert!(saw_error, "a Plan while Running is an error");
+        assert!(cancelled, "the running job is cancelled when the session ends");
+    });
+    assert_eq!(end, End::ProtocolError);
+    assert_eq!(opener.opened(), ["sdb"], "job 2 was never opened");
+}
+
+#[test]
+fn a_batch_in_which_every_job_is_refused_leaves_the_session_ready_for_the_next_plan() {
+    let snap = stick();
+    let fp = fingerprint(&snap, "sdb");
+    let mut gone = fp.clone();
+    gone.capacity_bytes += 512;
+    let (dev, h) = mem(BYTES);
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::with(vec![("sdb", dev)]);
+    let end = session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &gone, Method::Quick)]));
+        assert!(matches!(c.recv(), HelperMsg::Refused { job_id: 1, .. }));
+        // No Start: nothing was accepted, so the driver sends none.
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Zero)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        assert!(matches!(c.finished(&[1])[&1], JobOutcome::Done { .. }));
+        c.send(&ClientMsg::bye());
+    });
+    assert_eq!(end, End::Bye);
+    assert!(h.data().iter().all(|&b| b == 0));
+}
+
+#[test]
+fn a_cancel_after_the_batch_settled_does_nothing_and_the_next_batch_is_unaffected() {
+    let snap = stick();
+    let fp = fingerprint(&snap, "sdb");
+    let (d1, _) = mem(BYTES);
+    let (d2, h2) = mem(BYTES);
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::with(vec![("sdb", d1)]);
+    let end = session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Quick)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        c.finished(&[1]);
+        // Both land in Idle, in order before the next Plan: no reply, no error, no effect on what follows.
+        c.send(&ClientMsg::cancel(CancelTarget::All));
+        c.send(&ClientMsg::cancel(CancelTarget::Job(1)));
+        opener.put("sdb", d2);
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Zero)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        assert!(matches!(c.finished(&[1])[&1], JobOutcome::Done { .. }));
+        c.send(&ClientMsg::bye());
+    });
+    assert_eq!(end, End::Bye);
+    assert!(h2.data().iter().all(|&b| b == 0), "the second batch ran to the end");
+}
+
+#[test]
+fn a_cancel_all_before_any_plan_does_nothing() {
+    let platform = FakePlatform::new(vec![stick()]);
+    let opener = FakeOpener::default();
+    let end = session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::cancel(CancelTarget::All));
+        c.send(&ClientMsg::bye());
+    });
+    assert_eq!(end, End::Bye);
+}
+
+#[test]
+fn bye_between_batches_ends_the_session_cleanly() {
+    let snap = stick();
+    let fp = fingerprint(&snap, "sdb");
+    let (dev, _) = mem(BYTES);
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::with(vec![("sdb", dev)]);
+    let end = session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![job(1, &fp, Method::Quick)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        c.finished(&[1]);
+        c.send(&ClientMsg::bye());
+        // The session returned: nothing more is written.
+        assert!(c.rx.recv_timeout(Duration::from_millis(300)).is_err());
+    });
+    assert_eq!(end, End::Bye);
+}
+
+#[test]
+fn cancel_all_while_planned_finishes_the_accepted_jobs_as_cancelled_opens_nothing_and_readies_the_session() {
+    let snap = with_second_stick(stick(), false);
+    let (fb, fc) = (fingerprint(&snap, "sdb"), fingerprint(&snap, "sdc"));
+    let (db, hb) = mem(BYTES);
+    let (dc, _) = mem(BYTES);
+    let platform = FakePlatform::new(vec![snap]);
+    let opener = FakeOpener::with(vec![("sdb", db), ("sdc", dc)]);
+    let end = session(&platform, &opener, |c| {
+        c.hello();
+        c.send(&ClientMsg::plan(vec![
+            job(1, &fb, Method::Zero),
+            job(2, &fc, Method::Zero),
+        ]));
+        c.accepted(&[1, 2]);
+        c.send(&ClientMsg::cancel(CancelTarget::All));
+        // One Finished(cancelled) per accepted job, in plan order, before anything else.
+        for id in [1, 2] {
+            match c.recv() {
+                HelperMsg::Finished { job_id, result, .. } => {
+                    assert_eq!(job_id, id);
+                    assert!(matches!(result, JobOutcome::Cancelled { .. }), "{result:?}");
+                }
+                other => panic!("expected Finished for {id}, got {other:?}"),
+            }
+        }
+        assert_eq!(opener.opened(), Vec::<String>::new());
+        // Ready for another batch without a new session; ids are known afresh, so 1 and 2 may repeat.
+        c.send(&ClientMsg::plan(vec![job(1, &fb, Method::Zero)]));
+        c.accepted(&[1]);
+        c.send(&ClientMsg::start());
+        assert!(matches!(c.finished(&[1])[&1], JobOutcome::Done { .. }));
+        c.send(&ClientMsg::bye());
+    });
+    assert_eq!(end, End::Bye);
+    assert_eq!(opener.opened(), ["sdb"]);
+    assert!(hb.data().iter().all(|&b| b == 0));
 }

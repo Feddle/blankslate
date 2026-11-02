@@ -4,8 +4,11 @@
 //! snapshot at `Plan` and again, per job, immediately before it opens the device at `Start`, and runs the core's
 //! gate both times. Nothing here takes a path from a message, and nothing is written to disk.
 //!
-//! States: `AwaitHello -> Idle -> Planned -> Running -> Done`. One `Plan` per session. `Bye` ends it from any state
-//! after `Hello`, cancelling jobs still running. A caller that disappears (end of input without `Bye`) or an output
+//! States: `AwaitHello -> Idle -> Planned -> Running -> Idle -> ...`. One batch at a time: `Plan` is accepted in
+//! `Idle` only, and takes a fresh snapshot. A `Plan` that accepts no job stays `Idle` (there is nothing to `Start`),
+//! and a batch whose every job has finished returns to `Idle`, so one session (one authorisation) serves several
+//! batches. `Cancel(All)` in `Planned` finishes the accepted jobs as cancelled and returns to `Idle`. `Bye` ends the
+//! session from any state after `Hello`, cancelling jobs still running. A caller that disappears (end of input without `Bye`) or an output
 //! that fails (a closed pipe) cancels every job, waits for their results and ends the session: a root process never
 //! keeps wiping with nobody to report to.
 
@@ -110,7 +113,6 @@ enum State {
     Idle,
     Planned,
     Running,
-    Done,
 }
 
 pub struct Session<'a, P: Platform, O: DeviceOpener> {
@@ -225,7 +227,12 @@ impl<P: Platform, O: DeviceOpener, W: Write> Run<'_, '_, P, O, W> {
             (_, ClientMsg::Bye { .. }) => Some(End::Bye),
             (State::Idle, ClientMsg::Plan { jobs, .. }) => {
                 let end = self.plan(&jobs);
-                self.state = State::Planned;
+                // With nothing accepted there is nothing to start: the caller may plan again without a `Start`.
+                self.state = if self.planned.is_empty() {
+                    State::Idle
+                } else {
+                    State::Planned
+                };
                 end
             }
             (State::Planned, ClientMsg::Start { .. }) => {
@@ -234,7 +241,18 @@ impl<P: Platform, O: DeviceOpener, W: Write> Run<'_, '_, P, O, W> {
                 self.settle();
                 None
             }
-            (State::Running | State::Done, ClientMsg::Cancel { target, .. }) => self.cancel(target),
+            (
+                State::Planned,
+                ClientMsg::Cancel {
+                    target: CancelTarget::All,
+                    ..
+                },
+            ) => {
+                self.cancel_planned();
+                None
+            }
+            // `Idle` is a batch that has settled (or none yet): a cancel that raced its end does nothing.
+            (State::Running | State::Idle, ClientMsg::Cancel { target, .. }) => self.cancel(target),
             (_, ClientMsg::Hello { .. }) => Some(self.out_of_order("hello twice")),
             (_, ClientMsg::Plan { .. }) => Some(self.out_of_order("plan")),
             (_, ClientMsg::Start { .. }) => Some(self.out_of_order("start")),
@@ -243,6 +261,9 @@ impl<P: Platform, O: DeviceOpener, W: Write> Run<'_, '_, P, O, W> {
     }
 
     fn plan(&mut self, jobs: &[JobRequest]) -> Option<End> {
+        // Job ids may repeat across batches; the previous batch's ids stay known until here so that a late `Cancel`
+        // of one of them (in `Idle`) is not an error.
+        self.known.clear();
         let snapshot = match self.session.platform.snapshot() {
             Ok(s) => s,
             Err(e) => {
@@ -289,11 +310,24 @@ impl<P: Platform, O: DeviceOpener, W: Write> Run<'_, '_, P, O, W> {
         self.settle();
     }
 
-    /// `Running` ends when nothing is pending or active.
+    /// `Running` ends when nothing is pending or active: every result has been received, so the workers are done and
+    /// the session is ready for the next batch.
     fn settle(&mut self) {
         if self.state == State::Running && self.pending.is_empty() && self.active.is_empty() {
-            self.state = State::Done;
+            self.state = State::Idle;
         }
+    }
+
+    /// `Cancel(All)` after `Plan` and before `Start`: nothing was opened, so each accepted job ends as cancelled with
+    /// nothing touched, and the session is ready for another `Plan`.
+    fn cancel_planned(&mut self) {
+        for job in std::mem::take(&mut self.planned) {
+            let result = JobResult::Cancelled {
+                report: untouched_report(),
+            };
+            self.emit(&HelperMsg::finished(job.job_id, crate::wire::outcome(&result)));
+        }
+        self.state = State::Idle;
     }
 
     /// A job cancelled before it was opened ends as cancelled with nothing touched.

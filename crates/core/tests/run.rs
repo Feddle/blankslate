@@ -426,3 +426,22 @@ fn two_batches_on_one_session_and_a_late_job_cancel_never_reaches_the_next_batch
     );
     assert_eq!(b.history().len(), 4);
 }
+
+#[test]
+fn a_batch_the_helper_refuses_whole_sends_no_start_and_the_next_batch_runs_on_the_same_session() {
+    let mut b = Bench::new();
+    // Job 0 is refused at Plan in every batch; job 1 (only in the second batch) is wiped.
+    let link = ScriptLink::new(vec![B::Refuse(Refusal::NoSuchDevice), B::Done]);
+    let sent = link.sent.clone();
+    let mut session = b.open(link).unwrap();
+    let first = session.run_batch(&plan_of(1), &mut b.ctx());
+    assert_eq!(outcomes(&first), [Outcome::RefusedByHelper]);
+    let second = session.run_batch(&plan_of(2), &mut b.ctx());
+    assert_eq!(outcomes(&second), [Outcome::RefusedByHelper, Outcome::Completed]);
+    session.close();
+    assert_eq!(
+        kinds(&sent.borrow()),
+        ["hello", "plan", "plan", "start", "bye"],
+        "no Start for a batch with nothing accepted, and the session lives on"
+    );
+}
