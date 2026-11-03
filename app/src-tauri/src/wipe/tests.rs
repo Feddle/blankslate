@@ -10,7 +10,7 @@ use blankslate_core::history::Outcome;
 use blankslate_core::model::Device;
 use blankslate_core::platform::{Platform, PlatformEvent, WatchHandle};
 use blankslate_core::protocol::{
-    CancelTarget, ClientMsg, HelperMsg, JobOutcome, Method, Phase, Report, Verify, VerifyOutcome,
+    CancelTarget, ClientMsg, HelperMsg, JobOutcome, Method, Phase, Refusal, Report, Verify, VerifyOutcome,
 };
 use blankslate_core::run::{Clock, HelperLink, HistoryCfg, Recv, RunEvent, Sink};
 use blankslate_core::{Error, SystemSnapshot, Verdict, classify, discover};
@@ -1088,4 +1088,80 @@ fn errors_and_events_serialise_with_their_tags() {
     assert_eq!(ev["broke"], "not_authorised");
     let ev = serde_json::to_value(BatchEvent::CancelRequested { first: true }).unwrap();
     assert_eq!(ev["event"], "cancel_requested");
+}
+
+// --- U2: the close guard, outcome texts and the typed refusal (bs-ytyo, bs-a5er) ------------------------------
+
+#[test]
+fn a_close_is_held_only_while_a_batch_runs_and_until_the_user_confirms() {
+    let b = Bench::new(TWO, &[Mode::Hang]);
+    assert!(!b.wipe.should_hold_close(), "no batch: the window closes at once");
+    let plan = b.plan(2);
+    b.start(&plan, "2").unwrap();
+    b.wait_for("started", |e| matches!(e, BatchEvent::Started));
+    assert!(b.wipe.should_hold_close(), "a running batch holds the close");
+    b.wipe.allow_close();
+    assert!(!b.wipe.should_hold_close(), "confirmed: the close goes through");
+    // The exit that follows cancels the batch and records it.
+    assert!(shutdown(&b.wipe, Duration::from_secs(10)));
+    assert_eq!(b.history().len(), 2);
+}
+
+#[test]
+fn a_close_is_held_in_the_countdown_too() {
+    // The flag is set when the batch is accepted, before the grace period starts.
+    let b = Bench::new(TWO, &[Mode::Hang]);
+    let plan = b.plan(2);
+    b.start(&plan, "2").unwrap();
+    assert!(b.wipe.should_hold_close());
+    shutdown(&b.wipe, Duration::from_secs(10));
+}
+
+#[test]
+fn every_outcome_comes_with_the_cores_text() {
+    let texts = outcome_texts();
+    assert_eq!(texts.len(), 9);
+    for t in &texts {
+        assert_eq!(t.text, t.outcome.text());
+    }
+    assert!(texts.iter().any(|t| t.text == "completed with bad ranges"));
+    let b = Bench::new(TWO, &[Mode::Done]);
+    assert_eq!(b.plan(2).outcomes, texts);
+}
+
+#[test]
+fn a_fingerprint_refusal_is_typed_and_carries_the_select_again_hint() {
+    let clock = TestClock {
+        mono: AtomicU64::new(0),
+    };
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let sink_events: Emit = {
+        let seen = Arc::clone(&seen);
+        Arc::new(move |e| seen.lock().unwrap().push(e))
+    };
+    let mut sink = ForwardSink::new(&sink_events, &clock);
+    let refuse = |refusal: Refusal, reason: &str| RunEvent::Refused {
+        job_id: 1,
+        tag: "x".into(),
+        refusal,
+        reason: reason.into(),
+    };
+    sink.event(&refuse(
+        Refusal::FingerprintDiffers { field: "serial".into() },
+        "the device changed (serial differs)",
+    ));
+    sink.event(&refuse(Refusal::NoSuchDevice, "no such device"));
+    let seen = seen.lock().unwrap();
+    assert!(matches!(
+        &seen[0],
+        BatchEvent::Refused { kind: RefusalKind::FingerprintDiffers, hint: Some(h), .. } if h == FINGERPRINT_DIFFERS_HINT
+    ));
+    assert!(matches!(
+        &seen[1],
+        BatchEvent::Refused {
+            kind: RefusalKind::Other,
+            hint: None,
+            ..
+        }
+    ));
 }

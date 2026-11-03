@@ -189,6 +189,12 @@
           "markdownDescription": "Enables the cancel_job command without any pre-configured scope."
         },
         {
+          "description": "Enables the confirm_close command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-confirm-close",
+          "markdownDescription": "Enables the confirm_close command without any pre-configured scope."
+        },
+        {
           "description": "Enables the get_settings command without any pre-configured scope.",
           "type": "string",
           "const": "allow-get-settings",
@@ -241,6 +247,12 @@
           "type": "string",
           "const": "deny-cancel-job",
           "markdownDescription": "Denies the cancel_job command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the confirm_close command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-confirm-close",
+          "markdownDescription": "Denies the confirm_close command without any pre-configured scope."
         },
         {
           "description": "Denies the get_settings command without any pre-configured scope.",

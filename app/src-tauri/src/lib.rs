@@ -150,6 +150,18 @@ fn cancel_all(state: tauri::State<'_, Wipe>, batch_id: u32) {
     wipe::cancel_all(&state, batch_id);
 }
 
+/// The user confirmed closing the window while a batch runs: lets the close through. The exit that follows cancels
+/// the batch, waits for it to settle and records it (`wipe::shutdown`). Without a held close it does nothing.
+#[allow(clippy::needless_pass_by_value)]
+#[tauri::command]
+#[specta::specta]
+fn confirm_close(window: tauri::WebviewWindow, state: tauri::State<'_, Wipe>) {
+    if state.should_hold_close() {
+        state.allow_close();
+        let _ = window.close();
+    }
+}
+
 /// The history, newest first, filtered by the device the user named.
 #[allow(clippy::needless_pass_by_value)]
 #[tauri::command(async)]
@@ -184,7 +196,8 @@ pub fn bindings_builder() -> Builder<Wry> {
             cancel_all,
             read_history,
             get_settings,
-            set_settings
+            set_settings,
+            confirm_close
         ])
         .events(collect_events![DevicesChanged, BatchEvent])
 }
@@ -223,6 +236,17 @@ pub fn run() {
     let builder = bindings_builder();
     let app = tauri::Builder::default()
         .invoke_handler(builder.invoke_handler())
+        .on_window_event(|window, event| {
+            // A close during the countdown or a wipe is held and the window asks first (bs-a5er). Whether a batch
+            // runs is the core's state, not the window's (invariant 3).
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let wipe = window.state::<Wipe>();
+                if wipe.should_hold_close() {
+                    api.prevent_close();
+                    let _ = BatchEvent::CloseRequested.emit(window);
+                }
+            }
+        })
         .setup(move |app| {
             builder.mount_events(app);
             let state = start_monitor(app.handle());
@@ -365,7 +389,11 @@ mod permission_tests {
             registered, allowed,
             "collect_commands! and capabilities/default.json differ"
         );
-        assert_eq!(registered.len(), 9, "two device commands and the seven of A1");
+        assert_eq!(
+            registered.len(),
+            10,
+            "two device commands, the seven of A1 and confirm_close (U2, bs-a5er)"
+        );
         assert_eq!(others, ["core:event:allow-listen", "core:event:allow-unlisten"]);
     }
 }

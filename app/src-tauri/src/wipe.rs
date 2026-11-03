@@ -24,7 +24,7 @@ use blankslate_core::history::{self, Outcome, Record};
 use blankslate_core::jobs::{self, Admission, Plan};
 use blankslate_core::model::Device;
 use blankslate_core::platform::Platform;
-use blankslate_core::protocol::{BadRange, Method, Phase, Verify, VerifyOutcome};
+use blankslate_core::protocol::{BadRange, Method, Phase, Refusal, Verify, VerifyOutcome};
 use blankslate_core::run::CancelToken;
 use blankslate_core::run::{
     BatchEnd, Cause, Clock, End, HelperLink, HistoryCfg, OpenError, RunCtx, RunEvent, Session, Sink, texts,
@@ -107,8 +107,14 @@ pub enum BatchEvent {
         bytes_written: u64,
         discard_secure: Option<bool>,
     },
-    /// The helper refused a job (comes before that job's `Finished`).
-    Refused { job_id: u32, reason: String },
+    /// The helper refused a job (comes before that job's `Finished`). `kind` is the typed cause the window branches
+    /// on, `hint` the core's words for what to do next (set for a changed device).
+    Refused {
+        job_id: u32,
+        reason: String,
+        kind: RefusalKind,
+        hint: Option<String>,
+    },
     /// Everything was asked to cancel. `first` is the first request; later ones mean the user is waiting.
     CancelRequested { first: bool },
     /// One job was asked to cancel; it ends when the helper answers.
@@ -119,6 +125,64 @@ pub enum BatchEvent {
     Ended { batch_id: u32, broke: Option<Broke> },
     /// A simulated batch ended at the confirmation: nothing was opened, written or recorded.
     Simulated { batch_id: u32 },
+    /// The window was asked to close while a batch is in its countdown or running. The close did not happen; the
+    /// window asks the user, and `confirm_close` closes it.
+    CloseRequested,
+}
+
+/// Why the helper refused a job, as far as the window needs to tell apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum RefusalKind {
+    /// The device is not the one that was confirmed (its fingerprint differs).
+    FingerprintDiffers,
+    /// Any other refusal; the reason says which.
+    Other,
+}
+
+/// What to do after a `fingerprint_differs` refusal.
+pub const FINGERPRINT_DIFFERS_HINT: &str = "This device changed since you confirmed it. Select it again to confirm.";
+
+/// An outcome and the core's words for it (`Outcome::text`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct OutcomeText {
+    pub outcome: Outcome,
+    pub text: String,
+}
+
+/// Every outcome with the core's text. The `match` has no wildcard, so a new outcome stops this compiling.
+#[must_use]
+pub fn outcome_texts() -> Vec<OutcomeText> {
+    const ALL: [Outcome; 9] = [
+        Outcome::Completed,
+        Outcome::CompletedBadRanges,
+        Outcome::VerifyFailed,
+        Outcome::Failed,
+        Outcome::Cancelled,
+        Outcome::Removed,
+        Outcome::Unresponsive,
+        Outcome::RefusedByHelper,
+        Outcome::RefusedBeforeHelper,
+    ];
+    ALL.iter()
+        .map(|&outcome| {
+            match outcome {
+                Outcome::Completed
+                | Outcome::CompletedBadRanges
+                | Outcome::VerifyFailed
+                | Outcome::Failed
+                | Outcome::Cancelled
+                | Outcome::Removed
+                | Outcome::Unresponsive
+                | Outcome::RefusedByHelper
+                | Outcome::RefusedBeforeHelper => {}
+            }
+            OutcomeText {
+                outcome,
+                text: outcome.text().to_string(),
+            }
+        })
+        .collect()
 }
 
 /// One device of a planned batch: the display data the sheet shows, as the core classified it.
@@ -149,6 +213,8 @@ pub struct BatchPlan {
     pub devices: Vec<PlannedDevice>,
     pub methods: Vec<MethodText>,
     pub flash_note: String,
+    /// The core's words for each outcome, for the Done cards.
+    pub outcomes: Vec<OutcomeText>,
 }
 
 /// Why `plan_batch` refused. Every variant carries the text to show.
@@ -320,6 +386,7 @@ pub struct Wipe {
     shared: Arc<Shared>,
     worker: Mutex<Option<Worker>>,
     shut_down: AtomicBool,
+    closing: AtomicBool,
 }
 
 impl Wipe {
@@ -328,8 +395,7 @@ impl Wipe {
         Self::default()
     }
 
-    /// A batch is running.
-    #[cfg(test)]
+    /// A batch is in its countdown or running (the flag is set when it starts and cleared when it settles).
     #[must_use]
     pub fn is_running(&self) -> bool {
         self.shared.lock().running.is_some()
@@ -339,6 +405,17 @@ impl Wipe {
     #[must_use]
     pub fn is_shut_down(&self) -> bool {
         self.shut_down.load(Ordering::SeqCst)
+    }
+
+    /// The user confirmed closing during a batch: the next close request goes through.
+    pub fn allow_close(&self) {
+        self.closing.store(true, Ordering::SeqCst);
+    }
+
+    /// Whether a close request must be held for the user: a batch is running and the close was not confirmed.
+    #[must_use]
+    pub fn should_hold_close(&self) -> bool {
+        self.is_running() && !self.closing.load(Ordering::SeqCst)
     }
 
     /// Lets the process exit even though [`shutdown`] gave up waiting.
@@ -498,6 +575,7 @@ pub fn plan_batch(
             })
             .collect(),
         flash_note: texts::FLASH_NOTE.to_string(),
+        outcomes: outcome_texts(),
     })
 }
 
@@ -707,10 +785,24 @@ impl Sink for ForwardSink<'_> {
             RunEvent::Notice(message) => BatchEvent::Notice {
                 message: message.clone(),
             },
-            RunEvent::Refused { job_id, reason, .. } => BatchEvent::Refused {
-                job_id: *job_id,
-                reason: reason.clone(),
-            },
+            RunEvent::Refused {
+                job_id,
+                reason,
+                refusal,
+                ..
+            } => {
+                let differs = matches!(refusal, Refusal::FingerprintDiffers { .. });
+                BatchEvent::Refused {
+                    job_id: *job_id,
+                    reason: reason.clone(),
+                    kind: if differs {
+                        RefusalKind::FingerprintDiffers
+                    } else {
+                        RefusalKind::Other
+                    },
+                    hint: differs.then(|| FINGERPRINT_DIFFERS_HINT.to_string()),
+                }
+            }
             RunEvent::Countdown { seconds_left } => BatchEvent::Countdown {
                 seconds_left: u32::try_from(*seconds_left).unwrap_or(u32::MAX),
             },

@@ -10,6 +10,7 @@ fn main() {
         "read_history",
         "get_settings",
         "set_settings",
+        "confirm_close",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(app)).expect("failed to run tauri build");
 }

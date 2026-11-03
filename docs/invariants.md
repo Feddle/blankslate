@@ -33,5 +33,8 @@ These hold from M0 on. A change that breaks one needs the PRD changed first.
 5. **No network access anywhere** (PRD §2.2). The Tauri CSP allows no remote origin and `capabilities/default.json`
    grants only `core:event:allow-listen` and `core:event:allow-unlisten` (so the window can receive the core's events),
    so the window can render, listen, and nothing more.
+   The app's own commands are allowed by name beside them (`allow-<command>`; the test in `app/src-tauri/src/lib.rs`
+   pins the set). U2 added `confirm_close` (bs-a5er): it only lets a held window close go through, after which the
+   exit cancels the batch and records it. No window or network permission was added for it.
    *Why:* the tool handles data people are destroying on purpose; it must be provably unable to send any of it anywhere.
    Network is used only at build time (crates, npm, the Chromium download).

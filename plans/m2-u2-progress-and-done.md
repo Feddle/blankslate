@@ -137,7 +137,7 @@ committed): countdown, running, every Done outcome, the close dialog; both theme
 
 ## Progress
 
-- [ ] 1. Check bindings for outcome texts and a typed refusal on `refused` (decisions 2, 3); add them in `wipe.rs`
+- [x] 1. Check bindings for outcome texts and a typed refusal on `refused` (decisions 2, 3); add them in `wipe.rs`
       if missing, regenerate bindings, extend the mock
 - [ ] 2. `state/batch.svelte.ts`: reducer, job map, sparkline samples, totals, not_authorised handling
 - [ ] 3. `ProgressRing`, `Sparkline`, `BatchBar` (with the countdown banner and Cancel all) and `display.ts` formatters

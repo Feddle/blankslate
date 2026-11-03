@@ -28,6 +28,11 @@ export const commands = {
 	readHistory: (query: string) => typedError<HistoryPage_Serialize, string>(__TAURI_INVOKE("read_history", { query })),
 	getSettings: () => __TAURI_INVOKE<Loaded>("get_settings"),
 	setSettings: (settings: Settings) => typedError<null, string>(__TAURI_INVOKE("set_settings", { settings })),
+	/**
+	 *  The user confirmed closing the window while a batch runs: lets the close through. The exit that follows cancels
+	 *  the batch, waits for it to settle and records it (`wipe::shutdown`). Without a held close it does nothing.
+	 */
+	confirmClose: () => __TAURI_INVOKE<void>("confirm_close"),
 };
 
 /** Events */
@@ -56,8 +61,11 @@ export type BatchEvent =
 { event: "progress"; job_id: number; phase: Phase; done: number | null; total: number | null; speed_bps: number | null; eta_s: number | null } | 
 /**  A job ended and its history line is written. */
 { event: "finished"; job_id: number; outcome: Outcome; reason: string | null; verify: VerifyOutcome | null; bad_ranges: BadRange[]; bytes_written: number | null; discard_secure: boolean | null } | 
-/**  The helper refused a job (comes before that job's `Finished`). */
-{ event: "refused"; job_id: number; reason: string } | 
+/**
+ *  The helper refused a job (comes before that job's `Finished`). `kind` is the typed cause the window branches
+ *  on, `hint` the core's words for what to do next (set for a changed device).
+ */
+{ event: "refused"; job_id: number; reason: string; kind: RefusalKind; hint: string | null } | 
 /**  Everything was asked to cancel. `first` is the first request; later ones mean the user is waiting. */
 { event: "cancel_requested"; first: boolean } | 
 /**  One job was asked to cancel; it ends when the helper answers. */
@@ -67,7 +75,12 @@ export type BatchEvent =
 /**  The batch is over: every job has an outcome and the next batch may start. */
 { event: "ended"; batch_id: number; broke: Broke | null } | 
 /**  A simulated batch ended at the confirmation: nothing was opened, written or recorded. */
-{ event: "simulated"; batch_id: number };
+{ event: "simulated"; batch_id: number } | 
+/**
+ *  The window was asked to close while a batch is in its countdown or running. The close did not happen; the
+ *  window asks the user, and `confirm_close` closes it.
+ */
+{ event: "close_requested" };
 
 /**  What `plan_batch` returns. */
 export type BatchPlan = BatchPlan_Serialize | BatchPlan_Deserialize;
@@ -81,6 +94,8 @@ export type BatchPlan_Deserialize = {
 	devices: PlannedDevice_Deserialize[],
 	methods: MethodText[],
 	flash_note: string,
+	/**  The core's words for each outcome, for the Done cards. */
+	outcomes: OutcomeText[],
 };
 
 /**  What `plan_batch` returns. */
@@ -92,6 +107,8 @@ export type BatchPlan_Serialize = {
 	devices: PlannedDevice_Serialize[],
 	methods: MethodText[],
 	flash_note: string,
+	/**  The core's words for each outcome, for the Done cards. */
+	outcomes: OutcomeText[],
 };
 
 /**  Something the user can fix, or confirm, before the device is wipeable (PRD §5.2). Sorted and without repeats. */
@@ -335,6 +352,12 @@ export type OpenProcess = {
 
 export type Outcome = "completed" | "completed_bad_ranges" | "verify_failed" | "failed" | "cancelled" | "removed" | "unresponsive" | "refused_by_helper" | "refused_before_helper";
 
+/**  An outcome and the core's words for it (`Outcome::text`). */
+export type OutcomeText = {
+	outcome: Outcome,
+	text: string,
+};
+
 export type Partition = {
 	name: string,
 	fs_type: string | null,
@@ -436,6 +459,13 @@ export type Record_Serialize = {
 	app_version: string,
 	hostname: string,
 };
+
+/**  Why the helper refused a job, as far as the window needs to tell apart. */
+export type RefusalKind = 
+/**  The device is not the one that was confirmed (its fingerprint differs). */
+"fingerprint_differs" | 
+/**  Any other refusal; the reason says which. */
+"other";
 
 export type Settings = {
 	theme?: Theme,
