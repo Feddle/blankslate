@@ -1,4 +1,4 @@
-import type { Block, Device, DeviceEntry, DeviceList, EmptySlot, Media, Partition, Reason, Transport, Verdict } from "../ipc/bindings";
+import type { BadRange, Block, Device, DeviceEntry, DeviceList, EmptySlot, Media, Partition, Phase, Reason, Transport, Verdict } from "../ipc/bindings";
 
 export type Tone = "ok" | "warn" | "grey";
 export type BadgeIcon = "check" | "lock";
@@ -222,4 +222,45 @@ export function groupDevices(list: DeviceList): {
     greyed: list.entries.filter(isGreyed),
     protectedEntries: list.entries.filter((e) => e.verdict.verdict === "protected" && !isGreyed(e)),
   };
+}
+
+/** "Erasing", "Verifying" and so on, for the running card. */
+export function phaseLabel(phase: Phase | null): string {
+  if (phase === null) return "Starting";
+  switch (phase.kind) {
+    case "discard":
+      return "Discarding";
+    case "pass":
+      return phase.of > 1 ? `Erasing, pass ${phase.n} of ${phase.of}` : "Erasing";
+    case "flush":
+      return "Flushing";
+    case "verify":
+      return "Verifying";
+  }
+}
+
+/** Bytes per second, e.g. "42.5 MB/s". */
+export function formatSpeed(bps: number | null): string {
+  return bps === null ? "-" : `${formatCapacity(bps)}/s`;
+}
+
+/** Seconds left as "0:45", "12:05" or "1:02:03". */
+export function formatEta(seconds: number | null): string {
+  if (seconds === null) return "-";
+  const s = Math.max(0, Math.round(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+
+/** The bad ranges as one line: how many, how much, and where the first few start. */
+export function badRangesLine(ranges: BadRange[]): string {
+  const total = ranges.reduce((sum, r) => sum + (r.len ?? 0), 0);
+  const first = ranges
+    .slice(0, 3)
+    .map((r) => (r.off === null ? "unknown offset" : `offset ${r.off}`))
+    .join(", ");
+  const more = ranges.length > 3 ? `, and ${ranges.length - 3} more` : "";
+  return `${ranges.length} bad ${ranges.length === 1 ? "range" : "ranges"}, ${formatCapacity(total)} in all (${first}${more})`;
 }

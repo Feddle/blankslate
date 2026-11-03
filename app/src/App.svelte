@@ -6,12 +6,16 @@
   import DeviceGrid from "./lib/DeviceGrid.svelte";
   import EmptyState from "./lib/EmptyState.svelte";
   import EraseSheet from "./lib/EraseSheet.svelte";
+  import BatchBar from "./lib/BatchBar.svelte";
+  import CloseDialog from "./lib/CloseDialog.svelte";
   import Notice from "./lib/Notice.svelte";
   import ProtectedGroup from "./lib/ProtectedGroup.svelte";
   import HistoryScreen from "./lib/HistoryScreen.svelte";
   import SettingsScreen from "./lib/SettingsScreen.svelte";
   import TabNav from "./lib/TabNav.svelte";
   import SelectionBar from "./lib/SelectionBar.svelte";
+  import { batch } from "./state/batch.svelte";
+  import { deviceKey } from "./lib/display";
   import { screen } from "./state/screen.svelte";
   import { selection } from "./state/selection.svelte";
   import { sheet } from "./state/sheet.svelte";
@@ -70,14 +74,21 @@
     let stop: (() => void) | undefined;
     backend.onBatchEvent((e) => {
       if (e.event === "simulated") sheet.simulated = true;
+      batch.apply(e);
     }).then((u) => (stop = u));
     return () => stop?.();
   });
 
   const groups = $derived(state.status === "ready" ? groupDevices(state.list) : null);
+  // A stick pulled mid-wipe leaves the list but keeps its card until Wipe again, so its outcome is not lost.
+  const pulled = $derived.by(() => {
+    if (state.status !== "ready") return [];
+    const present = new Set(state.list.entries.map(deviceKey));
+    return batch.vanished(present).map((device) => ({ device, verdict: { verdict: "wipeable" as const, warnings: [] } }));
+  });
 </script>
 
-<div class="mx-auto flex min-h-screen max-w-5xl flex-col gap-6 px-6 py-6" inert={sheet.open}>
+<div class="mx-auto flex min-h-screen max-w-5xl flex-col gap-6 px-6 py-6" inert={sheet.open || batch.closeAsked}>
   <header class="flex items-center justify-between gap-4">
     <h1 class="text-2xl font-semibold">blankslate</h1>
     <TabNav />
@@ -106,14 +117,18 @@
       {#if sheet.simulated}
         <Notice kind="stale" title="Simulated, no device was opened" detail="Nothing was written and nothing was recorded." />
       {/if}
+      {#if batch.notice}
+        <Notice kind="stale" title={batch.notice} />
+      {/if}
       {#if state.list.updates_unavailable}
         <Notice kind="stale" title="Devices will not update on their own" detail={state.list.updates_unavailable} />
       {/if}
       {#if groups.removable.length === 0 && groups.greyed.length === 0}
         <EmptyState />
       {/if}
+      <BatchBar />
       <!-- Always mounted, so the first stick plugged in gets its enter transition like every later one. -->
-      <DeviceGrid entries={[...groups.removable, ...groups.greyed]} slots={state.list.empty_slots} />
+      <DeviceGrid entries={[...groups.removable, ...groups.greyed, ...pulled]} slots={state.list.empty_slots} />
       {#if groups.protectedEntries.length > 0}
         <ProtectedGroup entries={groups.protectedEntries} />
       {/if}
@@ -131,9 +146,13 @@
 {#if sheet.open}
   <EraseSheet
     onclose={() => (sheet.open = false)}
-    onstarted={() => {
+    onstarted={(simulated, batchId, plan) => {
+      if (!simulated) batch.begin(batchId, plan.devices, plan.verify, plan.outcomes);
       sheet.open = false;
       selection.clear();
     }}
   />
+{/if}
+{#if batch.closeAsked}
+  <CloseDialog />
 {/if}

@@ -1,6 +1,7 @@
 import { SvelteMap } from "svelte/reactivity";
 import type { DeviceEntry, DeviceList } from "../ipc/bindings";
 import { deviceKey } from "../lib/display";
+import { batch } from "./batch.svelte";
 
 /**
  * Whether a card gets a selection control. This renders the core's verdict (invariant 3): a wipeable device, or one
@@ -40,7 +41,8 @@ class Selection {
       this.#picked.delete(key);
       return;
     }
-    if (!isSelectable(entry)) return;
+    // While a batch runs nothing new is selectable (the card says why).
+    if (!isSelectable(entry) || batch.active) return;
     this.#picked.set(key, {
       tag: entry.device.display_tag,
       byId: entry.device.fingerprint.by_id ?? entry.device.fingerprint.sysfs_path,

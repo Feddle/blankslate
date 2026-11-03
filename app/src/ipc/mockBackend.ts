@@ -4,7 +4,7 @@ import { MockBatches } from "./mockBatch";
 import { defaultSettings } from "./scenarioKit";
 
 /** How a mock device ends its batch. `refused` is the helper's refusal at the plan. */
-export type DeviceEnd = "completed" | "bad_ranges" | "verify_failed" | "failed" | "removed_at" | "unresponsive" | "refused";
+export type DeviceEnd = "completed" | "bad_ranges" | "verify_failed" | "failed" | "removed_at" | "unresponsive" | "refused" | "refused_before";
 
 export interface DeviceRun {
   /** Bytes per second of mock time; the write takes capacity / rate. */
@@ -13,6 +13,8 @@ export interface DeviceRun {
   /** For `failed`, `removed_at` and `unresponsive`: how far into the write it happens (0 to 1; default 0.5). */
   at?: number;
   reason?: string;
+  /** For `refused`: the typed cause. Default `other`. */
+  refusal?: "fingerprint_differs";
 }
 
 /** What a mock batch does. Build with `batchScript` in `scenarioKit.ts`. */
@@ -53,6 +55,10 @@ export const defaultScenario = "mixed";
 /** Playwright pushes `devices_changed` payloads through this; it exists only on the mock backend. */
 export interface MockControl {
   push(update: DevicesChanged): void;
+  /** The window's close button: while a batch runs the mock sends `close_requested` and stays open, like the app. */
+  requestClose(): void;
+  /** How many times the window was closed (`confirm_close`, or a close with no batch). */
+  closed: number;
   /** The mock backend itself, so a spec can drive the commands without a screen. */
   backend: Backend;
 }
@@ -75,11 +81,12 @@ function savedSettings(): Settings {
 }
 
 /** The batch commands of a backend that has no scenario: every one rejects with the reason. */
-function unavailable(reason: string): Pick<Backend, "planBatch" | "startBatch" | "cancelJob" | "cancelAll" | "readHistory" | "getSettings" | "setSettings" | "onBatchEvent"> {
+function unavailable(reason: string): Pick<Backend, "confirmClose" | "planBatch" | "startBatch" | "cancelJob" | "cancelAll" | "readHistory" | "getSettings" | "setSettings" | "onBatchEvent"> {
   const no = async (): Promise<never> => {
     throw new Error(reason);
   };
   return {
+    confirmClose: no,
     planBatch: no,
     startBatch: no,
     cancelJob: no,
@@ -146,7 +153,16 @@ export function mockBackend(requested: string | null): Backend {
           cb(s.update);
         }, s.afterMs),
       );
-      window.__blankslateMock = { push: cb, backend };
+      const control: MockControl = {
+        push: cb,
+        backend,
+        closed: 0,
+        requestClose: () => {
+          if (batches.busy) batches.hold();
+          else control.closed += 1;
+        },
+      };
+      window.__blankslateMock = control;
       return () => {
         subscriber = null;
         timers.forEach(clearTimeout);
@@ -165,6 +181,13 @@ export function mockBackend(requested: string | null): Backend {
         sessionStorage.setItem(SETTINGS_KEY, JSON.stringify(stored));
       } catch {
         // No storage (private mode): the settings last until reload.
+      }
+    },
+    confirmClose: async () => {
+      // Only a held close can be confirmed, as in the app.
+      if (batches.busy && window.__blankslateMock) {
+        batches.cancelAll(batches.currentBatchId);
+        window.__blankslateMock.closed += 1;
       }
     },
     onBatchEvent: async (cb: (e: BatchEvent) => void) => {

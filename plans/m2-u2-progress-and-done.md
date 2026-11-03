@@ -139,16 +139,16 @@ committed): countdown, running, every Done outcome, the close dialog; both theme
 
 - [x] 1. Check bindings for outcome texts and a typed refusal on `refused` (decisions 2, 3); add them in `wipe.rs`
       if missing, regenerate bindings, extend the mock
-- [ ] 2. `state/batch.svelte.ts`: reducer, job map, sparkline samples, totals, not_authorised handling
-- [ ] 3. `ProgressRing`, `Sparkline`, `BatchBar` (with the countdown banner and Cancel all) and `display.ts` formatters
-- [ ] 4. `DeviceCard`: countdown, running and Done states, partially erased, bad ranges, refusal texts, Wipe again,
+- [x] 2. `state/batch.svelte.ts`: reducer, job map, sparkline samples, totals, not_authorised handling
+- [x] 3. `ProgressRing`, `Sparkline`, `BatchBar` (with the countdown banner and Cancel all) and `display.ts` formatters
+- [x] 4. `DeviceCard`: countdown, running and Done states, partially erased, bad ranges, refusal texts, Wipe again,
       completion glow; vanished-device snapshot in `DeviceGrid`
-- [ ] 5. Selection lock ("A wipe is running"), `SelectionBar`, `EraseSheet` -> `batch.begin`, `App.svelte` wiring and
+- [x] 5. Selection lock ("A wipe is running"), `SelectionBar`, `EraseSheet` -> `batch.begin`, `App.svelte` wiring and
       the `not_authorised` Notice
 - [ ] 6. Close guard: Rust `is_busy`, `on_window_event`, `close_requested` event, `confirm_close` command and
       permission, invariants doc; `CloseDialog.svelte`; mock `requestClose`; Rust tests
-- [ ] 7. Scenarios for 8 and 16 devices and any missing outcome
-- [ ] 8. `e2e/progress.spec.ts`
+- [x] 7. Scenarios for 8 and 16 devices and any missing outcome
+- [x] 8. `e2e/progress.spec.ts`
 - [ ] 9. `e2e/done.spec.ts` (including both close choices)
 - [ ] 10. Screenshots generated and viewed (countdown, running, every outcome, close dialog; both themes and sizes)
 - [ ] 11. `scripts/verify` green (detached); report its result, wall time and load average, and the one permission

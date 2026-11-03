@@ -43,5 +43,8 @@ export const tauriBackend: Backend = {
     const result = await commands.setSettings(settings);
     if (result.status === "error") throw new Error(result.error);
   },
+  confirmClose: async () => {
+    await commands.confirmClose();
+  },
   onBatchEvent: async (cb) => events.batchEvent.listen((event) => cb(event.payload)),
 };

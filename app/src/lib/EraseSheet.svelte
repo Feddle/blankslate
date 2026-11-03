@@ -9,7 +9,7 @@
   import MethodPicker from "./MethodPicker.svelte";
   import VerifyPicker from "./VerifyPicker.svelte";
 
-  let { onclose, onstarted }: { onclose: () => void; onstarted: (simulated: boolean) => void } = $props();
+  let { onclose, onstarted }: { onclose: () => void; onstarted: (simulated: boolean, batchId: number, plan: BatchPlan) => void } = $props();
 
   const backend = getContext<Backend>("backend");
   const HOLD_MS = 1500;
@@ -131,8 +131,8 @@
     startError = null;
     try {
       const list = large.map((d) => ({ job_id: d.job_id, answer: acks[d.job_id] ?? "" }));
-      await backend.startBatch(plan.plan_id, answer, list, simulate);
-      onstarted(simulate);
+      const batchId = await backend.startBatch(plan.plan_id, answer, list, simulate);
+      onstarted(simulate, batchId, plan);
     } catch (e) {
       startError = e instanceof Error ? e.message : String(e);
       if (e instanceof CommandError && (e.detail.kind === "devices_changed" || e.detail.kind === "plan_not_current")) {

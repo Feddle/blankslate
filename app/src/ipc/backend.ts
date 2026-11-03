@@ -59,6 +59,8 @@ export interface Backend {
   getSettings(): Promise<Loaded>;
   /** Rejects with an `Error` carrying the reason when the file cannot be written. */
   setSettings(settings: Settings): Promise<void>;
+  /** The user confirmed closing the window while a batch runs (after `close_requested`); the exit cancels and records. */
+  confirmClose(): Promise<void>;
   /** Calls `cb` with each `batch_event` of the running batch, in order. */
   onBatchEvent(cb: (event: BatchEvent) => void): Promise<Unlisten>;
 }

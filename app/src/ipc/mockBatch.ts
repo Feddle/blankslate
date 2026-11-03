@@ -16,6 +16,7 @@ import type {
   Method,
   MethodText,
   Outcome,
+  OutcomeText,
   PlanError,
   PlannedDevice,
   Record_Serialize,
@@ -39,6 +40,20 @@ const METHODS: MethodText[] = [
     text: "hardware discard (secure erase where the device has it), then the quick pass; only for devices that advertise it (see show)",
   },
 ];
+
+/** `Outcome::text()` for each outcome, copied for the double. */
+const OUTCOMES: OutcomeText[] = [
+  { outcome: "completed", text: "completed" },
+  { outcome: "completed_bad_ranges", text: "completed with bad ranges" },
+  { outcome: "verify_failed", text: "verify failed" },
+  { outcome: "failed", text: "failed" },
+  { outcome: "cancelled", text: "cancelled" },
+  { outcome: "removed", text: "removed" },
+  { outcome: "unresponsive", text: "unresponsive" },
+  { outcome: "refused_by_helper", text: "refused by the helper" },
+  { outcome: "refused_before_helper", text: "refused before the helper" },
+];
+const FINGERPRINT_HINT = "This device changed since you confirmed it. Select it again to confirm.";
 
 const TICK_MS = 250;
 const SUFFIX_LEN = 4;
@@ -150,7 +165,7 @@ export class MockBatches {
     }));
     const planned = verify ?? defaultVerify(method);
     this.plan = { id: ++this.nextPlan, devices, method, verify: planned, tags: picked.map((e) => e.device.display_tag) };
-    return { plan_id: this.plan.id, method, verify: planned, devices, methods: METHODS, flash_note: FLASH_NOTE };
+    return { plan_id: this.plan.id, method, verify: planned, devices, methods: METHODS, flash_note: FLASH_NOTE, outcomes: OUTCOMES };
   }
 
   startBatch(planId: number, answer: string, acks: LargeAck[], simulate: boolean): number {
@@ -252,9 +267,12 @@ export class MockBatches {
     this.opened = true;
     // A job the helper refuses at the plan is over before the countdown.
     for (const j of run.jobs) {
-      if (j.run.end === "refused") {
+      if (j.run.end === "refused_before") {
+        this.finish(j, "refused_before_helper", j.run.reason ?? "not wipeable any more", 0, null, []);
+      } else if (j.run.end === "refused") {
         const reason = j.run.reason ?? "the device changed (serial differs)";
-        this.emit({ event: "refused", job_id: j.id, reason });
+        const differs = j.run.refusal === "fingerprint_differs";
+        this.emit({ event: "refused", job_id: j.id, reason, kind: differs ? "fingerprint_differs" : "other", hint: differs ? FINGERPRINT_HINT : null });
         this.finish(j, "refused_by_helper", reason, 0, null, []);
       }
     }
@@ -391,6 +409,20 @@ export class MockBatches {
     // Cleared before `ended` goes out, as in the Rust worker, so the screen may start the next batch at once.
     this.running = null;
     this.emit({ event: "ended", batch_id: run.batchId, broke });
+  }
+
+  /** Sends `close_requested`, as the app does when a close is held. */
+  hold() {
+    this.emit({ event: "close_requested" });
+  }
+
+  get currentBatchId(): number {
+    return this.running?.batchId ?? 0;
+  }
+
+  /** A batch is in its countdown or running: the real app holds a window close then. */
+  get busy() {
+    return this.running !== null;
   }
 
   /** Whether the session is open (the mock opens it on the first batch, like the app). */

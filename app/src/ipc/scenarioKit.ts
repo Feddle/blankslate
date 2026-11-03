@@ -178,3 +178,18 @@ export const defaultSettings: Required<Settings> = { theme: "system", method: "z
 export function settings(over: Partial<Settings> = {}): Settings {
   return { ...defaultSettings, ...over };
 }
+
+/** The n-th of a row of identical 4 GB sticks (`sd01`, `sd02`, ...): the tag suffix is unique per n. */
+export function stick(n: number, bytes = 4_000_000_000): DeviceSpec {
+  const nn = String(n).padStart(2, "0");
+  return {
+    id: `sd${nn}`,
+    tag: `Stick ${nn} 4 GB · ...A0${nn}`,
+    bytes,
+    transport: { kind: "usb", speed_mbps: 480 },
+    media: "usb_stick",
+    partitions: [{ label: `STICK${nn}`, fs_type: "vfat" }],
+  };
+}
+
+export const sticks = (count: number): DeviceSpec[] => Array.from({ length: count }, (_, i) => stick(i + 1));
