@@ -245,6 +245,8 @@ async function installTauriStub(page: Page, options: StubOptions) {
           return 77;
         }
         if (cmd === "plugin:event|unlisten") return undefined;
+        // Timing is off (no BLANKSLATE_TIMING): the window asks once and then stops (bs-fuf3).
+        if (cmd === "timing_mark") return false;
         throw new Error(`unexpected command ${cmd}`);
       },
     };
@@ -263,7 +265,7 @@ test.describe("tauriBackend", () => {
     await expect(page.getByRole("article")).toHaveCount(1);
     const stub = () => page.evaluate(() => (window as unknown as { __stub: { calls: string[]; listenedEvent: string } }).__stub);
     expect((await stub()).listenedEvent).toBe("devices_changed");
-    expect((await stub()).calls.sort()).toEqual(["get_settings", "list_devices", "plugin:event|listen", "plugin:event|listen"]);
+    expect((await stub()).calls.sort()).toEqual(["get_settings", "list_devices", "plugin:event|listen", "plugin:event|listen", "timing_mark"]);
 
     await fire(page, ok(list([entry(sandisk), entry(builtInSd)])));
     await expect(page.getByRole("article")).toHaveCount(2);
