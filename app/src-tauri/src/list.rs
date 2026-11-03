@@ -50,6 +50,7 @@ pub fn build_list(snapshot: &SystemSnapshot) -> DeviceList {
 mod tests {
     use std::path::PathBuf;
 
+    use blankslate_core::jobs::Admission;
     use blankslate_core::{Reason, SystemSnapshot, Verdict};
 
     use super::build_list;
@@ -126,8 +127,7 @@ mod tests {
 
     #[test]
     fn admission_is_the_cores_answer_for_every_entry_of_every_fixture() {
-        use blankslate_core::jobs::{Admission, admission};
-        let mut seen = Vec::new();
+        use blankslate_core::jobs::admission;
         for name in [
             "casper-live-usb",
             "emmc-boot-partitions",
@@ -140,11 +140,60 @@ mod tests {
         ] {
             for e in build_list(&load(name)).entries {
                 assert_eq!(e.admission, admission(&e.verdict), "{name}");
-                seen.push(e.admission);
             }
         }
-        assert!(seen.contains(&Admission::Ready) || seen.contains(&Admission::NeedsLargeAck));
-        assert!(seen.contains(&Admission::Refused));
+    }
+
+    fn admissions(list: &super::DeviceList) -> Vec<(String, Admission)> {
+        list.entries
+            .iter()
+            .map(|e| (e.device.display_tag.clone(), e.admission))
+            .collect()
+    }
+
+    #[test]
+    fn the_wire_admission_of_a_card_a_system_disk_and_a_too_large_disk() {
+        let sd = admissions(&build_list(&load("sd-card-reader")));
+        assert!(
+            sd.iter()
+                .any(|(t, a)| t.starts_with("SD card") && *a == Admission::Ready),
+            "{sd:?}"
+        );
+        assert!(
+            sd.iter()
+                .any(|(t, a)| t.starts_with("ATA Samsung SSD 870") && *a == Admission::Refused),
+            "the protected system disk: {sd:?}"
+        );
+        let big = admissions(&build_list(&load("usb-hdd-6tb")));
+        assert!(
+            big.iter()
+                .any(|(t, a)| t.starts_with("WD Elements") && *a == Admission::Refused),
+            "over 4 TB is protected, not acknowledgeable: {big:?}"
+        );
+    }
+
+    #[test]
+    fn a_stick_over_512_gb_needs_the_acknowledgement_on_the_wire() {
+        let mut snapshot = load("sd-card-reader");
+        let card = snapshot
+            .block_devices
+            .iter_mut()
+            .find(|b| b.name == "mmcblk0")
+            .expect("the card");
+        card.size_sectors = 600_000_000_000 / 512;
+        let list = build_list(&snapshot);
+        let entry = list
+            .entries
+            .iter()
+            .find(|e| e.device.display_tag.starts_with("SD card"))
+            .expect("the card");
+        assert_eq!(entry.admission, Admission::NeedsLargeAck);
+        let json = serde_json::to_value(&list).expect("serialises");
+        let wire = json["entries"]
+            .as_array()
+            .and_then(|a| a.iter().find(|e| e["admission"] == "needs_large_ack"))
+            .expect("an entry that needs the acknowledgement");
+        assert_eq!(wire["verdict"]["verdict"], "blocked");
     }
 
     #[test]

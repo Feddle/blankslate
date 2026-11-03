@@ -9,9 +9,10 @@ use blankslate_core::{Block, Device, Fingerprint, Verdict};
 
 /// Whether a job may proceed on a device with this verdict.
 ///
-/// `Wipeable` passes. `Blocked` passes only when every block is `LargeNeedsAck` and `ack_large`, the caller's
-/// confirmation of a device over 512 GB (PRD §5.2), is true (and there is at least one block): a mounted or open device is never wiped from under its
-/// users. `Protected` is always refused.
+/// `Wipeable` passes. `Blocked` passes only when it has at least one block, every block is `LargeNeedsAck` and
+/// `ack_large`, the caller's confirmation of a device over 512 GB (PRD §5.2), is true: a mounted or open device is
+/// never wiped from under its users. `Protected` is always refused. This is the core's `jobs::admission`, pinned by
+/// `tests/gate_agrees.rs`.
 ///
 /// # Errors
 /// [`Refusal::NotWipeable`] carrying the helper's own verdict.

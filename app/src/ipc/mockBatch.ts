@@ -73,13 +73,9 @@ const checkLargeAnswer = (answer: string) => answer.trim().toLowerCase() === "la
 
 const defaultVerify = (m: Method): Verify => (m === "zero" || m === "random" ? "full" : "sampled");
 
-function isLarge(e: DeviceEntry): boolean {
-  return e.verdict.verdict === "blocked" && e.verdict.blocks.length > 0 && e.verdict.blocks.every((b) => b.block === "large_needs_ack");
-}
-
-function admitted(e: DeviceEntry): boolean {
-  return e.verdict.verdict === "wipeable" || isLarge(e);
-}
+// The core's answer rides on the entry (`admission`, see scenarioKit.admissionOf): the one copy of the rule in the mock.
+const isLarge = (e: DeviceEntry): boolean => e.admission === "needs_large_ack";
+const admitted = (e: DeviceEntry): boolean => e.admission !== "refused";
 
 const planErr = (e: PlanError) => new CommandError<PlanError>(e);
 const startErr = (e: StartError) => new CommandError<StartError>(e);

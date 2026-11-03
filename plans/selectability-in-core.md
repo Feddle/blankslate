@@ -8,7 +8,9 @@ only by `large_needs_ack`"). The UI must render the core's answer, not decide it
 
 The rule already exists in the core: `jobs::admission(&Verdict) -> Admission { Ready, NeedsLargeAck, Refused }`
 (crates/core/src/jobs.rs), used by the CLI and `plan`. It only has to reach the wire. The helper's `gate::admit` stays
-as it is (its own exhaustive match is the safety net; it is not touched).
+as its own exhaustive match, the safety net. Decision 7 (review): a new agreement test found it admitting an empty
+`Blocked` with `ack_large` (vacuous `all`), which the core refuses; `admit` now requires a non-empty block list, so the
+two rules are one. A one-line tightening of the only writer's gate, recorded here as a decision.
 
 ## Decisions
 
@@ -52,5 +54,5 @@ as it is (its own exhaustive match is the safety net; it is not touched).
 - [x] helper agreement test (`gate::admit` vs `jobs::admission`); it found `admit` accepting an empty `Blocked` with ack_large, fixed to match the core
 - [x] app: `isSelectable` renders `admission`; mock kit `admissionOf` used by `entry()`, `unmount`, `mockBatch` fallback
 - [x] e2e: erase-sheet.spec.ts already covers large selectable, mounted and protected not (no new spec)
-- [ ] scripts/verify green (detached, log), result and wall time reported
+- [ ] scripts/verify green (detached, log), result and wall time reported (re-run after review fixes)
 - [ ] rebase onto origin/main, re-verify if commits arrived, push to main
