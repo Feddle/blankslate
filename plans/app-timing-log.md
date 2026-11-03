@@ -109,7 +109,7 @@ from text beside `udevadm monitor --kernel`. The figures are recorded, not asser
 - [x] core: `/proc` readers and parsers, `Uevent`, observer, `current_with_uevent_observer`, tests
 - [x] app: `timing.rs`, `timing_mark` command, permission files, capability, bindings, permission test count
 - [x] app: monitor wiring and `process_start` line
-- [ ] frontend: backend interface and mock, `timing.ts`, `App.svelte` hook
-- [ ] Playwright `timing.spec.ts`
+- [x] frontend: backend interface and mock, `timing.ts`, `App.svelte` hook
+- [x] Playwright `timing.spec.ts`
 - [ ] README "Real-device run" timing recipe; X step 7 and invariant 5 text updated
 - [ ] `scripts/verify` green (wall time and load recorded)

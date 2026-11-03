@@ -1,5 +1,5 @@
 import type { Backend } from "./backend";
-import type { BatchEvent, DeviceList, DevicesChanged, Record_Serialize, Settings } from "./bindings";
+import type { BatchEvent, DeviceList, DevicesChanged, Record_Serialize, Settings, TimingKind } from "./bindings";
 import { MockBatches } from "./mockBatch";
 import { admissionOf, defaultSettings } from "./scenarioKit";
 
@@ -61,6 +61,9 @@ export interface MockControl {
   requestClose(): void;
   /** How many times the window was closed (`confirm_close`, or a close with no batch). */
   closed: number;
+  /** What `timing_mark` received while `?timing=1` was on, and how many calls it got in all (on or off). */
+  timing: { kind: TimingKind; name: string | null; count: number | null }[];
+  timingCalls: number;
   /** The mock backend itself, so a spec can drive the commands without a screen. */
   backend: Backend;
 }
@@ -83,11 +86,12 @@ function savedSettings(): Settings {
 }
 
 /** The batch commands of a backend that has no scenario: every one rejects with the reason. */
-function unavailable(reason: string): Pick<Backend, "confirmClose" | "planBatch" | "startBatch" | "cancelJob" | "cancelAll" | "readHistory" | "getSettings" | "setSettings" | "onBatchEvent"> {
+function unavailable(reason: string): Pick<Backend, "timingMark" | "confirmClose" | "planBatch" | "startBatch" | "cancelJob" | "cancelAll" | "readHistory" | "getSettings" | "setSettings" | "onBatchEvent"> {
   const no = async (): Promise<never> => {
     throw new Error(reason);
   };
   return {
+    timingMark: async () => false,
     confirmClose: no,
     planBatch: no,
     startBatch: no,
@@ -122,6 +126,9 @@ export function mockBackend(requested: string | null): Backend {
   // The mock's own copy of the list, so an unmount can change it. Updates from `steps` carry their own lists.
   let current: DeviceList = structuredClone(scenario.list ?? { entries: [], empty_slots: [], updates_unavailable: null });
   let subscriber: ((update: DevicesChanged) => void) | null = null;
+  // `?timing=1` stands in for BLANKSLATE_TIMING=1: the mock records what the app would have logged.
+  const timingOn = new URLSearchParams(window.location.search).get("timing") === "1";
+  const timing: { kind: TimingKind; name: string | null; count: number | null }[] = [];
   const script = scenario.batch ?? { fallback: { rate: 1_000_000_000, end: "completed" as const } };
   const batches = new MockBatches(() => current.entries, script, script.history ?? []);
   let stored: Settings = { ...defaultSettings, ...script.settings, ...savedSettings() };
@@ -160,6 +167,8 @@ export function mockBackend(requested: string | null): Backend {
         push: cb,
         backend,
         closed: 0,
+        timing,
+        timingCalls: 0,
         requestClose: () => {
           if (batches.busy) batches.hold();
           else control.closed += 1;
@@ -192,6 +201,13 @@ export function mockBackend(requested: string | null): Backend {
         batches.cancelAll(batches.currentBatchId);
         window.__blankslateMock.closed += 1;
       }
+    },
+    timingMark: async (kind, name, count) => {
+      const mock = window.__blankslateMock;
+      if (mock) mock.timingCalls += 1;
+      if (!timingOn) return false;
+      timing.push({ kind, name, count });
+      return true;
     },
     onBatchEvent: async (cb: (e: BatchEvent) => void) => {
       return batches.subscribe(cb);

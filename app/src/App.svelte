@@ -19,9 +19,11 @@
   import { screen } from "./state/screen.svelte";
   import { selection } from "./state/selection.svelte";
   import { sheet } from "./state/sheet.svelte";
+  import { createTiming } from "./state/timing";
 
   const backend = getBackend();
   setContext("backend", backend);
+  const timing = createTiming(backend);
 
   // `stale` is set when a refresh failed after the list was shown: the list stays, with a notice, until an ok update.
   type State =
@@ -86,6 +88,11 @@
     const present = new Set(state.list.entries.map(deviceKey));
     return batch.vanished(present);
   });
+  // What the Devices grid shows: the cards the timing log counts (the collapsed protected group is not drawn).
+  const rendered = $derived(groups ? [...groups.removable, ...groups.greyed, ...pulled] : null);
+  $effect(() => {
+    if (rendered && screen.current === "devices") timing.observe(rendered.map(deviceKey));
+  });
 </script>
 
 <div class="mx-auto flex min-h-screen max-w-5xl flex-col gap-6 px-6 py-6" inert={sheet.open || batch.closeAsked}>
@@ -131,7 +138,7 @@
       {/if}
       <BatchBar />
       <!-- Always mounted, so the first stick plugged in gets its enter transition like every later one. -->
-      <DeviceGrid entries={[...groups.removable, ...groups.greyed, ...pulled]} slots={state.list.empty_slots} />
+      <DeviceGrid entries={rendered ?? []} slots={state.list.empty_slots} />
       {#if groups.protectedEntries.length > 0}
         <ProtectedGroup entries={groups.protectedEntries} />
       {/if}

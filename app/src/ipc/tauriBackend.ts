@@ -46,5 +46,6 @@ export const tauriBackend: Backend = {
   confirmClose: async () => {
     await commands.confirmClose();
   },
+  timingMark: (kind, name, count) => commands.timingMark(kind, name, count),
   onBatchEvent: async (cb) => events.batchEvent.listen((event) => cb(event.payload)),
 };

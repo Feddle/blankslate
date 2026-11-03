@@ -10,6 +10,7 @@ import type {
   PlanError,
   Settings,
   StartError,
+  TimingKind,
   Verify,
 } from "./bindings";
 
@@ -61,6 +62,11 @@ export interface Backend {
   setSettings(settings: Settings): Promise<void>;
   /** The user confirmed closing the window while a batch runs (after `close_requested`); the exit cancels and records. */
   confirmClose(): Promise<void>;
+  /**
+   * Reports when the first list or a card was painted, for the opt-in timing log (`BLANKSLATE_TIMING=1`). Resolves
+   * with whether timing is on; the caller stops asking after a `false`.
+   */
+  timingMark(kind: TimingKind, name: string | null, count: number | null): Promise<boolean>;
   /** Calls `cb` with each `batch_event` of the running batch, in order. */
   onBatchEvent(cb: (event: BatchEvent) => void): Promise<Unlisten>;
 }
