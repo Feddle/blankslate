@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { entry, list, sandisk } from "../src/ipc/scenarioKit";
 
 const themes = ["light", "dark"] as const;
 const viewports = [
@@ -97,6 +98,71 @@ test.describe("reduce motion", () => {
     expect(await html(page, "data-reduce-motion")).toBeNull();
     expect(await dur()).toMatch(/^(200ms|0?\.2s)$/);
   });
+});
+
+test.describe("reduce motion in the JS transitions", () => {
+  test.use({ reducedMotion: "no-preference" });
+
+  test("with the setting on, a plugged-in card gets no animation of any length; with it off, it does", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __durations: number[] };
+      w.__durations = [];
+      const original = Element.prototype.animate;
+      Element.prototype.animate = function (keyframes, options) {
+        w.__durations.push(typeof options === "number" ? options : Number(options?.duration ?? 0));
+        return original.call(this, keyframes, options);
+      };
+    });
+    const durations = () => page.evaluate(() => (window as unknown as { __durations: number[] }).__durations);
+    const plug = () => page.evaluate((u) => window.__blankslateMock?.push(u), { status: "ok" as const, list: list([entry(sandisk)]) });
+    const unplug = () => page.evaluate((u) => window.__blankslateMock?.push(u), { status: "ok" as const, list: list([]) });
+
+    await openSettings(page);
+    await page.getByLabel("Reduce motion").check();
+    await page.getByRole("tab", { name: "Devices" }).click();
+    await plug();
+    await expect(page.getByRole("article")).toHaveCount(1);
+    expect((await durations()).filter((d) => d > 0)).toEqual([]);
+
+    await unplug();
+    await expect(page.getByRole("article")).toHaveCount(0);
+    await page.getByRole("tab", { name: "Settings" }).click();
+    await page.getByLabel("Reduce motion").uncheck();
+    await page.getByRole("tab", { name: "Devices" }).click();
+    await plug();
+    await expect(page.getByRole("article")).toHaveCount(1);
+    expect((await durations()).some((d) => d > 0)).toBe(true);
+  });
+});
+
+test("two quick changes are saved in order and a failed one leaves the later one alone", async ({ page }) => {
+  await openSettings(page);
+  await page.evaluate(() => {
+    const b = window.__blankslateMock!.backend;
+    const real = b.setSettings.bind(b);
+    (window as unknown as { __saves: unknown[] }).__saves = [];
+    let n = 0;
+    b.setSettings = async (s) => {
+      const mine = ++n;
+      (window as unknown as { __saves: unknown[] }).__saves.push(s);
+      // The first save is slow and fails; a concurrent writer would let the second one finish first.
+      await new Promise((r) => setTimeout(r, mine === 1 ? 150 : 0));
+      if (mine === 1) throw new Error("disk is full");
+      return real(s);
+    };
+  });
+  await page.getByLabel("Dark").click();
+  await page.getByLabel("Reduce motion").click();
+  await expect(page.getByText("The setting was not saved")).toBeVisible();
+  // Dark came back to System; Reduce motion, the later change, stays on and was saved on top of the confirmed values.
+  await expect(page.getByLabel("System")).toBeChecked();
+  await expect(page.getByLabel("Reduce motion")).toBeChecked();
+  expect(await html(page, "data-theme")).toBeNull();
+  const saves = await page.evaluate(() => (window as unknown as { __saves: unknown[] }).__saves);
+  expect(saves).toHaveLength(2);
+  expect(saves[1]).toMatchObject({ theme: "system", reduce_motion: true });
+  const got = await page.evaluate(() => window.__blankslateMock!.backend.getSettings());
+  expect(got.settings).toMatchObject({ theme: "system", reduce_motion: true });
 });
 
 test("the large-device paragraph states the limits and has no control", async ({ page }) => {

@@ -15,9 +15,10 @@
   });
 
   async function change(patch: Partial<Resolved>) {
+    // Cleared when a change starts, not when it succeeds: a later save's success must not hide an earlier one's failure.
+    failure = null;
     try {
       await saveSettings(backend, patch);
-      failure = null;
     } catch (e) {
       failure = e instanceof Error ? e.message : String(e);
     }

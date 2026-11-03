@@ -114,7 +114,9 @@
           </div>
           <div class="flex gap-2">
             <dt class="text-muted">Bad ranges</dt>
-            <dd>{r.bad_ranges.length === 0 ? "None" : r.bad_ranges.length}</dd>
+            <dd title={r.bad_ranges.map((b) => `offset ${b.off ?? "unknown"}, ${b.len ?? "unknown"} bytes`).join("; ")} data-testid="bad-ranges">
+              {r.bad_ranges.length === 0 ? "None" : r.bad_ranges.length}
+            </dd>
           </div>
         </dl>
       </li>

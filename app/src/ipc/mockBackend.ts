@@ -63,7 +63,6 @@ declare global {
   }
 }
 
-/** The batch commands of a backend that has no scenario: every one rejects with the reason. */
 const SETTINGS_KEY = "blankslate.mock.settings";
 
 /** The mock keeps saved settings for the tab, so a reload shows them like the core's settings.json would. */
@@ -75,6 +74,7 @@ function savedSettings(): Settings {
   }
 }
 
+/** The batch commands of a backend that has no scenario: every one rejects with the reason. */
 function unavailable(reason: string): Pick<Backend, "planBatch" | "startBatch" | "cancelJob" | "cancelAll" | "readHistory" | "getSettings" | "setSettings" | "onBatchEvent"> {
   const no = async (): Promise<never> => {
     throw new Error(reason);
