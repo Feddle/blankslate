@@ -42,6 +42,18 @@ export const events = {
 };
 
 /* Types */
+/**
+ *  What a verdict means for a wipe request. Also on the wire (`DeviceEntry.admission` in the app), so the UI renders
+ *  this answer and never derives it from the verdict.
+ */
+export type Admission = 
+/**  Nothing stands in the way. */
+"ready" | 
+/**  Only the over-512 GB acknowledgement is missing (PRD §5.2). */
+"needs_large_ack" | 
+/**  A block the user must resolve first (mounted, open), or protected: refused before any confirmation. */
+"refused";
+
 export type BadRange = {
 	off: number | null,
 	len: number | null,
@@ -137,11 +149,21 @@ export type DeviceEntry = DeviceEntry_Serialize | DeviceEntry_Deserialize;
 export type DeviceEntry_Deserialize = {
 	device: Device_Deserialize,
 	verdict: Verdict,
+	/**
+	 *  The core's answer to "may this card be selected": `refused` gets no selection control, `needs_large_ack`
+	 *  is selectable and the sheet collects the acknowledgement. The UI renders it and never derives it (invariant 3).
+	 */
+	admission: Admission,
 };
 
 export type DeviceEntry_Serialize = {
 	device: Device_Serialize,
 	verdict: Verdict,
+	/**
+	 *  The core's answer to "may this card be selected": `refused` gets no selection control, `needs_large_ack`
+	 *  is selectable and the sheet collects the acknowledgement. The UI renders it and never derives it (invariant 3).
+	 */
+	admission: Admission,
 };
 
 /**  What `list_devices` returns and the `Ok` event carries: the full list every time, never a delta. */

@@ -10,7 +10,7 @@ use blankslate_core::{Block, Device, Fingerprint, Verdict};
 /// Whether a job may proceed on a device with this verdict.
 ///
 /// `Wipeable` passes. `Blocked` passes only when every block is `LargeNeedsAck` and `ack_large`, the caller's
-/// confirmation of a device over 512 GB (PRD §5.2), is true: a mounted or open device is never wiped from under its
+/// confirmation of a device over 512 GB (PRD §5.2), is true (and there is at least one block): a mounted or open device is never wiped from under its
 /// users. `Protected` is always refused.
 ///
 /// # Errors
@@ -24,7 +24,7 @@ pub fn admit(verdict: &Verdict, ack_large: bool) -> Result<(), Refusal> {
     match verdict {
         Verdict::Wipeable { .. } => Ok(()),
         Verdict::Blocked { blocks, .. } => {
-            if ack_large && blocks.iter().all(|b| matches!(b, Block::LargeNeedsAck { .. })) {
+            if ack_large && !blocks.is_empty() && blocks.iter().all(|b| matches!(b, Block::LargeNeedsAck { .. })) {
                 Ok(())
             } else {
                 refuse()

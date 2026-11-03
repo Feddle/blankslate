@@ -1,6 +1,7 @@
 //! The wire types of the Devices screen and the one function that builds them. Pure over a snapshot (invariant 4);
 //! the verdicts are the core's, the app adds none (invariant 3).
 
+use blankslate_core::jobs::{Admission, admission};
 use blankslate_core::{Device, EmptySlot, SystemSnapshot, Verdict, classify, discover, empty_slots};
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -9,6 +10,9 @@ use specta::Type;
 pub struct DeviceEntry {
     pub device: Device,
     pub verdict: Verdict,
+    /// The core's answer to "may this card be selected": `refused` gets no selection control, `needs_large_ack`
+    /// is selectable and the sheet collects the acknowledgement. The UI renders it and never derives it (invariant 3).
+    pub admission: Admission,
 }
 
 /// What `list_devices` returns and the `Ok` event carries: the full list every time, never a delta.
@@ -29,7 +33,12 @@ pub fn build_list(snapshot: &SystemSnapshot) -> DeviceList {
             .into_iter()
             .map(|device| {
                 let verdict = classify(snapshot, &device);
-                DeviceEntry { device, verdict }
+                let admission = admission(&verdict);
+                DeviceEntry {
+                    device,
+                    verdict,
+                    admission,
+                }
             })
             .collect(),
         empty_slots: empty_slots(snapshot),
@@ -113,6 +122,39 @@ mod tests {
             let back: super::DeviceList = serde_json::from_str(&json).expect("deserialises");
             assert_eq!(back, list, "{name}");
         }
+    }
+
+    #[test]
+    fn admission_is_the_cores_answer_for_every_entry_of_every_fixture() {
+        use blankslate_core::jobs::{Admission, admission};
+        let mut seen = Vec::new();
+        for name in [
+            "casper-live-usb",
+            "emmc-boot-partitions",
+            "luks-root-on-usb",
+            "nvme-luks-laptop",
+            "sd-card-reader",
+            "usb-hdd-6tb",
+            "usb-stick-mounted",
+            "vm-virtio-root",
+        ] {
+            for e in build_list(&load(name)).entries {
+                assert_eq!(e.admission, admission(&e.verdict), "{name}");
+                seen.push(e.admission);
+            }
+        }
+        assert!(seen.contains(&Admission::Ready) || seen.contains(&Admission::NeedsLargeAck));
+        assert!(seen.contains(&Admission::Refused));
+    }
+
+    #[test]
+    fn a_blocked_by_mount_entry_is_refused_on_the_wire() {
+        let json = serde_json::to_value(build_list(&load("usb-stick-mounted"))).expect("serialises");
+        let stick = json["entries"]
+            .as_array()
+            .and_then(|a| a.iter().find(|e| e["verdict"]["verdict"] == "blocked"))
+            .expect("a blocked entry");
+        assert_eq!(stick["admission"], "refused");
     }
 
     #[test]

@@ -47,10 +47,10 @@ as it is (its own exhaustive match is the safety net; it is not touched).
 
 ## Progress
 
-- [ ] core: `Admission` derives serde + specta, snake_case; serialization test in tests/jobs.rs
-- [ ] app/src-tauri: `DeviceEntry.admission`, `build_list` fills it; list.rs tests; bindings regenerated
-- [ ] helper agreement test (`gate::admit` vs `jobs::admission`)
-- [ ] app: `isSelectable` renders `admission`; mock kit `admissionOf` used by `entry()`, `unmount`, `mockBatch` fallback
-- [ ] e2e assertion for large-selectable / mounted-not-selectable (if not already covered)
+- [x] core: `Admission` derives serde + specta, snake_case; serialization test in tests/jobs.rs
+- [x] app/src-tauri: `DeviceEntry.admission`, `build_list` fills it; list.rs tests; bindings regenerated
+- [x] helper agreement test (`gate::admit` vs `jobs::admission`); it found `admit` accepting an empty `Blocked` with ack_large, fixed to match the core
+- [x] app: `isSelectable` renders `admission`; mock kit `admissionOf` used by `entry()`, `unmount`, `mockBatch` fallback
+- [x] e2e: erase-sheet.spec.ts already covers large selectable, mounted and protected not (no new spec)
 - [ ] scripts/verify green (detached, log), result and wall time reported
 - [ ] rebase onto origin/main, re-verify if commits arrived, push to main

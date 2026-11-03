@@ -5,6 +5,8 @@
 
 use crate::model::{Block, Device, Fingerprint, Verdict};
 use crate::protocol::{JobId, JobRequest, Method, Verify};
+use serde::{Deserialize, Serialize};
+use specta::Type;
 
 /// The verify level a method gets when none is chosen (PRD §13.3): full for the methods that write everything,
 /// sampled for the rest. The CLI and the app both take it from here.
@@ -16,8 +18,10 @@ pub fn default_verify(method: Method) -> Verify {
     }
 }
 
-/// What a verdict means for a wipe request.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What a verdict means for a wipe request. Also on the wire (`DeviceEntry.admission` in the app), so the UI renders
+/// this answer and never derives it from the verdict.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
 pub enum Admission {
     /// Nothing stands in the way.
     Ready,

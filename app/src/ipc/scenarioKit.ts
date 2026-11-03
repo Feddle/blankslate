@@ -1,6 +1,7 @@
 // Builders for mock scenarios. They return the generated binding types, so a scenario that drifts from the core's wire
 // shape fails `bun run check` (the bindings themselves are pinned by a Rust test).
 import type {
+  Admission,
   BadRange,
   Device,
   DeviceEntry,
@@ -63,8 +64,18 @@ export function device(spec: DeviceSpec): Device {
 
 export const candidate: Verdict = { verdict: "wipeable", warnings: [] };
 
+/**
+ * The mock's stand-in for the core's `jobs::admission` (the real app gets `admission` from the core): wipeable is
+ * ready, blocked only by the over-512 GB acknowledgement needs it, everything else is refused.
+ */
+export function admissionOf(verdict: Verdict): Admission {
+  if (verdict.verdict === "wipeable") return "ready";
+  const onlyLarge = verdict.verdict === "blocked" && verdict.blocks.length > 0 && verdict.blocks.every((b) => b.block === "large_needs_ack");
+  return onlyLarge ? "needs_large_ack" : "refused";
+}
+
 export function entry(spec: DeviceSpec, verdict: Verdict = candidate): DeviceEntry {
-  return { device: device(spec), verdict };
+  return { device: device(spec), verdict, admission: admissionOf(verdict) };
 }
 
 export function list(entries: DeviceEntry[], empty_slots: EmptySlot[] = [], updates_unavailable: string | null = null): DeviceList {

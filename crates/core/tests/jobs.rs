@@ -45,6 +45,18 @@ fn only_wipeable_and_large_only_blocks_are_admitted() {
 }
 
 #[test]
+fn admission_is_three_snake_case_strings_on_the_wire() {
+    for (a, text) in [
+        (Admission::Ready, "ready"),
+        (Admission::NeedsLargeAck, "needs_large_ack"),
+        (Admission::Refused, "refused"),
+    ] {
+        assert_eq!(serde_json::to_value(a).expect("serialises"), text);
+        assert_eq!(serde_json::from_value::<Admission>(text.into()).expect("parses"), a);
+    }
+}
+
+#[test]
 fn plan_numbers_jobs_from_one_and_sets_ack_large_only_for_large_devices() {
     let d = a_device();
     let (ok, big) = (Verdict::Wipeable { warnings: vec![] }, blocked(vec![large()]));

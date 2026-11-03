@@ -4,13 +4,11 @@ import { deviceKey } from "../lib/display";
 import { batch } from "./batch.svelte";
 
 /**
- * Whether a card gets a selection control. This renders the core's verdict (invariant 3): a wipeable device, or one
- * that is blocked only until the over-512 GB acknowledgement the sheet collects. `plan_batch` decides again.
+ * Whether a card gets a selection control. The core decides (`admission`: `refused` is not selectable, `needs_large_ack`
+ * is, and the sheet collects the acknowledgement); this only renders it (invariant 3). `plan_batch` decides again.
  */
 export function isSelectable(entry: DeviceEntry): boolean {
-  const v = entry.verdict;
-  if (v.verdict === "wipeable") return true;
-  return v.verdict === "blocked" && v.blocks.length > 0 && v.blocks.every((b) => b.block === "large_needs_ack");
+  return entry.admission !== "refused";
 }
 
 interface Picked {

@@ -1,7 +1,7 @@
 import type { Backend } from "./backend";
 import type { BatchEvent, DeviceList, DevicesChanged, Record_Serialize, Settings } from "./bindings";
 import { MockBatches } from "./mockBatch";
-import { defaultSettings } from "./scenarioKit";
+import { admissionOf, defaultSettings } from "./scenarioKit";
 
 /** How a mock device ends its batch. `refused` is the helper's refusal at the plan. */
 export type DeviceEnd = "completed" | "bad_ranges" | "verify_failed" | "failed" | "removed_at" | "unresponsive" | "refused" | "refused_before";
@@ -141,6 +141,7 @@ export function mockBackend(requested: string | null): Backend {
       if (entry.verdict.verdict === "blocked") {
         const blocks = entry.verdict.blocks.filter((b) => b.block !== "mounted");
         entry.verdict = blocks.length > 0 ? { ...entry.verdict, blocks } : { verdict: "wipeable", warnings: entry.verdict.warnings };
+        entry.admission = admissionOf(entry.verdict);
       }
       const update: DevicesChanged = { status: "ok", list: structuredClone(current) };
       setTimeout(() => subscriber?.(update), 50);

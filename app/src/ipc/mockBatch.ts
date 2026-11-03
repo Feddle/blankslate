@@ -205,6 +205,7 @@ export class MockBatches {
       const entry = this.entries().find((e) => e.device.fingerprint.sysfs_path === d.device.fingerprint.sysfs_path) ?? {
         device: d.device,
         verdict: { verdict: "wipeable" as const, warnings: [] },
+        admission: "ready" as const,
       };
       const r = this.runFor(entry);
       const bytes = d.device.fingerprint.capacity_bytes ?? 0;
