@@ -441,7 +441,7 @@ convoys:
              If no polkit agent runs in the session, record it and have the operator install one.
           7. §3.4, recorded and not asserted:
              - throughput against dd if=/dev/zero bs=4M oflag=direct on the same stick;
-             - start to list, and hotplug to card, from a 60 fps recording;
+             - start to list, and hotplug to card, from the app timing log (BLANKSLATE_TIMING=1, bs-fuf3);
              - app CPU (pidstat);
              - helper RSS per device.
           8. The operator signs off the look on the real window. Requested changes become beads before close, or are
