@@ -112,4 +112,4 @@ from text beside `udevadm monitor --kernel`. The figures are recorded, not asser
 - [x] frontend: backend interface and mock, `timing.ts`, `App.svelte` hook
 - [x] Playwright `timing.spec.ts`
 - [x] README "Real-device run" timing recipe; X step 7 and invariant 5 text updated
-- [ ] `scripts/verify` green (wall time and load recorded)
+- [x] `scripts/verify` green: exit=0, about 4m47s wall, load 4.59 at start and 9.14 at end on 6 cores (verify run 20:53 to 20:58)
