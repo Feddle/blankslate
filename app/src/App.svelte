@@ -91,7 +91,7 @@
   // What the Devices grid shows: the cards the timing log counts (the collapsed protected group is not drawn).
   const rendered = $derived(groups ? [...groups.removable, ...groups.greyed, ...pulled] : null);
   $effect(() => {
-    if (rendered && screen.current === "devices") timing.observe(rendered.map(deviceKey));
+    if (rendered) timing.observe(rendered.map(deviceKey), screen.current === "devices");
   });
 </script>
 

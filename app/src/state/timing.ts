@@ -46,12 +46,14 @@ export function createTiming(backend: Backend, frame: (cb: () => void) => void =
      * Call when the rendered card set changed (keys in the order shown). The diff is taken now; the stamp is taken
      * at the first painted frame after it, the second `requestAnimationFrame`. The card's own 260 ms intro and 180 ms
      * outro run after that, so the figure is a lower bound by up to that much (none with reduce motion).
+     * `visible` is false while the Devices grid is not on screen (History, Settings): the set is still tracked, so a
+     * change made meanwhile is never reported later as if it had just happened, but nothing is stamped for it.
      */
-    observe(keys: readonly string[]) {
+    observe(keys: readonly string[], visible = true) {
       if (off) return;
       const events = diffCards(previous, keys);
       previous = new Set(keys);
-      if (events.length === 0) return;
+      if (!visible || events.length === 0) return;
       frame(() => frame(() => events.forEach((e) => void send(e))));
     },
   };

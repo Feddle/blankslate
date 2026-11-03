@@ -65,3 +65,18 @@ test("a card's name is the last segment of its real-shaped sysfs path", () => {
   expect(diffCards(null, [usb])).toEqual([{ kind: "list_drawn", name: null, count: 1 }]);
   expect(diffCards(new Set([usb]), [usb])).toEqual([]);
 });
+
+test("a change made while History is open is not reported later as if it had just happened", async ({ page }) => {
+  await page.goto("/?scenario=empty&timing=1");
+  await expect.poll(() => marks(page)).toEqual([{ kind: "list_drawn", name: null, count: 0 }]);
+  await page.getByRole("tab", { name: "History" }).click();
+  await push(page, ok([entry({ ...sandisk, id: "sdb" })]));
+  await page.getByRole("tab", { name: "Devices" }).click();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  expect(await marks(page)).toEqual([{ kind: "list_drawn", name: null, count: 0 }]);
+  // Back on Devices, the next change is reported as usual.
+  await push(page, ok([]));
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await expect.poll(async () => (await marks(page)).slice(1)).toEqual([{ kind: "card_removed", name: "sdb", count: null }]);
+});

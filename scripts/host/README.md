@@ -76,6 +76,11 @@ you can read: `KERNEL[t0]`, then `UDEV[t1]` (udevd's rules ran), then the app's 
 `UDEV`, its poll), then 150 ms of quiet (the debouncer) and a fresh snapshot, then `card_drawn`. A miss of the 500 ms
 budget is read off those steps.
 
+Keep the app window visible, in front, on the workspace you are watching and on the **Devices** screen for the whole
+measurement. The stamp waits for two painted frames, and the webview does not run frame callbacks while the window is
+hidden, minimised or on another workspace: a hotplug then gets its `card_drawn` line only when the window is next
+shown, which reads as a bogus latency. A change that happens while History or Settings is open is not logged at all.
+
 Two things to know when reading it:
 
 - `card_drawn` is the first painted frame, where the card is still at opacity 0. Its 260 ms intro (180 ms for the
