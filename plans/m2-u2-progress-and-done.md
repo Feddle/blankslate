@@ -151,5 +151,5 @@ committed): countdown, running, every Done outcome, the close dialog; both theme
 - [x] 8. `e2e/progress.spec.ts`
 - [x] 9. `e2e/done.spec.ts` (including both close choices)
 - [x] 10. Screenshots generated and viewed (countdown, running, every outcome, close dialog; both themes and sizes)
-- [ ] 11. `scripts/verify` green (detached); report its result, wall time and load average, and the one permission
+- [x] 11. `scripts/verify` green (detached); report its result, wall time and load average, and the one permission
       added
