@@ -5,6 +5,7 @@
 
   const backend = getContext<Backend>("backend");
   const countdown = $derived(batch.secondsLeft !== null && !batch.started);
+  const announce = $derived(batch.secondsLeft !== null && (batch.secondsLeft <= 3 || batch.secondsLeft === batch.firstSeconds));
   const percent = $derived(Math.round(batch.overall * 100));
   let asked = $state(false);
 
@@ -22,7 +23,9 @@
   <section class="sticky top-2 z-10 flex flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-3 shadow-card" aria-label="Batch">
     <div class="flex flex-wrap items-center justify-between gap-3">
       {#if countdown}
-        <p class="font-medium" role="status" data-testid="countdown">Erasing starts in {batch.secondsLeft} s. Nothing has been written yet.</p>
+        <p class="font-medium" data-testid="countdown">Erasing starts in {batch.secondsLeft} s. Nothing has been written yet.</p>
+        <!-- One polite line, not one per second: the first value and the last three seconds. -->
+        <p class="sr-only" role="status">{announce ? `Erasing starts in ${batch.secondsLeft} seconds. Nothing has been written yet.` : ""}</p>
       {:else if !batch.started}
         <p class="font-medium" role="status">Getting ready…</p>
       {:else}

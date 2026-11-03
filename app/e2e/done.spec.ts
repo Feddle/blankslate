@@ -45,6 +45,21 @@ test("every outcome shows the core's words, and partially erased where it applie
   await expect(page.getByRole("button", { name: "Wipe again" })).toHaveCount(9);
 });
 
+test("a job that fails right after Start, before any progress, is still partially erased", async ({ page }) => {
+  await open(page, "done-early-failure");
+  await startWipe(page);
+  await advance(page, 7000);
+  await expect(card(page, "Stick 01").getByTestId("outcome")).toHaveText("failed");
+  await expect(card(page, "Stick 01").getByTestId("partial")).toHaveText("Partially erased");
+});
+
+test("a notice from the core is shown with the results", async ({ page }) => {
+  await open(page, "done-early-failure");
+  await startWipe(page);
+  await advance(page, 7000);
+  await expect(page.getByText("the helper reported: write error at offset 0")).toBeVisible();
+});
+
 test("Wipe again returns one device to the grid, unselected, and leaves the other results", async ({ page }) => {
   await allOutcomes(page);
   await card(page, "Stick 04").getByRole("button", { name: "Wipe again" }).click();

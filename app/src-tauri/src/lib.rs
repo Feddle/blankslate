@@ -156,8 +156,7 @@ fn cancel_all(state: tauri::State<'_, Wipe>, batch_id: u32) {
 #[tauri::command]
 #[specta::specta]
 fn confirm_close(window: tauri::WebviewWindow, state: tauri::State<'_, Wipe>) {
-    if state.should_hold_close() {
-        state.allow_close();
+    if state.confirm_close() {
         let _ = window.close();
     }
 }
@@ -241,7 +240,7 @@ pub fn run() {
             // runs is the core's state, not the window's (invariant 3).
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 let wipe = window.state::<Wipe>();
-                if wipe.should_hold_close() {
+                if wipe.on_close_requested() {
                     api.prevent_close();
                     let _ = BatchEvent::CloseRequested.emit(window);
                 }

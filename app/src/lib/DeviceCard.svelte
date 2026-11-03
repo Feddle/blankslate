@@ -100,7 +100,7 @@
   {#if run?.kind === "running"}
     <div class="flex flex-col gap-2" data-state={run.started ? "running" : "countdown"}>
       {#if !run.started}
-        <p class="text-sm font-medium" role="status">
+        <p class="text-sm font-medium">
           {batch.secondsLeft === null ? "Getting ready…" : `Erasing starts in ${batch.secondsLeft} s`}
         </p>
       {:else}

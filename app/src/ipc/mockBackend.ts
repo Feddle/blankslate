@@ -25,6 +25,8 @@ export interface BatchScript {
   fallback: DeviceRun;
   /** `refused`: the helper cannot be authorised; the batch ends at once with `not_authorised`. */
   auth?: "refused";
+  /** Core notices (a helper error) sent right after `started`. */
+  notices?: string[];
   /** Seconds of grace (default 5; 0 skips the countdown). */
   graceSecs?: number;
   /** History lines, newest first. A finished job adds one at the front. */

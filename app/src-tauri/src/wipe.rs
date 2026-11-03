@@ -418,6 +418,23 @@ impl Wipe {
         self.is_running() && !self.closing.load(Ordering::SeqCst)
     }
 
+    /// The window asked to close: `true` when it must be held for the user (see [`Wipe::should_hold_close`]).
+    #[must_use]
+    pub fn on_close_requested(&self) -> bool {
+        self.should_hold_close()
+    }
+
+    /// The user confirmed closing during a batch. `true` when the window should now close: only a held close can
+    /// be confirmed, so with no batch (or a close already confirmed) this does nothing and returns `false`.
+    #[must_use]
+    pub fn confirm_close(&self) -> bool {
+        if !self.should_hold_close() {
+            return false;
+        }
+        self.allow_close();
+        true
+    }
+
     /// Lets the process exit even though [`shutdown`] gave up waiting.
     pub fn force_shut_down(&self) {
         self.shut_down.store(true, Ordering::SeqCst);

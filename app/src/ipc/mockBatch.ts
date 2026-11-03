@@ -94,6 +94,8 @@ interface JobState {
   verifyMs: number;
   cancelReq: boolean;
   cancelAt: number | null;
+  /** The helper's flush (a progress with no total) between the write and the verify has been sent. */
+  flushed: boolean;
   done: boolean;
 }
 
@@ -216,6 +218,7 @@ export class MockBatches {
         verifyMs: plan.verify === "none" ? 0 : plan.verify === "sampled" ? writeMs * 0.1 : writeMs,
         cancelReq: false,
         cancelAt: null,
+        flushed: false,
         done: false,
       };
     });
@@ -294,6 +297,7 @@ export class MockBatches {
       if (t >= graceMs) {
         this.emit({ event: "grace_over" });
         this.emit({ event: "started" });
+        for (const message of this.script.notices ?? []) this.emit({ event: "notice", message });
         this.tick(plan.verify);
         return;
       }
@@ -347,6 +351,11 @@ export class MockBatches {
         const outcome: Outcome = j.run.end === "verify_failed" ? "verify_failed" : j.run.end === "bad_ranges" ? "completed_bad_ranges" : "completed";
         this.finish(j, outcome, null, total, result, bad);
         continue;
+      }
+      if (!writing && !j.flushed && j.verifyMs > 0) {
+        // As the helper does: the flush starts with no total, between the last pass and the verify.
+        j.flushed = true;
+        this.emit({ event: "progress", job_id: j.id, phase: { kind: "flush" }, done: 0, total: 0, speed_bps: 0, eta_s: null });
       }
       const phase = writing ? ({ kind: "pass", n: 1, of: 1 } as const) : ({ kind: "verify" } as const);
       const into = writing ? j.elapsed : j.elapsed - j.writeMs;

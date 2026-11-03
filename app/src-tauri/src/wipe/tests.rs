@@ -1165,3 +1165,22 @@ fn a_fingerprint_refusal_is_typed_and_carries_the_select_again_hint() {
         }
     ));
 }
+
+#[test]
+fn confirm_close_lets_a_held_close_go_once_and_the_exit_then_cancels_and_records() {
+    let b = Bench::new(TWO, &[Mode::Hang]);
+    // No batch: nothing is held, and a stray confirmation does not unlock a later close.
+    assert!(!b.wipe.on_close_requested());
+    assert!(!b.wipe.confirm_close());
+    let plan = b.plan(2);
+    b.start(&plan, "2").unwrap();
+    b.wait_for("started", |e| matches!(e, BatchEvent::Started));
+    assert!(b.wipe.on_close_requested(), "the close is held while the batch runs");
+    assert!(b.wipe.confirm_close(), "confirming lets the window close");
+    assert!(!b.wipe.on_close_requested(), "the close that follows goes through");
+    // The exit that follows is `shutdown`: every job is cancelled and recorded.
+    assert!(shutdown(&b.wipe, Duration::from_secs(10)));
+    let history = b.history();
+    assert_eq!(history.len(), 2);
+    assert!(history.iter().all(|l| l["outcome"] == "cancelled"));
+}

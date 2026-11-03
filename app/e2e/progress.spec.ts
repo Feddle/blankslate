@@ -196,3 +196,26 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("the flush between erasing and verifying does not reset the ring or the batch bar", async ({ page }) => {
+  await open(page, "progress-eight");
+  await startWipe(page, [/Stick 01/]);
+  await advance(page, 5500);
+  const ring = card(page, "Stick 01").getByRole("progressbar");
+  const bar = page.getByRole("progressbar", { name: "Whole batch" });
+  const seen: number[] = [];
+  const seenBar: number[] = [];
+  for (let i = 0; i < 30; i++) {
+    if ((await bar.count()) === 0) break;
+    seen.push(Number(await ring.getAttribute("aria-valuenow")));
+    seenBar.push(Number(await bar.getAttribute("aria-valuenow")));
+    await page.clock.runFor(250);
+  }
+  // Monotonic through the flush (the verify phase restarts its own count, not the overall one).
+  for (let i = 1; i < seen.length; i++) {
+    if (seen[i]! === 100) break;
+    expect(seen[i]!).toBeGreaterThanOrEqual(seen[i - 1]!);
+    expect(seenBar[i]!).toBeGreaterThanOrEqual(seenBar[i - 1]!);
+  }
+  expect(Math.max(...seen)).toBeGreaterThan(50);
+});

@@ -84,7 +84,7 @@
   const pulled = $derived.by(() => {
     if (state.status !== "ready") return [];
     const present = new Set(state.list.entries.map(deviceKey));
-    return batch.vanished(present).map((device) => ({ device, verdict: { verdict: "wipeable" as const, warnings: [] } }));
+    return batch.vanished(present);
   });
 </script>
 
@@ -117,6 +117,9 @@
       {#if sheet.simulated}
         <Notice kind="stale" title="Simulated, no device was opened" detail="Nothing was written and nothing was recorded." />
       {/if}
+      {#each batch.warnings as warning, i (i)}
+        <Notice kind="stale" title={warning} />
+      {/each}
       {#if batch.notice}
         <Notice kind="stale" title={batch.notice} />
       {/if}
@@ -147,7 +150,10 @@
   <EraseSheet
     onclose={() => (sheet.open = false)}
     onstarted={(simulated, batchId, plan) => {
-      if (!simulated) batch.begin(batchId, plan.devices, plan.verify, plan.outcomes);
+      if (!simulated) {
+        const entries = state.status === "ready" ? state.list.entries : [];
+        batch.begin(batchId, plan.devices, entries, plan.verify, plan.outcomes);
+      }
       sheet.open = false;
       selection.clear();
     }}
