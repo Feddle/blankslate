@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Listen for and stop listening to events, read the device list, unmount a device, plan, start and cancel a wipe, read the history and read and write the settings, and confirm closing the window during a wipe; nothing else (invariant 5). Rust-to-JS emits need no permission.",
+  "description": "Listen for and stop listening to events, read the device list, unmount a device, plan, start and cancel a wipe, read the history and read and write the settings, confirm closing the window during a wipe, and report paint times for the opt-in timing log (one sanitised stderr line, only with BLANKSLATE_TIMING=1); nothing else (invariant 5). Rust-to-JS emits need no permission.",
   "windows": ["main"],
   "permissions": [
     "core:event:allow-listen",
@@ -15,6 +15,7 @@
     "allow-read-history",
     "allow-get-settings",
     "allow-set-settings",
-    "allow-confirm-close"
+    "allow-confirm-close",
+    "allow-timing-mark"
   ]
 }

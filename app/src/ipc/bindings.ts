@@ -33,6 +33,12 @@ export const commands = {
 	 *  the batch, waits for it to settle and records it (`wipe::shutdown`). Without a held close it does nothing.
 	 */
 	confirmClose: () => __TAURI_INVOKE<void>("confirm_close"),
+	/**
+	 *  The window reports when it painted the first list and each card (bs-fuf3). One sanitised stderr line, and only
+	 *  with `BLANKSLATE_TIMING=1`; returns whether timing is on, so the window stops asking when it is not. Async: a
+	 *  stalled stderr must not block the main thread.
+	 */
+	timingMark: (kind: TimingKind, name: string | null, count: number | null) => __TAURI_INVOKE<boolean>("timing_mark", { kind, name, count }),
 };
 
 /** Events */
@@ -509,6 +515,15 @@ export type StartError =
 { kind: "devices_changed"; message: string } | { kind: "other"; message: string };
 
 export type Theme = "system" | "light" | "dark";
+
+/**  What the window may report: it never supplies text for a line, only one of these and a sanitised name. */
+export type TimingKind = 
+/**  The first device list is on screen (first painted frame after the render). `count` = cards drawn. */
+"list_drawn" | 
+/**  A card was added to the rendered grid and its first frame painted (its 260 ms intro still runs). */
+"card_drawn" | 
+/**  A card left the rendered grid (the first frame after the change; its 180 ms outro still runs). */
+"card_removed";
 
 export type Transport = { kind: "usb"; speed_mbps: number | null } | 
 /**  An SD card (sysfs `device/type` is `SD`). */

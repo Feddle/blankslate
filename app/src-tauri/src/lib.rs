@@ -3,12 +3,15 @@
 
 mod list;
 mod settings;
+mod timing;
 mod wipe;
 
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 
-use blankslate_core::platform::{Platform, WatchHandle, current, spawn_helper};
+use blankslate_core::platform::{
+    Platform, UeventObserver, WatchHandle, current, current_with_uevent_observer, process_start_secs, spawn_helper,
+};
 use blankslate_core::run::{HelperLink, HistoryCfg, SystemClock, Threaded};
 use blankslate_core::unmount::{UnmountError, unmount_device};
 use blankslate_core::{Error, discover};
@@ -19,6 +22,7 @@ use tauri_specta::{Builder, Event, collect_commands, collect_events};
 
 pub use list::{DeviceEntry, DeviceList, build_list};
 use settings::{Loaded, Settings};
+use timing::{Timing, TimingKind};
 use wipe::{BatchEvent, BatchPlan, HistoryPage, LargeAck, PlanError, Ports, StartError, Wipe};
 
 /// Why the hotplug monitor is not running, when it is not; `list_devices` passes it to the UI as a notice.
@@ -182,6 +186,21 @@ fn set_settings(settings: Settings) -> Result<(), String> {
     settings::save(settings::env_path().as_deref(), &settings)
 }
 
+/// The window reports when it painted the first list and each card (bs-fuf3). One sanitised stderr line, and only
+/// with `BLANKSLATE_TIMING=1`; returns whether timing is on, so the window stops asking when it is not. Async: a
+/// stalled stderr must not block the main thread.
+#[allow(clippy::needless_pass_by_value)]
+#[tauri::command(async)]
+#[specta::specta]
+fn timing_mark(
+    state: tauri::State<'_, Arc<Timing>>,
+    kind: TimingKind,
+    name: Option<String>,
+    count: Option<u32>,
+) -> bool {
+    state.mark(kind, name.as_deref(), count)
+}
+
 /// The command and event registry shared by the runtime and the bindings export, so they cannot disagree.
 #[must_use]
 pub fn bindings_builder() -> Builder<Wry> {
@@ -196,14 +215,22 @@ pub fn bindings_builder() -> Builder<Wry> {
             read_history,
             get_settings,
             set_settings,
-            confirm_close
+            confirm_close,
+            timing_mark
         ])
         .events(collect_events![DevicesChanged, BatchEvent])
 }
 
-fn start_monitor(app: &tauri::AppHandle) -> MonitorState {
+fn start_monitor(app: &tauri::AppHandle, timing: &Arc<Timing>) -> MonitorState {
     let (tx, rx) = mpsc::channel();
-    let handle = match current().watch(tx) {
+    let watched = if timing.is_on() {
+        let timing = Arc::clone(timing);
+        let observer = UeventObserver(Arc::new(move |e| timing.uevent(e)));
+        current_with_uevent_observer(observer).watch(tx)
+    } else {
+        current().watch(tx)
+    };
+    let handle = match watched {
         Ok(handle) => handle,
         Err(e) => {
             return MonitorState {
@@ -248,7 +275,12 @@ pub fn run() {
         })
         .setup(move |app| {
             builder.mount_events(app);
-            let state = start_monitor(app.handle());
+            let timing = Arc::new(Timing::from_env(std::env::var("BLANKSLATE_TIMING").ok().as_deref()));
+            if let (true, Ok(secs)) = (timing.is_on(), process_start_secs()) {
+                timing.process_start(secs);
+            }
+            let state = start_monitor(app.handle(), &timing);
+            app.manage(timing);
             app.manage(state);
             app.manage(Wipe::new());
             Ok(())
@@ -390,8 +422,8 @@ mod permission_tests {
         );
         assert_eq!(
             registered.len(),
-            10,
-            "two device commands, the seven of A1 and confirm_close (U2, bs-a5er)"
+            11,
+            "two device commands, the seven of A1, confirm_close (U2, bs-a5er) and timing_mark (bs-fuf3)"
         );
         assert_eq!(others, ["core:event:allow-listen", "core:event:allow-unlisten"]);
     }

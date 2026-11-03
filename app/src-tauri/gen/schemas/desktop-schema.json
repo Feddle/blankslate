@@ -231,6 +231,12 @@
           "markdownDescription": "Enables the start_batch command without any pre-configured scope."
         },
         {
+          "description": "Enables the timing_mark command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-timing-mark",
+          "markdownDescription": "Enables the timing_mark command without any pre-configured scope."
+        },
+        {
           "description": "Enables the unmount command without any pre-configured scope.",
           "type": "string",
           "const": "allow-unmount",
@@ -289,6 +295,12 @@
           "type": "string",
           "const": "deny-start-batch",
           "markdownDescription": "Denies the start_batch command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the timing_mark command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-timing-mark",
+          "markdownDescription": "Denies the timing_mark command without any pre-configured scope."
         },
         {
           "description": "Denies the unmount command without any pre-configured scope.",
