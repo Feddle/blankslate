@@ -145,11 +145,11 @@ committed): countdown, running, every Done outcome, the close dialog; both theme
       completion glow; vanished-device snapshot in `DeviceGrid`
 - [x] 5. Selection lock ("A wipe is running"), `SelectionBar`, `EraseSheet` -> `batch.begin`, `App.svelte` wiring and
       the `not_authorised` Notice
-- [ ] 6. Close guard: Rust `is_busy`, `on_window_event`, `close_requested` event, `confirm_close` command and
+- [x] 6. Close guard: Rust `is_busy`, `on_window_event`, `close_requested` event, `confirm_close` command and
       permission, invariants doc; `CloseDialog.svelte`; mock `requestClose`; Rust tests
 - [x] 7. Scenarios for 8 and 16 devices and any missing outcome
 - [x] 8. `e2e/progress.spec.ts`
-- [ ] 9. `e2e/done.spec.ts` (including both close choices)
-- [ ] 10. Screenshots generated and viewed (countdown, running, every outcome, close dialog; both themes and sizes)
+- [x] 9. `e2e/done.spec.ts` (including both close choices)
+- [x] 10. Screenshots generated and viewed (countdown, running, every outcome, close dialog; both themes and sizes)
 - [ ] 11. `scripts/verify` green (detached); report its result, wall time and load average, and the one permission
       added

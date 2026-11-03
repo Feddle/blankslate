@@ -15,7 +15,7 @@
   const percent = $derived(Math.round(Math.min(1, Math.max(0, fraction)) * 100));
 </script>
 
-<div class="ring relative shrink-0" class:glow style={`width:${size}px;height:${size}px`} role="progressbar" aria-label={label} aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent}>
+<div class="progress-ring relative shrink-0" class:glow style={`width:${size}px;height:${size}px`} role="progressbar" aria-label={label} aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent}>
   <svg viewBox="0 0 36 36" width={size} height={size} aria-hidden="true">
     <circle cx="18" cy="18" r={R} fill="none" stroke="var(--border)" stroke-width="3" />
     <circle
