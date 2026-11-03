@@ -15,13 +15,14 @@ created_beads_at: '2026-11-02T15:21:44Z'
 # Tasks: M2 The desktop app
 
 There is one convoy, **M2 — The desktop app**, with 9 beads. Each bead's design is in `implementation-plan.md`, under
-the section with the same key. Five open beads are folded in:
+the section with the same key. Six open beads are folded in:
 
 | Open bead | Folded into | Closed |
 |---|---|---|
 | bs-3yph | H1 | when H1 is created |
 | bs-jbsa | H1 | when H1 is created |
 | bs-gntl | H1 | when folded in (operator 2026-11-02) |
+| bs-a5er | U2 | when folded in (operator 2026-11-03) |
 | bs-ranv | X | by X, with the real-stick result |
 | bs-szur | X | by X, with the card-swap result |
 
@@ -34,7 +35,7 @@ the section with the same key. Five open beads are folded in:
 | A1 | App backend (commands, `batch_event`, settings, history) and the mock backend | D1, H2 | 3 |
 | U1 | Selection and the Erase sheet | A1 | 4 |
 | U3 | History and Settings screens, theme and reduce motion | A1 | 4 |
-| U2 | Grace, live progress and Done | U1 | 5 |
+| U2 | Grace, live progress and Done; confirm before closing during a batch (bs-a5er) | U1 | 5 |
 | X | M2 exit review on real devices with the operator | U2, U3, P1 | 6 |
 
 Outside the convoy: one follow-up, "Concurrent batches in the app", labelled `later` (operator, 2026-11-02: one batch
@@ -309,8 +310,8 @@ convoys:
           - "the sheet lists every device with tag, capacity, partitions and labels; Erase needs the typed count or suffix, the large acks and a 1.5 s hold"
           - "the keyboard-only path reaches the start; a short hold and a wrong answer do nothing, under Playwright"
           - "an unplug or a changed fingerprint while the sheet is open drops the device or clears the confirmation, under Playwright"
-          - "screenshots committed for every sheet state in both themes; scripts/verify is green"
-        files: [app/src/state/selection.svelte.ts, app/src/lib/DeviceCard.svelte, app/src/lib/SelectionBar.svelte, app/src/lib/EraseSheet.svelte, app/src/lib/MethodPicker.svelte, app/src/lib/VerifyPicker.svelte, app/src/lib/ConfirmInput.svelte, app/src/lib/HoldButton.svelte, app/src/App.svelte, app/e2e/erase-sheet.spec.ts, app/screenshots/]
+          - "screenshots generated and viewed for every sheet state in both themes (git-ignored, not committed); scripts/verify is green"
+        files: [app/src/state/selection.svelte.ts, app/src/lib/DeviceCard.svelte, app/src/lib/SelectionBar.svelte, app/src/lib/EraseSheet.svelte, app/src/lib/MethodPicker.svelte, app/src/lib/VerifyPicker.svelte, app/src/lib/ConfirmInput.svelte, app/src/lib/HoldButton.svelte, app/src/App.svelte, app/e2e/erase-sheet.spec.ts]
         verification: ["cd app && bun run check && bun run lint && bun run test:e2e", "scripts/verify"]
 
       - key: U3
@@ -352,8 +353,8 @@ convoys:
           - "History lists CLI-written records from the mock's history with search and the unreadable-lines notice, under Playwright"
           - "theme, default method/verify and reduce motion persist across reload and apply without a flash, under Playwright"
           - "no setting weakens a guard; the large-device paragraph has no control"
-          - "screenshots committed in both themes; scripts/verify is green"
-        files: [app/src/state/screen.svelte.ts, app/src/App.svelte, app/src/main.ts, app/src/lib/HistoryScreen.svelte, app/src/lib/SettingsScreen.svelte, app/src/lib/motion.ts, app/src/styles/tokens.css, app/e2e/history.spec.ts, app/e2e/settings.spec.ts, app/screenshots/]
+          - "screenshots generated and viewed in both themes (git-ignored, not committed); scripts/verify is green"
+        files: [app/src/state/screen.svelte.ts, app/src/App.svelte, app/src/main.ts, app/src/lib/HistoryScreen.svelte, app/src/lib/SettingsScreen.svelte, app/src/lib/motion.ts, app/src/styles/tokens.css, app/e2e/history.spec.ts, app/e2e/settings.spec.ts]
         verification: ["cd app && bun run check && bun run lint && bun run test:e2e", "scripts/verify"]
 
       - key: U2
@@ -394,15 +395,20 @@ convoys:
             - reduce motion;
             - keyboard-only from selection to Done;
             - ≥ 4 DOM updates per second at a 4 Hz mock.
-          - Screenshots of the countdown, running and every Done outcome, in both themes at both sizes.
+          - bs-a5er: while a batch is in countdown or running, closing the window asks first (Keep wiping, the
+            default and Escape; Close and cancel runs A1's shutdown). No batch: it closes at once. Any permission
+            this needs is the narrowest one, named in the report (invariant 5). Playwright covers both choices.
+          - Screenshots of the countdown, running, every Done outcome and the close dialog, in both themes at both
+            sizes (git-ignored, viewed, not committed).
 
           No new dependencies.
         acceptance_criteria:
           - "8 and 16 parallel wipes run to Done; cancelling or removing one leaves the others completing, under Playwright"
           - "every outcome in the requirements' set renders with its text, and partially erased where it applies"
           - "a keyboard-only run reaches Done; reduce motion stops every animation"
-          - "screenshots committed for countdown, running and every outcome in both themes; scripts/verify is green"
-        files: [app/src/state/batch.svelte.ts, app/src/lib/DeviceCard.svelte, app/src/lib/ProgressRing.svelte, app/src/lib/Sparkline.svelte, app/src/lib/BatchBar.svelte, app/src/App.svelte, app/e2e/progress.spec.ts, app/e2e/done.spec.ts, app/screenshots/]
+          - "closing the window during a batch asks first: Keep wiping stays, Close and cancel runs the shutdown; with no batch it closes at once (bs-a5er)"
+          - "screenshots generated and viewed for countdown, running, every outcome and the close dialog in both themes (git-ignored, not committed); scripts/verify is green"
+        files: [app/src/state/batch.svelte.ts, app/src/lib/DeviceCard.svelte, app/src/lib/ProgressRing.svelte, app/src/lib/Sparkline.svelte, app/src/lib/BatchBar.svelte, app/src/App.svelte, app/e2e/progress.spec.ts, app/e2e/done.spec.ts]
         verification: ["cd app && bun run check && bun run lint && bun run test:e2e", "scripts/verify"]
 
       - key: X
@@ -462,5 +468,5 @@ convoys:
 | A1 | bead | bs-16ge | App backend — plan_batch/start_batch/cancel_*/read_history/settings commands, batch_event, permissions, bindings; mock backend batch scripts |
 | U1 | bead | bs-8umg | Selection and the Erase sheet — no pre-selection, methods and flash note, large acks, typed count/suffix, 1.5 s hold with keyboard equivalent, Simulate |
 | U3 | bead | bs-9ixu | History and Settings screens — header navigation, history search and unreadable lines, theme without flash, default method/verify, reduce motion |
-| U2 | bead | bs-ytyo | Grace, live progress and Done — countdown with cancel, rings/phase/sparkline/ETA, batch bar, every outcome, partially erased, Wipe again |
+| U2 | bead | bs-ytyo | Grace, live progress and Done — countdown with cancel, rings/phase/sparkline/ETA, batch bar, every outcome, partially erased, Wipe again, confirm before closing (bs-a5er) |
 | X | bead | bs-i6ln | M2 exit review on real devices — CLI and app through pkexec, pull mid-wipe (bs-ranv), card swap (bs-szur), §3.4 figures, operator sign-off |
