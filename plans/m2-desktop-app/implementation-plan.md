@@ -418,7 +418,10 @@ The mayor prepares and records the review. The operator does everything that nee
    One authorisation covers two batches more than 5 minutes apart (H2).
 7. §3.4 figures, recorded and not asserted:
    - throughput on one stick against `dd if=/dev/zero bs=4M oflag=direct` on the same stick;
-   - app start to device list, and hotplug to card, from a 60 fps screen recording;
+   - app start to device list, and hotplug to card, from the app's timing log (`BLANKSLATE_TIMING=1`) beside
+     `udevadm monitor --kernel --udev --subsystem-match=block`, read as `scripts/host/README.md` "Timing log" says
+     (operator, 2026-11-03; bs-fuf3). Record hotplug to card with and without Settings' reduce motion: the card's
+     260 ms intro runs after the stamped frame;
    - app CPU (`pidstat -p <app> 1`) and helper RSS (`/proc/<helper>/status`) during the parallel run.
 8. The operator signs off the look on the real window (operator, 2026-11-02: only at the exit). Changes they ask for
    become beads before M2 closes, or are deferred to M3 by their decision.

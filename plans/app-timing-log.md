@@ -111,5 +111,5 @@ from text beside `udevadm monitor --kernel`. The figures are recorded, not asser
 - [x] app: monitor wiring and `process_start` line
 - [x] frontend: backend interface and mock, `timing.ts`, `App.svelte` hook
 - [x] Playwright `timing.spec.ts`
-- [ ] README "Real-device run" timing recipe; X step 7 and invariant 5 text updated
+- [x] README "Real-device run" timing recipe; X step 7 and invariant 5 text updated
 - [ ] `scripts/verify` green (wall time and load recorded)
