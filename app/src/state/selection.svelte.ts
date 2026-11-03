@@ -65,6 +65,17 @@ class Selection {
     this.#picked.clear();
   }
 
+  /** Drops the device `plan_batch` named (by its by-id) as no longer connected or wipeable; true if it was selected. */
+  dropById(byId: string): string | null {
+    for (const [key, picked] of this.#picked) {
+      if (picked.byId === byId) {
+        this.#picked.delete(key);
+        return picked.tag;
+      }
+    }
+    return null;
+  }
+
   /** Drops what left or changed since it was ticked, and says so (one line per device). */
   reconcile(list: DeviceList): string[] {
     const notes: string[] = [];

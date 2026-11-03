@@ -50,6 +50,7 @@
   {disabled}
   aria-describedby={describedBy}
   data-holding={holding}
+  data-hold-button
   onpointerdown={(e) => e.button === 0 && begin()}
   onpointerup={stop}
   onpointerleave={stop}

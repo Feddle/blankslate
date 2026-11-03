@@ -67,7 +67,13 @@ test("a wrong count and a wrong suffix do not start; the right ones need a 1.5 s
   const d = dialog(page);
   await expect(holdButton(page)).toBeDisabled();
 
+  // An answer of the wrong shape keeps the button disabled; one of the right shape but wrong is the core's to refuse.
+  await d.getByLabel("Type 2 to erase 2 devices").fill("abc");
+  await expect(holdButton(page)).toBeDisabled();
+  await d.getByLabel("Type 2 to erase 2 devices").fill("22");
+  await expect(holdButton(page)).toBeDisabled();
   await d.getByLabel("Type 2 to erase 2 devices").fill("3");
+  await expect(holdButton(page)).toBeEnabled();
   await hold(page, 1500);
   await page.mouse.up();
   await expect(d.getByRole("alert")).toContainText("not the number of devices");
@@ -79,15 +85,56 @@ test("a wrong count and a wrong suffix do not start; the right ones need a 1.5 s
   await expect(d).toHaveCount(0);
   await page.getByRole("checkbox", { name: /Built-in reader/ }).uncheck();
   await page.getByRole("button", { name: "Erase 1 device" }).click();
+  await dialog(page).getByLabel(/last four characters/).fill("ZZ");
+  await expect(holdButton(page)).toBeDisabled();
   await dialog(page).getByLabel(/last four characters/).fill("ZZZZ");
   await hold(page, 1500);
   await page.mouse.up();
   await expect(dialog(page).getByRole("alert")).toBeVisible();
+  expect(await events(page)).toEqual([]);
+
+  // A fresh sheet has no stale error: a 1.4 s hold with the right answer shows none and starts nothing.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Erase 1 device" }).click();
   await dialog(page).getByLabel(/last four characters/).fill("4F2A");
+  await expect(dialog(page).getByRole("alert")).toHaveCount(0);
   await hold(page, 1400);
   await expect(dialog(page)).toBeVisible();
   await page.mouse.up();
-  await expect(dialog(page).getByRole("alert")).toHaveCount(1);
+  await expect(dialog(page).getByRole("alert")).toHaveCount(0);
+  expect(await events(page)).toEqual([]);
+});
+
+test("a refusal keeps keyboard focus on the hold button", async ({ page }) => {
+  await open(page, "erase-sheet");
+  await pick(page, /SanDisk/);
+  await page.getByRole("button", { name: "Erase 1 device" }).click();
+  await dialog(page).getByLabel(/last four characters/).fill("ZZZZ");
+  await holdButton(page).focus();
+  await page.keyboard.down("Enter");
+  await page.clock.runFor(1500);
+  await page.keyboard.up("Enter");
+  await expect(dialog(page).getByRole("alert")).toContainText("not the number of devices");
+  await expect(holdButton(page)).toBeFocused();
+});
+
+test("a plan that is no longer current clears the answer and says why", async ({ page }) => {
+  await open(page, "erase-sheet");
+  await pick(page, /SanDisk/);
+  await page.getByRole("button", { name: "Erase 1 device" }).click();
+  const d = dialog(page);
+  await d.getByLabel(/last four characters/).fill("4F2A");
+  // Another plan replaces the sheet's.
+  await page.evaluate(async () => {
+    const backend = window.__blankslateMock!.backend;
+    const stick = (await backend.listDevices()).entries.find((e) => e.device.display_tag.includes("SanDisk"))!;
+    await backend.planBatch([stick.device.fingerprint.by_id!], "zero", null);
+  });
+  await hold(page, 1500);
+  await page.mouse.up();
+  await expect(d.getByRole("alert")).toContainText("no longer current");
+  await expect(d.getByLabel(/last four characters/)).toHaveValue("");
+  expect(await events(page)).toEqual([]);
 });
 
 test("a 1.4 s hold does nothing and 1.5 s starts", async ({ page }) => {
@@ -183,6 +230,26 @@ test("an unplug while the sheet is open drops the device and clears the confirma
   await page.clock.runFor(10_000);
   await expect(d).toHaveCount(0);
   await expect(page.getByText(/changed and was removed from the selection/)).toBeVisible();
+});
+
+test("a fingerprint change clears the confirmation while other devices remain selected", async ({ page }) => {
+  await open(page, "erase-sheet");
+  await pick(page, /SanDisk/);
+  await pick(page, /Built-in reader/);
+  await page.getByRole("button", { name: "Erase 2 devices" }).click();
+  const d = dialog(page);
+  await d.getByLabel("Type 2 to erase 2 devices").fill("2");
+  await expect(holdButton(page)).toBeEnabled();
+  await page.evaluate(async () => {
+    const mock = window.__blankslateMock!;
+    const current = await mock.backend.listDevices();
+    const entries = current.entries.map((e) => (e.device.display_tag.includes("SanDisk") ? { ...e, device: { ...e.device, fingerprint: { ...e.device.fingerprint, serial: "REPLACED" } } } : e));
+    mock.push({ status: "ok", list: { ...current, entries } } as Parameters<typeof mock.push>[0]);
+  });
+  await expect(d.getByRole("heading", { name: "Erase 1 device" })).toBeVisible();
+  await expect(d).toContainText("confirmation was cleared");
+  await expect(d.getByLabel(/last four characters/)).toHaveValue("");
+  await expect(holdButton(page)).toBeDisabled();
 });
 
 test("keyboard only, from the first card to the start", async ({ page }) => {

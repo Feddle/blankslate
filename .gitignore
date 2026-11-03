@@ -21,4 +21,5 @@ node_modules/
 app/dist/
 app/playwright-report/
 app/test-results/
-app/screenshots/
+app/screenshots/*
+!app/screenshots/erase-sheet-*.png
