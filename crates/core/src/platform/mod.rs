@@ -9,11 +9,15 @@ use crate::error::Result;
 use crate::model::Device;
 use crate::snapshot::SystemSnapshot;
 
+mod clock;
 #[cfg(target_os = "linux")]
 mod linux;
 mod spawn;
 #[cfg(target_os = "linux")]
 mod udisks;
+pub use clock::{
+    Uevent, UeventObserver, feed_uevents, parse_stat_starttime, parse_uptime, process_start_secs, uptime_secs,
+};
 #[cfg(target_os = "linux")]
 pub use linux::LinuxPlatform;
 pub use spawn::{
@@ -43,6 +47,14 @@ pub fn current() -> impl Platform {
 #[must_use]
 pub fn current_with_helper(helper: impl Into<std::path::PathBuf>) -> impl Platform {
     LinuxPlatform::default().with_helper_path(helper).with_caller()
+}
+
+/// Like [`current`], and each block uevent the monitor drains is also shown to `observer` (before debouncing). For
+/// the app's timing log; everything else uses [`current`].
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn current_with_uevent_observer(observer: UeventObserver) -> impl Platform {
+    LinuxPlatform::default().with_uevent_observer(observer)
 }
 
 /// What a platform tells its watchers. Add, remove and change collapse to one event: the consumer takes a fresh

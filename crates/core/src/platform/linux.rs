@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::time::{Duration, Instant};
 
-use super::{Debouncer, Platform, PlatformEvent, WatchHandle};
+use super::{Debouncer, Platform, PlatformEvent, UeventObserver, WatchHandle, feed_uevents};
 use crate::error::{Error, Result};
 use crate::model::Device;
 use crate::snapshot::{
@@ -28,9 +28,18 @@ pub struct LinuxPlatform {
     /// Also count the executable of the parent process. Only the helper turns this on: under pkexec its parent is
     /// the CLI or app that asked for the wipe, while in any other process the parent is a shell or a launcher.
     caller: bool,
+    /// Shown every block uevent the watch thread drains (the timing log); `None` for everyone else.
+    observer: Option<UeventObserver>,
 }
 
 impl LinuxPlatform {
+    /// Shows each block uevent to `observer` on the monitor thread, before the debouncer sees it.
+    #[must_use]
+    pub fn with_uevent_observer(mut self, observer: UeventObserver) -> Self {
+        self.observer = Some(observer);
+        self
+    }
+
     #[must_use]
     pub fn with_helper_path(mut self, path: impl Into<PathBuf>) -> Self {
         self.helper_path = Some(path.into());
@@ -246,6 +255,7 @@ impl Platform for LinuxPlatform {
     fn watch(&self, tx: Sender<PlatformEvent>) -> Result<WatchHandle> {
         let stop = Arc::new(AtomicBool::new(false));
         let stop_thread = Arc::clone(&stop);
+        let observer = self.observer.clone();
         let (ready_tx, ready_rx) = mpsc::channel::<Result<()>>();
         let thread = std::thread::Builder::new()
             .name("blankslate-udev-watch".into())
@@ -267,7 +277,13 @@ impl Platform for LinuxPlatform {
                 while !stop_thread.load(Ordering::Relaxed) {
                     let now = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
                     // The iterator is non-blocking: it drains what is pending and ends.
-                    if socket.iter().count() > 0 {
+                    let drained = feed_uevents(
+                        socket
+                            .iter()
+                            .map(|e| (e.sysname().to_string_lossy().into_owned(), e.event_type().to_string())),
+                        observer.as_ref(),
+                    );
+                    if drained > 0 {
                         debounce.event(now);
                     }
                     if debounce.poll(now) && tx.send(PlatformEvent::Changed).is_err() {

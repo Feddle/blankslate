@@ -12,7 +12,7 @@ from text beside `udevadm monitor --kernel`. The figures are recorded, not asser
    `blankslate-timing <secs> <event> [key=value ...]`, `<secs>` with two decimals (the clock's resolution is 10 ms).
    Events: `process_start`, `list_drawn count=<n>`, `uevent name=<kernel name> action=<add|remove|change|...>`,
    `card_drawn name=<kernel name>`, `card_removed name=<kernel name>`.
-3. **Clock: `/proc/uptime`** (boot-time clock) for "now"; `process_start` is field 22 of `/proc/self/stat`
+3. **Clock: `/proc/uptime`** (see "Plan review" 1: the app's monitor is the udev group, not the kernel group) (boot-time clock) for "now"; `process_start` is field 22 of `/proc/self/stat`
    (clock ticks since boot) divided by 100 (`USER_HZ` is 100 on Linux's userspace ABI, so no `sysconf`, no libc). The
    stat parser reads after the last `)` because the command name can contain spaces. Known limit, written in the
    README: `udevadm` stamps use the monotonic clock, which excludes suspend, so the two agree only if the machine has
@@ -44,6 +44,32 @@ from text beside `udevadm monitor --kernel`. The figures are recorded, not asser
 9. **Mock backend:** timing is on when the URL has `timing=1`; `timingMark` appends `{kind, name}` to
    `window.__blankslateMock.timing` and returns true (off: returns false and records nothing). The Rust formatting is
    not duplicated in TS.
+
+## Plan review (bs-9r7q), decisions
+
+1. The app's monitor listens to the **udev** group (after udevd's rules), so the `uevent` line is later than the
+   kernel's. The app is not switched to the kernel group. The recipe runs
+   `udevadm monitor --kernel --udev --subsystem-match=block` and defines hotplug-to-card as `KERNEL[t0]` of the disk's
+   first `add` (or `change` for a card swapped into a reader) to the `card_drawn` line of the same name; the split
+   KERNEL, UDEV, `uevent`, `card_drawn` attributes a miss. The earlier "up to one 50 ms poll" claim is dropped.
+2. `card_drawn`/`card_removed` are stamped at the **first painted frame**. The README says the 260 ms intro
+   (`cardIn`; 0 with reduce motion) and the 180 ms outro are an upper bound on top; X step 7 records the figure with
+   and without reduce motion.
+3. The **rendered set** is diffed (`removable + greyed + pulled`, exactly what `DeviceGrid` gets; the collapsed
+   protected group is excluded). The name is the basename of `fingerprint.sysfs_path`. The diff is computed
+   synchronously on the state change; only the stamp waits for tick + 2 rAF. `list_drawn` fires once, on the first
+   loading to ready transition, with `count` = rendered cards (0 included).
+4. One `Mutex<Sink>` shared by the watch thread and the command; the stamp is taken inside the lock. `timing_mark` is
+   an async command, and blocking on a stalled stderr is accepted (the recipe redirects to a file).
+5. The watch loop reads `sysname()` and `event_type()` per event; `feed_uevents` (pure over `(name, action)`) is
+   unit-tested. The real udev path is covered only at X. `UeventObserver` is a newtype with a manual `Debug`. The
+   observer sees every block uevent (loop, dm, partitions); the README says to filter by the disk's name.
+6. `timing_mark` is a thin fn over `Timing::mark(kind, name) -> bool`; Rust tests: off returns false and writes
+   nothing; a hostile name (newline, ANSI, 100 bytes) gives one line. The release path is untested until X; the
+   README says to look for the `process_start` line first. With timing off the frontend makes exactly one
+   `timing_mark` call (Playwright counts it).
+7. Docs: `capabilities/default.json` description, invariant 5 sentence for `timing_mark`, X step 7, README caveat
+   (run the binary directly, not through pkexec or an AppImage launcher).
 
 ## Files
 
@@ -80,7 +106,7 @@ from text beside `udevadm monitor --kernel`. The figures are recorded, not asser
 
 ## Progress
 
-- [ ] core: `/proc` readers and parsers, `Uevent`, observer, `current_with_uevent_observer`, tests
+- [x] core: `/proc` readers and parsers, `Uevent`, observer, `current_with_uevent_observer`, tests
 - [ ] app: `timing.rs`, `timing_mark` command, permission files, capability, bindings, permission test count
 - [ ] app: monitor wiring and `process_start` line
 - [ ] frontend: backend interface and mock, `timing.ts`, `App.svelte` hook
