@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use blankslate_core::{BtrfsFs, DmInfo, DmKind, MdInfo, MountEntry, SnapBlock, SystemSnapshot};
 
 pub fn fixtures_dir() -> PathBuf {
-    // Read at run time: the test binary may be reused from another worktree (CLAUDE.md).
+    // Read at run time: the test binary may be reused from another worktree (AGENTS.md).
     PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR"))
         .join("../../fixtures/snapshots")
 }

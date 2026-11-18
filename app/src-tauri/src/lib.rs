@@ -316,7 +316,7 @@ mod bindings_tests {
     use super::bindings_builder;
 
     fn checked_in() -> PathBuf {
-        // Read at run time: the test binary may be reused from another worktree (CLAUDE.md).
+        // Read at run time: the test binary may be reused from another worktree (AGENTS.md).
         PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR"))
             .join("../src/ipc/bindings.ts")
     }
@@ -355,7 +355,7 @@ mod permission_tests {
     use super::bindings_builder;
 
     fn manifest_dir() -> PathBuf {
-        // Read at run time: the test binary may be reused from another worktree (CLAUDE.md).
+        // Read at run time: the test binary may be reused from another worktree (AGENTS.md).
         PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR"))
     }
 

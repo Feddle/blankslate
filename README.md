@@ -73,4 +73,4 @@ about three minutes; the helper is a debug build, so `random` is slow). Wipes of
 parallel, a stale device and a detach mid-wipe are refused or survived, and the MB/s per job and a `dd` figure print.
 Several worktrees can run verify at once: the suite takes a lock file, so only one runs the loops at a time.
 
-See `CLAUDE.md` for the individual commands and `docs/invariants.md` for the rules the code keeps.
+See `AGENTS.md` for the individual commands and `docs/invariants.md` for the rules the code keeps.

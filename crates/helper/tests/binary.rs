@@ -12,7 +12,7 @@ use blankslate_core::{Fingerprint, Transport};
 
 fn helper_path() -> PathBuf {
     // Cargo sets this for integration tests at run time as well; read it then, because a test binary reused from
-    // another worktree would otherwise carry that worktree's path (CLAUDE.md).
+    // another worktree would otherwise carry that worktree's path (AGENTS.md).
     PathBuf::from(std::env::var("CARGO_BIN_EXE_blankslate-helper").expect("cargo sets CARGO_BIN_EXE_blankslate-helper"))
 }
 

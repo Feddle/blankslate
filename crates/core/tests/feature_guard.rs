@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 fn root() -> PathBuf {
-    // Read at run time: the test binary may be reused from another worktree (CLAUDE.md).
+    // Read at run time: the test binary may be reused from another worktree (AGENTS.md).
     PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR")).join("../..")
 }
 

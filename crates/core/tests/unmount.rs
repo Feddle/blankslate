@@ -37,7 +37,7 @@ impl Platform for Recorder {
 }
 
 fn fixtures() -> Vec<(String, SystemSnapshot)> {
-    // Read at run time: the test binary may be reused from another worktree (CLAUDE.md).
+    // Read at run time: the test binary may be reused from another worktree (AGENTS.md).
     let dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../fixtures/snapshots");
     let mut all = Vec::new();
     for entry in std::fs::read_dir(&dir).unwrap() {

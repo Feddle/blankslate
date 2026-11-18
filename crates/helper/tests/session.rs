@@ -24,7 +24,7 @@ const BYTES: u64 = SECTORS * 512;
 // ---- fixtures ----
 
 fn fixture(name: &str) -> SystemSnapshot {
-    // Read at run time: the test binary may be reused from another worktree (CLAUDE.md).
+    // Read at run time: the test binary may be reused from another worktree (AGENTS.md).
     let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
     let text = std::fs::read_to_string(root.join("../../fixtures/snapshots").join(format!("{name}.json"))).unwrap();
     let mut snap: SystemSnapshot = serde_json::from_str(&text).unwrap();

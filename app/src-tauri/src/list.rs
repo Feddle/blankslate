@@ -56,7 +56,7 @@ mod tests {
     use super::build_list;
 
     pub fn load(name: &str) -> SystemSnapshot {
-        // Read at run time: the test binary may be reused from another worktree (CLAUDE.md).
+        // Read at run time: the test binary may be reused from another worktree (AGENTS.md).
         let dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR"));
         let path = dir.join("../../fixtures/snapshots").join(format!("{name}.json"));
         let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
